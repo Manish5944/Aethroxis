@@ -1,0 +1,626 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(4px);
+  animation: fadeIn 0.15s ease-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.modal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: var(--dsw-alias-bg-layer-2, #ffffff);
+  border-radius: 20px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15), 0 1px 3px rgba(0, 0, 0, 0.08);
+  padding: 24px 28px 28px;
+  color: var(--dsw-alias-label-primary, #2d2a32);
+  font-family: inherit;
+  box-sizing: border-box;
+  animation: scaleUp 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes scaleUp {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 20px;
+}
+
+.title {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary, #2d2a32);
+  margin: 0;
+}
+
+.closeButton {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary, #8f8b96);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.closeButton:hover {
+  background: var(--dsw-alias-bg-hover, #f0eef4);
+  color: var(--dsw-alias-label-primary, #2d2a32);
+}
+
+/* Instructions container */
+.instructionsCard {
+  background: var(--dsw-alias-bg-base, #f7f7fa);
+  border: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 18px;
+  transition: border-color 0.15s;
+}
+
+.instructionsCard:focus-within {
+  border-color: #8b5cf6;
+}
+
+.textarea {
+  width: 100%;
+  min-height: 120px;
+  border: none;
+  background: transparent;
+  outline: none;
+  resize: vertical;
+  font-size: 14px;
+  line-height: 1.6;
+  font-family: inherit;
+  color: var(--dsw-alias-label-primary, #2d2a32);
+  box-sizing: border-box;
+}
+
+.textarea::placeholder {
+  color: var(--dsw-alias-label-tertiary, #9e9aa6);
+}
+
+/* Schedule options card */
+.settingsCard {
+  background: var(--dsw-alias-bg-base, #f7f7fa);
+  border: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  border-radius: 16px;
+  overflow: visible;
+  display: flex;
+  flex-direction: column;
+}
+
+.settingRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 13px 20px;
+  border-bottom: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
+}
+
+.settingRow:last-child {
+  border-bottom: none;
+}
+
+.settingLabel {
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-secondary, #44404c);
+}
+
+.settingControl {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.selectTrigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #54505c);
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: background 0.15s, outline 0.15s;
+  user-select: none;
+}
+
+.selectTrigger:hover {
+  background: rgba(0, 0, 0, 0.04);
+}
+
+.selectTriggerActive {
+  outline: 2px solid #8b5cf6 !important;
+  background: #ffffff !important;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.chevron {
+  width: 14px;
+  height: 14px;
+  color: var(--dsw-alias-label-tertiary, #8f8b96);
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+
+.chevronRotated {
+  transform: rotate(180deg);
+}
+
+/* Floating dropdown menu */
+.menuDropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 100;
+  min-width: 170px;
+  background: var(--dsw-alias-bg-layer-2, #ffffff);
+  border: 1px solid var(--dsw-alias-border-subtle, #e8e6ed);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: dropdownEnter 0.12s ease-out;
+}
+
+@keyframes dropdownEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-label-primary, #2d2a32);
+  font-size: 14px;
+  font-family: inherit;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s;
+  box-sizing: border-box;
+}
+
+.menuItem:hover {
+  background: var(--dsw-alias-bg-hover, #f3f1f7);
+}
+
+.checkIcon {
+  width: 16px;
+  height: 16px;
+  color: #8b5cf6;
+  flex-shrink: 0;
+}
+
+/* Every input stepper */
+.stepperRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.stepperInput {
+  width: 44px;
+  padding: 4px 6px;
+  text-align: center;
+  border: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-2, #ffffff);
+  font-size: 14px;
+  font-family: inherit;
+  color: inherit;
+  outline: none;
+}
+
+.stepperInput:focus {
+  border-color: #8b5cf6;
+}
+
+/* Time Picker Popover */
+.timePickerDropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 100;
+  min-width: 240px;
+  background: var(--dsw-alias-bg-layer-2, #ffffff);
+  border: 1px solid var(--dsw-alias-border-subtle, #e8e6ed);
+  border-radius: 14px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: dropdownEnter 0.12s ease-out;
+}
+
+.timePickerInputs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.timeInput {
+  width: 50px;
+  padding: 6px;
+  border: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-base, #f7f7fa);
+  font-size: 15px;
+  font-weight: 500;
+  text-align: center;
+  outline: none;
+  color: inherit;
+  font-family: inherit;
+}
+
+.timeInput:focus {
+  border-color: #8b5cf6;
+  background: #ffffff;
+}
+
+.timeColon {
+  font-weight: 600;
+  font-size: 16px;
+  color: var(--dsw-alias-label-secondary, #44404c);
+}
+
+.periodToggle {
+  display: flex;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  background: var(--dsw-alias-bg-base, #f7f7fa);
+}
+
+.periodButton {
+  padding: 6px 10px;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  color: var(--dsw-alias-label-secondary, #44404c);
+  transition: background 0.12s, color 0.12s;
+}
+
+.periodButtonActive {
+  background: #8b5cf6;
+  color: #ffffff;
+}
+
+.timeZoneNotice {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary, #8f8b96);
+  text-align: center;
+}
+
+/* Advanced Accordion */
+.advancedSection {
+  position: relative;
+  width: 100%;
+}
+
+.advancedToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 0 6px;
+  border: none;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-secondary, #54505c);
+  cursor: pointer;
+  user-select: none;
+}
+
+.advancedToggle:hover {
+  color: var(--dsw-alias-label-primary, #2d2a32);
+}
+
+.advancedPillContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+  animation: fadeIn 0.15s ease-out;
+}
+
+.pillWrapper {
+  position: relative;
+  width: 100%;
+}
+
+.pillButton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 13px 24px;
+  background: var(--dsw-alias-bg-layer-2, #ffffff);
+  border: 1px solid var(--dsw-alias-border-subtle, #e5e7eb);
+  border-radius: 9999px;
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+  transition: all 0.15s ease;
+  user-select: none;
+}
+
+.pillButton:hover {
+  background: var(--dsw-alias-bg-hover, #f8f9fa);
+  border-color: #d1d5db;
+}
+
+.pillButtonActive {
+  border-color: #a78bfa;
+  box-shadow: 0 0 0 2px rgba(167, 139, 250, 0.15);
+}
+
+.pillLabel {
+  color: var(--dsw-alias-label-secondary, #4b5563);
+  font-weight: 400;
+  font-size: 14px;
+}
+
+.pillValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--dsw-alias-label-secondary, #4b5563);
+  font-weight: 400;
+  font-size: 14px;
+}
+
+.pillChevron {
+  width: 14px;
+  height: 14px;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  transition: transform 0.2s ease;
+}
+
+.pillChevronRotated {
+  transform: rotate(180deg);
+}
+
+/* Popover card styling (matching Image 3) */
+.popoverCard {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 250px;
+  max-width: 320px;
+  background: var(--dsw-alias-bg-layer-2, #ffffff);
+  border: 1px solid var(--dsw-alias-border-subtle, #e5e7eb);
+  border-radius: 16px;
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+  padding: 8px;
+  z-index: 100;
+  animation: fadeIn 0.12s ease-out;
+}
+
+.popoverTitle {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-tertiary, #6b7280);
+  padding: 4px 10px 8px 10px;
+}
+
+.popoverList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.popoverItem {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 10px;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--dsw-alias-label-primary, #374151);
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s;
+  user-select: none;
+}
+
+.popoverItem:hover {
+  background: var(--dsw-alias-bg-hover, #f3f4f6);
+}
+
+.popoverItemSelected {
+  font-weight: 500;
+}
+
+.popoverItemIcon {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+
+.popoverItemText {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.popoverItemCheck {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  color: #8b5cf6;
+}
+
+/* Model specific search & scroll */
+.modelPopoverCard {
+  min-width: 290px;
+}
+
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  margin: 0 4px 8px 4px;
+  background: var(--dsw-alias-bg-base, #f9fafb);
+  border: 1px solid var(--dsw-alias-border-subtle, #e5e7eb);
+  border-radius: 10px;
+}
+
+.searchIcon {
+  width: 14px;
+  height: 14px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.searchInput {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-family: inherit;
+  font-size: 13px;
+  color: inherit;
+}
+
+.modelListScrollable {
+  max-height: 220px;
+}
+
+.modelGroupSection {
+  margin-bottom: 6px;
+}
+
+.modelGroupHeading {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--dsw-alias-label-tertiary, #9ca3af);
+  padding: 6px 12px 4px 12px;
+}
+
+/* Error banner */
+.errorBanner {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Footer buttons */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 26px;
+}
+
+.cancelButton {
+  padding: 9px 24px;
+  border: none;
+  border-radius: 9999px;
+  background: var(--dsw-alias-bg-hover, #efedf3);
+  color: var(--dsw-alias-label-primary, #33303c);
+  font-size: 14px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.cancelButton:hover {
+  background: #e4e2ea;
+}
+
+.createButton {
+  padding: 9px 26px;
+  border: none;
+  border-radius: 9999px;
+  background: #000000;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+}
+
+.createButton:hover:not(:disabled) {
+  background: #27272a;
+}
+
+.createButton:disabled {
+  background: #e4e4e7;
+  color: #a1a1aa;
+  cursor: not-allowed;
+}
