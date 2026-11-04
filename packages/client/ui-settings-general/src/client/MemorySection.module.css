@@ -499,6 +499,42 @@
   border-color: #bfdbfe;
 }
 
+.secondaryBtn {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+  background: transparent;
+  border: 1px solid var(--dsw-alias-control-border, #e5e7eb);
+  padding: 4px 10px;
+  border-radius: var(--dsw-radius-md, 6px);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.secondaryBtn:hover {
+  background: var(--dsw-alias-interactive-bg-hover, #f3f4f6);
+  color: var(--dsw-alias-label-primary, #111827);
+}
+
+.trashRecoveryBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 12px;
+  background: #f8fafc;
+  border: 1px dashed #cbd5e1;
+  border-radius: var(--dsw-radius-md, 6px);
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.trashRecoveryText {
+  color: var(--dsw-alias-label-secondary, #64748b);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
 .addMemoryRow {
   display: flex;
   align-items: center;

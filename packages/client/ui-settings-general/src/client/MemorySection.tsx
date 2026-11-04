@@ -67,6 +67,7 @@ interface DesktopInstructionsBridge {
   deleteMemories?: () => Promise<boolean>
   readMemories?: () => Promise<string[] | null>
   writeMemories?: (memories: string[]) => Promise<boolean>
+  readMemoriesTrash?: () => Promise<string[] | null>
 }
 
 declare global {
@@ -122,11 +123,25 @@ export function MemorySection({ t }: MemorySectionProps) {
       const saved = localStorage.getItem('dsh_aethroxis_memories')
       if (saved) {
         const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed as string[]
+        if (Array.isArray(parsed)) return parsed as string[]
       }
       return DEFAULT_MEMORIES
     } catch {
       return DEFAULT_MEMORIES
+    }
+  })
+
+  // Deleted memories trash / recovery buffer
+  const [deletedTrash, setDeletedTrash] = useState<readonly string[]>(() => {
+    try {
+      const saved = localStorage.getItem('dsh_aethroxis_memories_trash')
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed)) return parsed as string[]
+      }
+      return []
+    } catch {
+      return []
     }
   })
 
@@ -163,34 +178,50 @@ export function MemorySection({ t }: MemorySectionProps) {
       }
 
       // 2. Memories from disk
+      let loadedFromDisk = false
       if (window.__DSH_INSTRUCTIONS__?.readMemories) {
         try {
           const diskMems = await window.__DSH_INSTRUCTIONS__.readMemories()
-          if (!cancelled && Array.isArray(diskMems) && diskMems.length > 0) {
+          if (!cancelled && Array.isArray(diskMems)) {
             setMemoriesList(diskMems)
             localStorage.setItem('dsh_aethroxis_memories', JSON.stringify(diskMems))
-            return
+            localStorage.setItem('dsh_aethroxis_memories_initialized', 'true')
+            loadedFromDisk = true
           }
         } catch {}
       }
 
-      // 3. Fallback to localStorage if available
-      try {
-        const saved = localStorage.getItem('dsh_aethroxis_memories')
-        if (saved !== null) {
-          const parsed = JSON.parse(saved)
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            if (!cancelled) setMemoriesList(parsed)
-            return
+      // 2b. Trash / Deleted memories from disk
+      if (window.__DSH_INSTRUCTIONS__?.readMemoriesTrash) {
+        try {
+          const diskTrash = await window.__DSH_INSTRUCTIONS__.readMemoriesTrash()
+          if (!cancelled && Array.isArray(diskTrash) && diskTrash.length > 0) {
+            setDeletedTrash(diskTrash)
+            localStorage.setItem('dsh_aethroxis_memories_trash', JSON.stringify(diskTrash))
           }
-        }
-      } catch {}
+        } catch {}
+      }
 
-      // 4. Default seed if empty on clean start
-      if (!cancelled) {
+      // 3. Fallback to localStorage if not loaded from disk
+      if (!loadedFromDisk) {
+        try {
+          const saved = localStorage.getItem('dsh_aethroxis_memories')
+          if (saved !== null) {
+            const parsed = JSON.parse(saved)
+            if (Array.isArray(parsed)) {
+              if (!cancelled) setMemoriesList(parsed)
+              return
+            }
+          }
+        } catch {}
+      }
+
+      // 4. Default seed only on fresh, uninitialized start
+      if (!cancelled && !loadedFromDisk && localStorage.getItem('dsh_aethroxis_memories_initialized') !== 'true') {
         setMemoriesList(DEFAULT_MEMORIES)
         try {
           localStorage.setItem('dsh_aethroxis_memories', JSON.stringify(DEFAULT_MEMORIES))
+          localStorage.setItem('dsh_aethroxis_memories_initialized', 'true')
         } catch {}
         if (window.__DSH_INSTRUCTIONS__?.writeMemories) {
           void window.__DSH_INSTRUCTIONS__.writeMemories(DEFAULT_MEMORIES)
@@ -200,7 +231,6 @@ export function MemorySection({ t }: MemorySectionProps) {
     void loadData()
     return () => { cancelled = true }
   }, [])
-
 
   // Close host dropdown when clicking outside
   useEffect(() => {
@@ -235,9 +265,16 @@ export function MemorySection({ t }: MemorySectionProps) {
   }
 
   const handleDeleteAllMemories = async () => {
+    if (memoriesList.length > 0) {
+      setDeletedTrash(memoriesList)
+      try {
+        localStorage.setItem('dsh_aethroxis_memories_trash', JSON.stringify(memoriesList))
+      } catch {}
+    }
     setMemoriesList([])
     try {
       localStorage.setItem('dsh_aethroxis_memories', JSON.stringify([]))
+      localStorage.setItem('dsh_aethroxis_memories_initialized', 'true')
     } catch {}
     if (window.__DSH_INSTRUCTIONS__?.deleteMemories) {
       try {
@@ -247,10 +284,26 @@ export function MemorySection({ t }: MemorySectionProps) {
     setDeleteConfirmOpen(false)
   }
 
+  const handleRestoreDeleted = async () => {
+    if (deletedTrash.length === 0) return
+    const restored = [...deletedTrash]
+    setMemoriesList(restored)
+    try {
+      localStorage.setItem('dsh_aethroxis_memories', JSON.stringify(restored))
+      localStorage.setItem('dsh_aethroxis_memories_initialized', 'true')
+    } catch {}
+    if (window.__DSH_INSTRUCTIONS__?.writeMemories) {
+      try {
+        await window.__DSH_INSTRUCTIONS__.writeMemories(restored)
+      } catch {}
+    }
+  }
+
   const handleRestoreDefaults = async () => {
     setMemoriesList(DEFAULT_MEMORIES)
     try {
       localStorage.setItem('dsh_aethroxis_memories', JSON.stringify(DEFAULT_MEMORIES))
+      localStorage.setItem('dsh_aethroxis_memories_initialized', 'true')
     } catch {}
     if (window.__DSH_INSTRUCTIONS__?.writeMemories) {
       try {
@@ -260,10 +313,21 @@ export function MemorySection({ t }: MemorySectionProps) {
   }
 
   const handleDeleteSingleMemory = async (index: number) => {
+    const itemToDelete = memoriesList[index]
     const next = memoriesList.filter((_, i) => i !== index)
     setMemoriesList(next)
+    if (itemToDelete) {
+      setDeletedTrash((prev) => {
+        const updated = [itemToDelete, ...prev.filter(x => x !== itemToDelete)]
+        try {
+          localStorage.setItem('dsh_aethroxis_memories_trash', JSON.stringify(updated))
+        } catch {}
+        return updated
+      })
+    }
     try {
       localStorage.setItem('dsh_aethroxis_memories', JSON.stringify(next))
+      localStorage.setItem('dsh_aethroxis_memories_initialized', 'true')
     } catch {}
     if (window.__DSH_INSTRUCTIONS__?.writeMemories) {
       try {
@@ -279,6 +343,7 @@ export function MemorySection({ t }: MemorySectionProps) {
     setMemoriesList(next)
     try {
       localStorage.setItem('dsh_aethroxis_memories', JSON.stringify(next))
+      localStorage.setItem('dsh_aethroxis_memories_initialized', 'true')
     } catch {}
     if (window.__DSH_INSTRUCTIONS__?.writeMemories) {
       try {
@@ -517,13 +582,24 @@ export function MemorySection({ t }: MemorySectionProps) {
             {memoriesList.length === 0 ? (
               <div className={css.emptyMemoriesRow}>
                 <span className={css.emptyMemories}>{t('memory.noMemories')}</span>
-                <button
-                  type="button"
-                  className={css.restoreBtn}
-                  onClick={handleRestoreDefaults}
-                >
-                  Restore starter memories
-                </button>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                  {deletedTrash.length > 0 && (
+                    <button
+                      type="button"
+                      className={css.restoreBtn}
+                      onClick={handleRestoreDeleted}
+                    >
+                      {`Restore deleted memories (${deletedTrash.length})`}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={deletedTrash.length > 0 ? css.secondaryBtn : css.restoreBtn}
+                    onClick={handleRestoreDefaults}
+                  >
+                    Restore starter memories
+                  </button>
+                </div>
               </div>
             ) : (
               memoriesList.map((mem, index) => (
@@ -549,7 +625,7 @@ export function MemorySection({ t }: MemorySectionProps) {
                 className={css.addMemoryInput}
                 value={newMemoryInput}
                 onChange={e => setNewMemoryInput(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') handleAddMemory() }}
+                onKeyDown={(e) => { if (e.key === 'Enter') handleAddMemory() }}
                 placeholder={t('memory.addMemoryPlaceholder')}
               />
               <button
@@ -562,6 +638,32 @@ export function MemorySection({ t }: MemorySectionProps) {
                 <span>{t('memory.addMemory')}</span>
               </button>
             </div>
+
+            {/* If there are items in trash that are currently missing from memoriesList */}
+            {deletedTrash.filter(item => !memoriesList.includes(item)).length > 0 && memoriesList.length > 0 && (
+              <div className={css.trashRecoveryBar}>
+                <span className={css.trashRecoveryText}>
+                  {`${deletedTrash.filter(item => !memoriesList.includes(item)).length} deleted memor${deletedTrash.filter(item => !memoriesList.includes(item)).length === 1 ? 'y' : 'ies'} in trash`}
+                </span>
+                <button
+                  type="button"
+                  className={css.restoreBtn}
+                  onClick={() => {
+                    const missing = deletedTrash.filter(item => !memoriesList.includes(item))
+                    const next = [...memoriesList, ...missing]
+                    setMemoriesList(next)
+                    try {
+                      localStorage.setItem('dsh_aethroxis_memories', JSON.stringify(next))
+                    } catch {}
+                    if (window.__DSH_INSTRUCTIONS__?.writeMemories) {
+                      void window.__DSH_INSTRUCTIONS__.writeMemories(next)
+                    }
+                  }}
+                >
+                  {`Restore all (${deletedTrash.filter(item => !memoriesList.includes(item)).length})`}
+                </button>
+              </div>
+            )}
 
             {/* Instruction file paths status */}
             <div className={css.systemStatusRow}>
@@ -579,7 +681,7 @@ export function MemorySection({ t }: MemorySectionProps) {
             <h2 className={css.modalTitle}>{t('memory.deleteModalTitle')}</h2>
             <p className={css.modalDesc}>
               {memoriesList.length > 0
-                ? `This will permanently clear all ${memoriesList.length} saved personalized memories for Local. This cannot be undone.`
+                ? `This will clear all ${memoriesList.length} saved personalized memories for Local. You can restore them anytime using the restore option.`
                 : t('memory.deleteModalDesc')}
             </p>
             <div className={css.modalActions}>

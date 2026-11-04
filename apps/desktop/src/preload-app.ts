@@ -75,20 +75,32 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
   if (process.platform === 'win32') installMandatoryUpdateOverlay()
   contextBridge.exposeInMainWorld('__DSH_DIRECTORY_PICKER__', {
     pick: () => ipcRenderer.invoke(DESKTOP_IPC.directoryPick) as Promise<string | null>,
-    list: (path?: string) => ipcRenderer.invoke(DESKTOP_IPC.directoryList, path) as Promise<{ path: string; entries: Array<{ name: string; isDir: boolean; path: string; hidden: boolean }>; error?: string }>,
+    list: (path?: string) => ipcRenderer.invoke(DESKTOP_IPC.directoryList, path) as Promise<{
+      path: string
+      entries: Array<{ name: string; isDir: boolean; path: string; hidden: boolean }>
+      error?: string
+    }>,
     home: () => ipcRenderer.invoke(DESKTOP_IPC.directoryHome) as Promise<string>,
   })
   contextBridge.exposeInMainWorld('__DSH_EMAIL__', {
     verify: (creds: Record<string, string>) => ipcRenderer.invoke(DESKTOP_IPC.emailVerify, creds),
     poll: (creds: Record<string, string>, lastSeenUid?: number) => ipcRenderer.invoke(DESKTOP_IPC.emailPoll, creds, lastSeenUid),
-    send: (creds: Record<string, string>, message: { to: string; subject: string; body: string; inReplyTo?: string; references?: string }) => ipcRenderer.invoke(DESKTOP_IPC.emailSend, creds, message),
+    send: (
+      creds: Record<string, string>,
+      message: { to: string; subject: string; body: string; inReplyTo?: string; references?: string },
+    ) => ipcRenderer.invoke(DESKTOP_IPC.emailSend, creds, message),
   })
   contextBridge.exposeInMainWorld('__DSH_INSTRUCTIONS__', {
     read: () => ipcRenderer.invoke(DESKTOP_IPC.instructionsRead) as Promise<string>,
-    write: (content: string) => ipcRenderer.invoke(DESKTOP_IPC.instructionsWrite, content) as Promise<{ success: boolean; path: string; error?: string }>,
+    write: (content: string) => ipcRenderer.invoke(DESKTOP_IPC.instructionsWrite, content) as Promise<{
+      success: boolean
+      path: string
+      error?: string
+    }>,
     deleteMemories: () => ipcRenderer.invoke(DESKTOP_IPC.memoriesDelete) as Promise<boolean>,
     readMemories: () => ipcRenderer.invoke(DESKTOP_IPC.memoriesRead) as Promise<string[] | null>,
     writeMemories: (memories: string[]) => ipcRenderer.invoke(DESKTOP_IPC.memoriesWrite, memories) as Promise<boolean>,
+    readMemoriesTrash: () => ipcRenderer.invoke(DESKTOP_IPC.memoriesReadTrash) as Promise<string[] | null>,
   })
   // The composer cites dropped, picked, and pasted files and folders that
   // have a real path as `@path` references instead of uploading them; a

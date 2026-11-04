@@ -41,6 +41,7 @@ export const DESKTOP_IPC = {
   memoriesDelete: 'dsh-desktop:memories-delete',
   memoriesRead: 'dsh-desktop:memories-read',
   memoriesWrite: 'dsh-desktop:memories-write',
+  memoriesReadTrash: 'dsh-desktop:memories-read-trash',
 } as const
 
 /** Desktop release update state rendered by desktop-owned UI. */
