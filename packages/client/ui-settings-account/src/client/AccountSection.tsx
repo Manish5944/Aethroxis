@@ -187,7 +187,7 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
           <span>{t('balance')}</span>
           {signedIn && wallets !== undefined && wallets.length > 0
             ? <span className={css.amount}>{wallets.map(wallet => <span key={wallet.currency}>
-              {formatBalance(wallet.balance, wallet.currency === 'CNY' ? '¥' : '$')}
+              {formatBalance(wallet.balance, wallet.currency === 'USD' ? '$' : '₹')}
             </span>)}</span>
             : !signedIn || details?.balance === undefined
               ? <span className={css.unavailable}>{t(!signedIn ? 'balanceSignedOut' : 'loading')}</span>
@@ -200,7 +200,7 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
             <span className={css.bonusValue}>
               {bonusWallets.length > 0
                 ? <span className={css.amount}>{bonusWallets.map(wallet => <span key={wallet.currency}>
-                  {formatBalance(wallet.balance, wallet.currency === 'CNY' ? '¥' : '$')}
+                  {formatBalance(wallet.balance, wallet.currency === 'USD' ? '$' : '₹')}
                 </span>)}</span>
                 : details?.balance === undefined
                   ? <span className={css.unavailable}>{t('loading')}</span>

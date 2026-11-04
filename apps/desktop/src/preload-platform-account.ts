@@ -4,7 +4,125 @@ import { PLATFORM_IPC, type PlatformLocale } from './platform-ipc.ts'
 
 const originArgument = '--dsh-platform-origin='
 const allowedOrigin = process.argv.find(argument => argument.startsWith(originArgument))?.slice(originArgument.length)
+
+function installNetworkBridge(): void {
+  const code = `
+    (() => {
+      try {
+        const origFetch = window.fetch;
+        window.fetch = async function(resource, init) {
+          let url = typeof resource === 'string' ? resource : resource?.url || '';
+          if (url.includes('/api/v0/users/set_alert_bound') && init?.body) {
+            try {
+              const body = JSON.parse(init.body);
+              if (body.INR && !body.CNY) body.CNY = body.INR;
+              if (body.CNY) localStorage.setItem('dsh_inr_balance_alert', JSON.stringify(body.CNY));
+              init.body = JSON.stringify(body);
+            } catch {}
+          }
+          const response = await origFetch.apply(this, arguments);
+          if (url.includes('/auth-api/v0/users/current')) {
+            try {
+              const clone = response.clone();
+              const json = await clone.json();
+              if (json?.data?.biz_data?.balance_alert) {
+                const saved = localStorage.getItem('dsh_inr_balance_alert');
+                const inr = saved ? JSON.parse(saved) : json.data.biz_data.balance_alert.CNY;
+                if (inr) {
+                  json.data.biz_data.balance_alert.CNY = inr;
+                  json.data.biz_data.balance_alert.INR = inr;
+                }
+                return new Response(JSON.stringify(json), {
+                  status: response.status,
+                  statusText: response.statusText,
+                  headers: response.headers,
+                });
+              }
+            } catch {}
+          }
+          return response;
+        };
+      } catch {}
+    })();
+  `
+  const script = document.createElement('script')
+  script.textContent = code
+  const target = document.head || document.documentElement
+  if (target) {
+    target.appendChild(script)
+    script.remove()
+  }
+}
+
+function installRupeeTransformation(): void {
+  function transformRupeeUI(): void {
+    const root = document.body || document.documentElement
+    if (!root) return
+
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    let node: Text | null
+    while ((node = walker.nextNode() as Text | null)) {
+      const text = node.nodeValue
+      if (!text) continue
+      let updated = text
+      if (updated.includes('CNY Alert switch')) updated = updated.replace(/CNY Alert switch/g, 'INR Alert switch')
+      if (updated.includes('CNY Alert threshold')) updated = updated.replace(/CNY Alert threshold/g, 'INR Alert threshold')
+      if (updated.includes('CNY')) updated = updated.replace(/\bCNY\b/g, 'INR')
+      if (updated.includes('¥')) updated = updated.replace(/¥/g, '₹')
+      if (updated.includes('￥')) updated = updated.replace(/￥/g, '₹')
+      if (updated !== text) {
+        node.nodeValue = updated
+      }
+    }
+
+    const prefixes = document.querySelectorAll('.ds-input__prefix')
+    for (const prefix of prefixes) {
+      const text = prefix.textContent?.trim()
+      if (text === '¥' || text === '￥') {
+        prefix.textContent = '₹'
+      }
+    }
+
+    const tabs = document.querySelectorAll('.ds-segmented-button, [role="tab"]')
+    for (const tab of tabs) {
+      if (tab.textContent?.trim() === 'CNY') {
+        tab.textContent = 'INR'
+      }
+    }
+  }
+
+  let scheduled = false
+  function schedule(): void {
+    if (scheduled) return
+    scheduled = true
+    requestAnimationFrame(() => {
+      scheduled = false
+      transformRupeeUI()
+    })
+  }
+
+  const observer = new MutationObserver(() => { schedule() })
+  const startObserving = (): void => {
+    installNetworkBridge()
+    observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true })
+    schedule()
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', startObserving)
+  } else {
+    startObserving()
+  }
+
+  document.addEventListener('click', schedule, true)
+  document.addEventListener('input', schedule, true)
+}
+
 if (process.isMainFrame && location.origin === allowedOrigin) {
+  if (typeof document !== 'undefined') {
+    installRupeeTransformation()
+  }
+
   let token: string | undefined
   let locale: PlatformLocale | undefined
   const localeListeners = new Set<(locale: PlatformLocale) => void>()
