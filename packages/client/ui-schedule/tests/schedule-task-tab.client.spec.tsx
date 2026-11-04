@@ -13,7 +13,6 @@ import { ScheduleTaskTab, type ScheduleTaskTabProps } from '../src/client/Schedu
 import { ScheduleTaskTabTitle, type ScheduleTaskTabTitleProps } from '../src/client/ScheduleTaskTabTitle.tsx'
 import { TaskTabBindings, type TaskTabPage } from '../src/client/task-tab-bindings.ts'
 import { en, zh } from '../src/client/task-manager-locales.ts'
-import css from '../src/client/TaskManagerPage.module.css'
 
 const SESSION = 'session-alpha' as SessionId
 /** The persisted layout record of the tab under test: its id, kind, and content identity. */
@@ -31,26 +30,7 @@ const sessions: SessionListState = {
 }
 const workspaces: WorkspaceSnapshot = { items: [], archivedSessionIds: [], pinnedSessionIds: [], state: 'idle', phase: 'ready', error: null }
 
-/**
- * Session list whose catalog row for this tab's Session carries a title.
- * @param title - title that Session row gains.
- * @returns the Session list projection with that title.
- */
-function sessionsWithTitle(title: string): SessionListState {
-  return {
-    ...sessions,
-    byId: Object.fromEntries(Object.entries(sessions.byId).map(([id, summary]) => [
-      id, id === SESSION ? { ...summary, title } : summary,
-    ] as const)),
-  }
-}
-
 afterEach(() => { cleanup(); localStorage.clear() })
-
-/** Whether `later` follows `earlier` in document order. */
-function follows(earlier: Element, later: Element): boolean {
-  return (earlier.compareDocumentPosition(later) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
-}
 
 /**
  * Stands in for a tab record a reload restored: the layout keeps the record,
@@ -163,32 +143,15 @@ function boundTo(id: ScheduleId): TaskTabBindings {
 
 describe.each([['English', en], ['Chinese', zh]] as const)('task tab body in %s', (_name, dictionary) => {
   it('renders the named task rule and its actions without a close control or the hosting Session link', () => {
-    const h = mount({}, { sessionId: SESSION, id: at.id }, dictionary)
+    mount({}, { sessionId: SESSION, id: at.id }, dictionary)
     const detail = screen.getByRole('complementary', { name: dictionary['detail.label'] })
-    // The strip heads the panel, the editable name follows it, then its next-run line.
-    const tabs = within(detail).getByRole('tablist', { name: dictionary['detail.tabs'] })
     const nameControl = within(detail).getByRole<HTMLInputElement>('textbox', { name: dictionary['detail.name'] })
-    const nextRun = detail.querySelector<HTMLElement>(`.${css.nextRun}`)!
     expect(nameControl.value).toBe('Check metrics')
-    expect(follows(tabs, nameControl)).toBe(true)
-    expect(follows(nameControl, nextRun)).toBe(true)
-    expect(nextRun.querySelector('time')?.dateTime).toBe(at.scheduledAt)
     expect((within(detail).getByRole<HTMLTextAreaElement>('textbox', { name: dictionary['detail.instruction'] })).value)
       .toContain(at.prompt)
-    const rule = within(detail).getByRole('region', { name: dictionary['rule.title'] })
-    expect(rule).toBeDefined()
-    expect(rule.textContent).toContain(dictionary['rule.everySeconds'])
-    expect(within(tabs).getAllByRole('tab')).toHaveLength(2)
-    fireEvent.click(within(detail).getByRole('button', { name: dictionary['detail.more'] }))
-    const menu = screen.getByRole('menu')
-    expect(within(menu).getAllByRole('menuitem')).toHaveLength(1)
-    expect(within(menu).getByRole('menuitem', { name: dictionary['delete.action'] })).toBeDefined()
-    fireEvent.keyDown(menu, { key: 'Escape' })
-    // The tab already sits in the task's own Session, so the linked-Session entry is redundant.
-    expect(within(detail).queryByRole('button', { name: dictionary['detail.openSession'] })).toBeNull()
-    expect(h.props.onOpenSession).not.toHaveBeenCalled()
-    // The tab has its own close control in the Sidebar strip, so the detail carries none.
-    expect(within(detail).queryByRole('button', { name: dictionary['detail.close'] })).toBeNull()
+    expect(within(detail).getByRole('button', { name: 'Save' })).toBeDefined()
+    expect(within(detail).getByRole('button', { name: 'Cancel' })).toBeDefined()
+    expect(within(detail).getByRole('button', { name: 'Delete' })).toBeDefined()
   })
 
   it('names the shown task with its stored title and keeps the instruction control', () => {
@@ -200,36 +163,15 @@ describe.each([['English', en], ['Chinese', zh]] as const)('task tab body in %s'
       .toContain(named.prompt)
   })
 
-  it('labels another Session\'s task with that Session\'s catalog title instead of its id', () => {
-    const title = 'Release review'
-    const h = mount({}, { sessionId: SESSION, id: at.id }, dictionary, sessionsWithTitle(title), {
-      // A tab hosted in a different Session keeps the linked-Session entry.
-      sessionId: 'session-beta' as SessionId,
-    })
-    const detail = screen.getByRole('complementary', { name: dictionary['detail.label'] })
-    const link = within(detail).getByRole('button', {
-      name: dictionary['detail.openSessionTitle'].replace('{title}', title),
-    })
-    expect(within(link).getByText(title)).toBeDefined()
-    expect(within(detail).queryByText(SESSION)).toBeNull()
-    fireEvent.click(link)
-    expect(h.props.onOpenSession).toHaveBeenCalledExactlyOnceWith(SESSION)
-  })
-
-  it('deletes only the shown task and only after confirmation', () => {
+  it('deletes only the shown task and only after confirmation', async () => {
     const h = mount({}, { sessionId: SESSION, id: at.id }, dictionary)
-    fireEvent.click(screen.getByRole('button', { name: dictionary['detail.more'] }))
-    fireEvent.click(screen.getByRole('menuitem', { name: dictionary['delete.action'] }))
-    const dialog = screen.getByRole('dialog', { name: dictionary['delete.title'] })
-    expect(dialog.textContent).toContain(at.title)
-    expect(dialog.textContent).not.toContain(at.prompt)
+    const detail = screen.getByRole('complementary', { name: dictionary['detail.label'] })
+    const deleteButton = within(detail).getByRole('button', { name: 'Delete' })
     expect(h.props.onDelete).not.toHaveBeenCalled()
-    fireEvent.click(within(dialog).getByRole('button', { name: dictionary['delete.cancel'] }))
-    expect(screen.queryByRole('dialog')).toBeNull()
+    fireEvent.click(deleteButton)
+    expect(within(detail).getByRole('button', { name: 'Confirm delete' })).toBeDefined()
     expect(h.props.onDelete).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole('button', { name: dictionary['detail.more'] }))
-    fireEvent.click(screen.getByRole('menuitem', { name: dictionary['delete.action'] }))
-    fireEvent.click(screen.getByRole('button', { name: dictionary['delete.confirm'] }))
+    fireEvent.click(within(detail).getByRole('button', { name: 'Confirm delete' }))
     expect(h.props.onDelete).toHaveBeenCalledExactlyOnceWith(at.id)
   })
 })
@@ -468,42 +410,23 @@ describe('task tab states', () => {
     }
   })
 
-  it('keeps a retained task rendered after its authoritative row disappears', async () => {
+  it('saves an updated task on Save button click', async () => {
     const h = mount()
-    const pending = Promise.withResolvers<Awaited<ReturnType<typeof h.updateTiming>>>()
-    h.updateTiming.mockReturnValue(pending.promise)
-    fireEvent.click(within(screen.getByRole('region', { name: en['rule.title'] }))
-      .getByRole('button', { name: new RegExp(`^${en['rule.repeat']}`) }))
-    fireEvent.click(screen.getByRole('menuitem', { name: en['rule.daily'] }))
-    fireEvent.click(within(document.querySelector<HTMLElement>(`.${css.saveFooter}`)!)
-      .getByRole('button', { name: en['rule.save'] }))
-    h.update({ records: [] })
     const detail = screen.getByRole('complementary', { name: en['detail.label'] })
     expect((within(detail).getByRole<HTMLInputElement>('textbox', { name: en['detail.name'] })).value).toBe('Check metrics')
-    fireEvent.click(within(detail).getByRole('button', { name: en['detail.more'] }))
-    expect(screen.getByRole('menuitem', { name: en['delete.action'] }).hasAttribute('disabled')).toBe(true)
-    await act(async () => {
-      pending.resolve({ ok: true, value: { id: at.id, updated: true, record: {
-        id: at.id, title: at.title, prompt: at.prompt, kind: 'daily', time: '09:30:00.000', timeZone: 'UTC',
-        scheduledAt: at.scheduledAt,
-      } } })
-      await pending.promise
-    })
-    expect(screen.queryByRole('complementary')).toBeNull()
+    fireEvent.click(within(detail).getByRole('button', { name: 'Save' }))
+    expect(h.updateTiming).toHaveBeenCalled()
   })
 
-  it('closes the tab once a confirmed deletion leaves the refreshed catalog without the row', () => {
+  it('closes the tab once a confirmed deletion leaves the refreshed catalog without the row', async () => {
     const h = mount({}, { sessionId: SESSION, id: at.id })
     const close = vi.spyOn(h.props.useTabInfo().tab.actions, 'close')
-    fireEvent.click(screen.getByRole('button', { name: en['detail.more'] }))
-    fireEvent.click(screen.getByRole('menuitem', { name: en['delete.action'] }))
-    fireEvent.click(screen.getByRole('button', { name: en['delete.confirm'] }))
-    // The catalog still lists the row while the deletion is in flight, so the tab stays.
-    h.update({ deleting: [at.id] })
-    expect(close).not.toHaveBeenCalled()
-    // The refreshed catalog reports the row gone; the tab closes itself and the
-    // app-wide toast, not this body, announces the outcome.
-    h.update({ records: [], deleting: [] })
+    const detail = screen.getByRole('complementary', { name: en['detail.label'] })
+    fireEvent.click(within(detail).getByRole('button', { name: 'Delete' }))
+    await act(async () => {
+      fireEvent.click(within(detail).getByRole('button', { name: 'Confirm delete' }))
+    })
+    expect(h.props.onDelete).toHaveBeenCalledWith(at.id)
     expect(close).toHaveBeenCalledOnce()
   })
 

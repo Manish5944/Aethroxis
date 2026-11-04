@@ -46,7 +46,8 @@ import type {
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
-import type { SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { SessionListState, SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { DirectoryListing } from '@deepseek-ai/dsh-host-directory-picker/types'
 import type { RemoteHostFacts } from '@deepseek-ai/dsh-api-remotes/client'
 import type { SessionActivity, WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
@@ -486,11 +487,17 @@ export type SearchBarInjected = {
   hooks: {
     workspaceShortcuts: HostObservable<WorkspaceShortcutState>
     shortcuts: HostObservable<readonly ShortcutCatalogEntry[]>
+    sessions?: HostObservable<SessionListState>
   }
   requestSearch: () => void
   setSearchQuery: (query: string) => void
   setSearchExpanded: (expanded: boolean) => void
   clearSearch: () => void
+  startSession?: () => void
+  openSession?: (sessionId: SessionId) => void
+  requestAddWorkspace?: () => void
+  openSettingsSection?: (sectionId: string) => void
+  listDirectory?: (path?: string, signal?: AbortSignal) => Promise<DirectoryListing>
 }
 
 /** Full SearchBar props: shell owner share + injected actions + locale seat. */

@@ -10,10 +10,10 @@
 .list {
   /* min-widths below are the design's outer card widths — include the pad. */
   box-sizing: border-box;
-  padding: 4px;
+  padding: 6px;
   display: flex;
   flex-direction: column;
-  gap: 0;
+  gap: 1px;
   border: 0;
   border-radius: var(--dsw-radius-lg);
   background: var(--dsw-specific-menu);
@@ -31,7 +31,7 @@
   top: calc(100% + 4px);
   left: 0;
   z-index: 100;
-  min-width: 144px;
+  min-width: 176px;
   max-width: 360px;
 }
 
@@ -71,7 +71,7 @@
  * near-invisible on the menu surface) mirrors the .separator spacing. */
 .header {
   flex: none;
-  padding: 5px;
+  padding: 6px 8px;
   border-bottom: 0.5px solid var(--dsw-alias-border-l2);
 }
 
@@ -79,19 +79,19 @@
   position: relative;
 }
 
-/* Menu cell: compact text, icon, and selection spacing. */
+/* Menu cell: comfortable text, icon, and selection spacing. */
 .item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
   width: 100%;
-  min-height: 34px;
-  padding: 6px 8px;
+  min-height: 38px;
+  padding: 8px 12px;
   border: none;
   border-radius: var(--dsw-radius-md);
   background: transparent;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   color: var(--dsw-alias-label-primary);
   text-align: left;
@@ -117,8 +117,8 @@
 .itemIcon {
   display: inline-flex;
   flex: none;
-  width: 14px;
-  height: 14px;
+  width: 17px;
+  height: 17px;
   align-items: center;
   justify-content: center;
   color: var(--dsw-alias-label-tertiary);
@@ -126,8 +126,8 @@
 
 .itemIcon svg,
 .check {
-  width: 14px;
-  height: 14px;
+  width: 17px;
+  height: 17px;
 }
 
 .itemLabel {

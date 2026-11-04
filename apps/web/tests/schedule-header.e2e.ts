@@ -1,4 +1,4 @@
-// UI-only geometry for the Automation tasks page; no model calls or task mutations.
+// UI-only geometry for the Automation page; no model calls or task mutations.
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 import { expect, it } from 'vitest'
@@ -20,7 +20,7 @@ it('keeps the automation title intact before moving New to another line', async 
           const page = await context.newPage()
           const consoleWatch = watchConsole(page)
           await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
-          const title = language === 'en' ? 'Automation tasks' : '自动化任务'
+          const title = language === 'en' ? 'Automation' : '自动化'
           await page.getByRole('button', { name: title, exact: true }).click()
           const panel = page.getByTestId('task-manager-page')
           const heading = panel.getByRole('heading', { name: title, exact: true })
@@ -85,7 +85,7 @@ it('keeps the automation title intact before moving New to another line', async 
       }
       await compareOrRefreshGolden(
         fileURLToPath(new URL('./expected/schedule-header.expected.md', import.meta.url)),
-        `# Automation tasks header\n\n${facts.join('\n')}`,
+        `# Automation header\n\n${facts.join('\n')}`,
         webSnapshotMode(),
       )
     } finally {

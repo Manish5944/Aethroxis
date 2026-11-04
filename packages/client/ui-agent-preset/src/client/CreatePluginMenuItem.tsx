@@ -41,10 +41,7 @@ export function CreatePluginMenuItem({
       onDismiss()
       startCreatorDraft()
     }}>
-      <span className={css.copy}>
-        <span>{t('createPlugin')}</span>
-        <span className={css.description} title={description}>{description}</span>
-      </span>
+      <span className={css.copy} title={description}>{t('createPlugin')}</span>
     </MenuItemButton>
   )
 }

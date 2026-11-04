@@ -560,9 +560,11 @@ function SessionTree({
             setGroupExpanded(group.key, !group.expanded)
           }}
           onCreate={() => {
+            setGroupExpanded(group.key, true)
             if (group.workspaceId !== undefined) {
-              setGroupExpanded(group.key, true)
               startSession(group.workspaceId)
+            } else {
+              startSession()
             }
           }}
           drag={workspaceDragProps}

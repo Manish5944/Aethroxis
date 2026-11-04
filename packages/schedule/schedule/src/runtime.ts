@@ -105,12 +105,41 @@ export class ScheduleRuntime {
           try {
             const cwd = process.cwd()
             const sc = this.ctx.sessionController as unknown as {
+              create?: (req: { cwd?: string }) => Promise<{ sessionId: SessionId }>
+              resolveAgent?: (id: SessionId) => Promise<typeof resolved>
               createSession?: (req: { cwd: string }) => Promise<{ agent: typeof resolved extends { agent: infer A } ? A : never }>
             }
-            if (sc?.createSession) {
+            if (sc?.create && sc.resolveAgent) {
+              const fresh = await sc.create({ cwd })
+              const freshResolved = await sc.resolveAgent(fresh.sessionId)
+              if ('agent' in freshResolved) {
+                resolved = freshResolved
+                task.sessionId = fresh.sessionId
+                const scRename = this.ctx.sessionController as unknown as {
+                  rename?: (req: { sessionId: SessionId; title: string }) => Promise<unknown>
+                }
+                if (scRename?.rename) {
+                  try {
+                    await scRename.rename({ sessionId: fresh.sessionId, title: task.record.title })
+                  } catch {
+                    // best-effort
+                  }
+                }
+              }
+            } else if (sc?.createSession) {
               const fresh = await sc.createSession({ cwd })
               resolved = { agent: fresh.agent }
               task.sessionId = (fresh.agent as unknown as { id: SessionId }).id
+              const scRename = this.ctx.sessionController as unknown as {
+                rename?: (req: { sessionId: SessionId; title: string }) => Promise<unknown>
+              }
+              if (scRename?.rename) {
+                try {
+                  await scRename.rename({ sessionId: task.sessionId, title: task.record.title })
+                } catch {
+                  // best-effort
+                }
+              }
             }
           } catch {
             // Keep original resolution error
@@ -133,6 +162,17 @@ export class ScheduleRuntime {
             record: member.record, occurrenceAt: occurrence.occurrenceAt,
           })))
           : renderReminderFraming(task.record)
+        const sessionTitle = this.ctx.get('sessionTitle') as {
+          get?: (session: unknown) => { title?: string } | undefined
+          rename?: (session: unknown, title: string) => unknown
+        } | undefined
+        if (sessionTitle?.rename && (!sessionTitle.get || !sessionTitle.get(resolved.agent.session)?.title)) {
+          try {
+            sessionTitle.rename(resolved.agent.session, task.record.title)
+          } catch {
+            // session renaming is best-effort
+          }
+        }
         const message = createUserMessage({
           content: [{ type: 'text', text }], source: { kind: 'schedule' },
         })

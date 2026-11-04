@@ -27,6 +27,7 @@ import { DesktopProjectManager } from './project-manager.ts'
 import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError } from './host-process.ts'
 import { DesktopPlatformView, PLATFORM_IPC, platformBounds } from './platform-view.ts'
 import { installDesktopDirectoryPicker } from './directory-picker.ts'
+import { installDesktopEmailChannel } from './email-channel.ts'
 import { installMicrophonePermissions } from './microphone-permissions.ts'
 import { DesktopBackendController } from './backend-controller.ts'
 import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopUpdateState } from './ipc.ts'
@@ -682,6 +683,7 @@ async function main(): Promise<void> {
   })
 
   installDesktopDirectoryPicker(() => mainWindow)
+  installDesktopEmailChannel()
   installMicrophonePermissions(session.defaultSession, () => mainWindow?.webContents)
   const shortcuts = installDesktopShortcuts(() => mainWindow, app.getPath('userData'),
     process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux', () => { refreshApplicationMenu() }, window => updateOverlays.input(window))
@@ -932,7 +934,7 @@ async function main(): Promise<void> {
   const applicationIconPath = development ? join(app.getAppPath(), 'resources', 'icon-windows.png')
     : join(process.resourcesPath, 'icon.png')
   app.setAboutPanelOptions({
-    applicationName: 'DeepSeek Harness',
+    applicationName: 'Aethroxis',
     applicationVersion: app.getVersion(),
     // The release has no separate build number; omit Electron's bundle version.
     version: '',
@@ -1018,7 +1020,7 @@ async function main(): Promise<void> {
       assertDesktopSender(event, ['app'])
       if (mainWindow === undefined || event.sender !== mainWindow.webContents
         || event.senderFrame !== mainWindow.webContents.mainFrame) throw new Error('desktop menu: rejected sender')
-      if ((name !== 'application' && name !== 'edit')
+      if ((name !== 'application' && name !== 'file' && name !== 'edit' && name !== 'view' && name !== 'help')
         || typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)
         || x < 0 || y < 0 || x > 100_000 || y > 100_000) throw new Error('desktop menu: invalid popup request')
       const window = mainWindow
@@ -1030,17 +1032,250 @@ async function main(): Promise<void> {
           shortcuts.sendEditingKey(keyCode, modifiers)
         },
       })
-      const items: MenuItemConstructorOptions[] = name === 'application' ? applicationItems() : [
-        editItem(currentDesktopLocale().messages.undo, 'Z', ['control'], 'Ctrl+Z'),
-        editItem(currentDesktopLocale().messages.redo, 'Y', ['control'], 'Ctrl+Y'),
+      const fileItems = (): MenuItemConstructorOptions[] => [
+        {
+          label: currentDesktopLocale().messages.newWindowMenu,
+          click: () => { focusPrimaryWindow() },
+        },
+        {
+          label: currentDesktopLocale().messages.newChatMenu,
+          accelerator: 'Ctrl+N',
+          click: () => { shortcuts.sendMenuCommand('session.new') },
+        },
+        {
+          label: currentDesktopLocale().messages.newTemporaryChatMenu,
+          accelerator: 'Ctrl+Shift+N',
+          click: () => { shortcuts.sendMenuCommand('session.new') },
+        },
+        {
+          label: currentDesktopLocale().messages.newProjectMenu,
+          click: () => { shortcuts.sendMenuCommand('workspace.add') },
+        },
         { type: 'separator' },
-        editItem(currentDesktopLocale().messages.cut, 'X', ['control'], 'Ctrl+X'),
-        editItem(currentDesktopLocale().messages.copy, 'C', ['control'], 'Ctrl+C'),
-        editItem(currentDesktopLocale().messages.paste, 'V', ['control'], 'Ctrl+V'),
-        editItem(currentDesktopLocale().messages.delete, 'Delete', []),
+        {
+          label: currentDesktopLocale().messages.openFolderMenu,
+          accelerator: 'Ctrl+O',
+          click: () => { shortcuts.sendMenuCommand('workspace.add') },
+        },
         { type: 'separator' },
-        editItem(currentDesktopLocale().messages.selectAll, 'A', ['control'], 'Ctrl+A'),
+        {
+          label: currentDesktopLocale().messages.closeMenu,
+          accelerator: 'Ctrl+W',
+          click: () => { shortcuts.sendMenuCommand('page.close') },
+        },
+        {
+          label: currentDesktopLocale().messages.reloadPageMenu,
+          accelerator: 'Ctrl+R',
+          role: 'reload',
+          click: () => { mainWindow?.webContents.reload() },
+        },
+        { type: 'separator' },
+        {
+          label: currentDesktopLocale().messages.logOutMenu,
+          click: () => { shortcuts.sendMenuCommand('account.logout') },
+        },
+        {
+          label: currentDesktopLocale().messages.quitDeepSeekMenu,
+          accelerator: 'Ctrl+Q',
+          click: () => { app.quit() },
+        },
       ]
+      const items: MenuItemConstructorOptions[] = name === 'file'
+        ? fileItems()
+        : name === 'application'
+          ? applicationItems()
+          : name === 'edit'
+            ? [
+              editItem(currentDesktopLocale().messages.undo, 'Z', ['control'], 'Ctrl+Z'),
+              editItem(currentDesktopLocale().messages.redo, 'Y', ['control'], 'Ctrl+Y'),
+              { type: 'separator' },
+              editItem(currentDesktopLocale().messages.cut, 'X', ['control'], 'Ctrl+X'),
+              editItem(currentDesktopLocale().messages.copy, 'C', ['control'], 'Ctrl+C'),
+              editItem(currentDesktopLocale().messages.paste, 'V', ['control'], 'Ctrl+V'),
+              editItem(currentDesktopLocale().messages.delete, 'Delete', []),
+              { type: 'separator' },
+              editItem(currentDesktopLocale().messages.selectAll, 'A', ['control'], 'Ctrl+A'),
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.settingsMenu,
+                accelerator: 'Ctrl+,',
+                click: () => {
+                  shortcuts.sendMenuCommand('settings.open')
+                },
+              },
+            ]
+          : name === 'view'
+            ? [
+              {
+                label: currentDesktopLocale().messages.toggleSidebarMenu,
+                accelerator: 'Ctrl+Shift+S',
+                click: () => {
+                  shortcuts.sendMenuCommand('sidebar.left.toggle')
+                },
+              },
+              {
+                label: currentDesktopLocale().messages.toggleBottomPanelMenu,
+                accelerator: 'Ctrl+J',
+                click: () => {
+                  shortcuts.sendMenuCommand('bottom.panel.toggle')
+                },
+              },
+              {
+                label: currentDesktopLocale().messages.togglePinnedSummaryMenu,
+                click: () => {
+                  shortcuts.sendMenuCommand('summary.pinned.toggle')
+                },
+              },
+              {
+                label: currentDesktopLocale().messages.openTerminalMenu,
+                accelerator: 'Ctrl+`',
+                click: () => {
+                  shortcuts.sendMenuCommand('terminal.new')
+                },
+              },
+              {
+                label: currentDesktopLocale().messages.toggleNavigationPanelMenu,
+                accelerator: 'Ctrl+Shift+E',
+                click: () => {
+                  shortcuts.sendMenuCommand('workspace.files')
+                },
+              },
+              {
+                label: currentDesktopLocale().messages.switchChatAndTabsMenu,
+                accelerator: 'Alt+Ctrl+B',
+                click: () => {
+                  shortcuts.sendMenuCommand('sidebar.right.toggle')
+                },
+              },
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.browserMenu,
+                submenu: [
+                  {
+                    label: currentDesktopLocale().messages.browserReloadMenu,
+                    accelerator: 'Ctrl+R',
+                    click: () => { mainWindow?.webContents.reload() },
+                  },
+                  {
+                    label: currentDesktopLocale().messages.browserDevToolsMenu,
+                    accelerator: 'Ctrl+Shift+I',
+                    click: () => { mainWindow?.webContents.toggleDevTools() },
+                  },
+                ],
+              },
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.findMenu,
+                accelerator: 'Ctrl+F',
+                click: () => { shortcuts.sendEditingKey('F', ['control']) },
+              },
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.backMenu,
+                accelerator: 'Ctrl+[',
+                click: () => {
+                  if (mainWindow?.webContents.canGoBack()) mainWindow.webContents.goBack()
+                  else shortcuts.sendEditingKey('[', ['control'])
+                },
+              },
+              {
+                label: currentDesktopLocale().messages.forwardMenu,
+                click: () => {
+                  if (mainWindow?.webContents.canGoForward()) mainWindow.webContents.goForward()
+                  else shortcuts.sendEditingKey(']', ['control'])
+                },
+              },
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.previousSidebarItemMenu,
+                accelerator: 'Alt+Ctrl+[',
+                click: () => { shortcuts.sendEditingKey('[', ['control', 'alt']) },
+              },
+              {
+                label: currentDesktopLocale().messages.nextSidebarItemMenu,
+                accelerator: 'Alt+Ctrl+]',
+                click: () => { shortcuts.sendEditingKey(']', ['control', 'alt']) },
+              },
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.previousTabMenu,
+                accelerator: 'Ctrl+Shift+[',
+                click: () => { shortcuts.sendEditingKey('[', ['control', 'shift']) },
+              },
+              {
+                label: currentDesktopLocale().messages.nextTabMenu,
+                accelerator: 'Ctrl+Shift+]',
+                click: () => { shortcuts.sendEditingKey(']', ['control', 'shift']) },
+              },
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.zoomInMenu,
+                accelerator: 'Ctrl+Shift+=',
+                role: 'zoomIn',
+              },
+              {
+                label: currentDesktopLocale().messages.zoomOutMenu,
+                accelerator: 'Ctrl+-',
+                role: 'zoomOut',
+              },
+              {
+                label: currentDesktopLocale().messages.actualSizeMenu,
+                accelerator: 'Ctrl+0',
+                role: 'resetZoom',
+              },
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.toggleFullScreenMenu,
+                accelerator: 'F11',
+                role: 'togglefullscreen',
+              },
+            ]
+            : [
+              {
+                label: currentDesktopLocale().messages.documentationMenu,
+                click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness#readme') },
+              },
+              {
+                label: currentDesktopLocale().messages.keyboardShortcutsMenu,
+                accelerator: 'Ctrl+/',
+                click: () => { shortcuts.sendMenuCommand('shortcuts.open') },
+              },
+              {
+                label: currentDesktopLocale().messages.whatsNewMenu,
+                click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness/releases') },
+              },
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.troubleshootingMenu,
+                click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness/issues') },
+              },
+              {
+                label: currentDesktopLocale().messages.systemStatusMenu,
+                click: () => { void shell.openExternal('https://status.deepseek.com') },
+              },
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.taskManagerMenu,
+                click: () => {
+                  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.openDevTools()
+                },
+              },
+              {
+                label: currentDesktopLocale().messages.startPerformanceTraceMenu,
+                click: () => {
+                  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.openDevTools({ mode: 'detach' })
+                },
+              },
+              { type: 'separator' },
+              {
+                label: currentDesktopLocale().messages.checkUpdatesMenu,
+                click: () => { void openUpdatePrompt(true) },
+              },
+              {
+                label: currentDesktopLocale().messages.aboutMenu,
+                click: () => { void showAbout().catch((error: unknown) => { console.error(error) }) },
+              },
+            ]
       const zoom = mainWindow.webContents.getZoomFactor()
       return new Promise<void>((resolve) => {
         Menu.buildFromTemplate(items).popup({ window, x: Math.round(x * zoom), y: Math.round(y * zoom), callback: resolve })

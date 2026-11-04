@@ -78,6 +78,23 @@
   font-weight: 500;
 }
 
+.headingColumn {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pageIntro {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+}
+
 /* The Plugins toolbar: the heading's trailing group on its 16px gap. */
 .creationActions {
   display: flex;
@@ -96,13 +113,106 @@
   border-radius: 16px;
 }
 
+.splitButton {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  background: var(--dsw-alias-button-primary-fill);
+  border-radius: 16px;
+}
+
+.splitButton .newButton {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+  padding-right: 2px;
+}
+
+.dropdownTrigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  width: 22px;
+  padding: 0 8px 0 0;
+  border: none;
+  background: var(--dsw-alias-button-primary-fill);
+  color: var(--dsw-alias-label-primary-foreground);
+  border-top-right-radius: 16px;
+  border-bottom-right-radius: 16px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+
+.dropdownTrigger:hover {
+  filter: brightness(1.18);
+}
+
+.dropdownMenu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 195px;
+  background: var(--dsw-alias-bg-layer-1, #ffffff);
+  border: 1px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.08));
+  border-radius: 14px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.12);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  z-index: 100;
+}
+
+.dropdownItem {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  background: transparent;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--dsw-alias-label-primary, #18181b);
+  text-align: left;
+  transition: background 0.12s ease;
+  outline: none;
+}
+
+.dropdownItem:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05));
+}
+
+.dropdownItemIcon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  color: var(--dsw-alias-label-secondary, #71717a);
+  flex-shrink: 0;
+}
+
+.dropdownItemLabel {
+  flex: 1;
+  white-space: nowrap;
+}
+
 /* The mock's `.list-tools`: the one row of filter tabs, 8px between chips and
    20px between the groups, with the list 14px below. */
 .filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
   gap: 8px 12px;
+  width: calc(100% - 32px);
+  max-width: 760px;
+  margin: 0 auto;
   margin-bottom: 14px;
 }
 
@@ -142,73 +252,138 @@
   color: var(--dsw-alias-label-primary);
 }
 
-/* The mock's `.searchbox`: the 40px field on the mock's 4px/12px inset, the
-   neutral hairline, the 18px radius, and the mock's `--muted` leading icon. The
-   mock brightens the border on hover and takes the brand stroke on focus
-   rather than drawing a ring around the control. */
+/* Capsule pill search bar with refined height, compact sides, and restrained length */
 .searchField {
   display: flex;
   align-items: center;
-  height: 36px;
-  margin: 0 0 14px;
-  padding: 0 10px;
-  border: 0.5px solid var(--dsw-alias-border-l3);
-  border-radius: 18px;
+  gap: 10px;
+  width: calc(100% - 32px);
+  max-width: 760px;
+  height: 38px;
+  margin: 0 auto 14px;
+  padding: 0 14px;
+  border: 1px solid transparent;
+  border-radius: 9999px;
+  background: var(--dsw-alias-button-neutral-fill);
   color: var(--dsw-alias-label-tertiary);
-  transition: border-color 0.15s;
+  box-sizing: border-box;
+  outline: none !important;
+  box-shadow: none !important;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
 }
 
 .searchField:hover {
-  border-color: var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-button-neutral-hover);
 }
 
 .searchField:focus-within {
-  border-color: var(--dsw-alias-state-business-primary);
+  background: var(--dsw-alias-button-neutral-hover);
+  border-color: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
 }
 
-/* The search atom's own box would double the field's hairline, so the wrapper
-   owns the border and the atom keeps only its leading icon and input. */
+.searchIcon {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  color: var(--dsw-alias-label-tertiary);
+  pointer-events: none;
+}
+
+.searchIcon svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Reset for the nested Input atom */
 .searchField > :first-child {
   flex: 1;
   min-width: 0;
   height: 100%;
   padding: 0;
-  border: 0;
+  border: 0 !important;
   border-radius: 0;
-  background: transparent;
+  background: transparent !important;
 }
 
 .searchField > :first-child:focus-within {
-  border-color: transparent;
+  border-color: transparent !important;
 }
 
 .searchField > :first-child svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 
-.searchField input::placeholder {
+.searchField input,
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  background: transparent;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.searchField input:focus,
+.searchField input:focus-visible,
+.searchInput:focus,
+.searchInput:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+  border: none !important;
+}
+
+.searchField input::placeholder,
+.searchInput::placeholder {
   color: var(--dsw-alias-label-caption);
 }
 
-.searchField input:focus-visible {
-  outline: none;
-}
-
-/* The custom right-side button owns clearing the search field. */
-.searchField input::-webkit-search-cancel-button {
+.searchField input::-webkit-search-cancel-button,
+.searchInput::-webkit-search-cancel-button {
   display: none;
 }
 
-/* The mock's `.searchbox .icon-btn`: the inline clear control keeps the 28px
-   target and pulls back into the field's 12px inset. */
+/* The inline clear control */
 .searchClear {
   flex: none;
-  width: 28px;
-  height: 28px;
-  margin-right: -6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  margin-right: -2px;
   padding: 0;
+  border: none;
+  border-radius: 9999px;
+  background: transparent;
   color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  outline: none;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+}
+
+.searchClear:hover {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.searchClear:focus-visible {
+  outline: none;
 }
 
 .searchClear svg {
@@ -220,6 +395,9 @@
    with no box of their own. */
 .list {
   display: block;
+  width: calc(100% - 32px);
+  max-width: 760px;
+  margin: 0 auto;
 }
 
 .notice {
@@ -1529,8 +1707,13 @@
    would flash on every click into them; their own underline and border cues
    already mark focus, so they opt out of the ring. */
 .page .editName:focus-visible,
-.page .instruction:focus-visible {
-  outline: none;
+.page .instruction:focus-visible,
+.page .searchField:focus-within,
+.page .searchField:focus-visible,
+.page .searchInput:focus,
+.page .searchInput:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
 }
 
 /* The mock's `.automation-detail` gutter steps: 24px by default, 20px from the

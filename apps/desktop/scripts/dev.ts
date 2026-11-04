@@ -1,6 +1,6 @@
 /** Build and launch the unpackaged Electron shell against the current workspace. */
 
-import { spawn, execFileSync } from 'node:child_process'
+import { spawn, execFileSync, execSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
@@ -37,11 +37,60 @@ function debugPort(name: string, fallback: number): number {
   return port
 }
 
+let currentChild: ReturnType<typeof spawn> | undefined
+
+process.on('SIGINT', () => {
+  if (currentChild?.pid !== undefined) {
+    if (process.platform === 'win32') {
+      try {
+        execFileSync('taskkill.exe', ['/PID', String(currentChild.pid), '/T', '/F'], { stdio: 'ignore' })
+      } catch {
+        /* ignore */
+      }
+    } else {
+      currentChild.kill('SIGTERM')
+    }
+  }
+  process.exit(130)
+})
+
+function cleanupStaleInspectors(): void {
+  if (process.platform !== 'win32') return
+  try {
+    const output = execSync('netstat -ano', { encoding: 'utf8' })
+    const targetPorts = [':9229', ':9222', ':9230']
+    const pids = new Set<string>()
+    for (const line of output.split('\n')) {
+      if (targetPorts.some(port => line.includes(port))) {
+        const parts = line.trim().split(/\s+/)
+        const pid = parts[parts.length - 1]
+        if (pid && /^\d+$/.test(pid) && pid !== '0') {
+          pids.add(pid)
+        }
+      }
+    }
+    for (const pid of pids) {
+      try {
+        execFileSync('taskkill.exe', ['/PID', pid, '/T', '/F'], { stdio: 'ignore' })
+      } catch {
+        /* Process already gone. */
+      }
+    }
+  } catch {
+    /* Netstat or taskkill failed; continue normally. */
+  }
+}
+
 async function run(command: string, args: readonly string[], cwd: string, environment = process.env): Promise<void> {
   await new Promise<void>((resolvePromise, reject) => {
     const child = spawn(command, args, { cwd, env: environment, stdio: 'inherit' })
-    child.once('error', reject)
+    currentChild = child
+    child.once('error', (err) => {
+      currentChild = undefined
+      reject(err)
+    })
     child.once('exit', (code, signal) => {
+      currentChild = undefined
       if (code === 0) resolvePromise()
       else reject(new Error(`desktop development: ${args.join(' ')} exited with ${String(code ?? signal)}`))
     })
@@ -57,6 +106,7 @@ async function runPackageScript(script: string, cwd: string): Promise<void> {
 }
 
 async function launchElectron(): Promise<void> {
+  cleanupStaleInspectors()
   const require = createRequire(import.meta.url)
   const electron: unknown = require('electron')
   if (typeof electron !== 'string') throw new Error('desktop development: electron executable is unavailable')
@@ -73,6 +123,7 @@ async function launchElectron(): Promise<void> {
     DSH_DESKTOP_OPEN_DEVTOOLS: process.env.DSH_DESKTOP_OPEN_DEVTOOLS ?? '1',
     ELECTRON_ENABLE_LOGGING: process.env.ELECTRON_ENABLE_LOGGING ?? '1',
   }
+  delete environment.ELECTRON_RUN_AS_NODE
   console.log(`desktop development: DSH_HOME=${home}`)
   console.log(`desktop development: userData=${userData}`)
   console.log(`desktop development: inspectors main=${String(mainPort)}, renderer=${String(rendererPort)}, host=${String(hostPort)}`)
@@ -91,7 +142,12 @@ async function launchElectron(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const { values } = parseArgs({ options: { 'skip-build': { type: 'boolean', default: false } } })
+  const { values } = parseArgs({
+    options: {
+      'skip-build': { type: 'boolean', default: false },
+    },
+    strict: false,
+  })
   if (!values['skip-build']) {
     await runPackageScript('build:artifacts', REPOSITORY_ROOT)
     await runPackageScript('build', APP_ROOT)
@@ -99,8 +155,11 @@ async function main(): Promise<void> {
   for (const path of [
     join(APP_ROOT, 'lib', 'main.js'),
     join(REPOSITORY_ROOT, 'apps', 'desktop-host', 'lib', 'index.js'),
+    join(REPOSITORY_ROOT, 'apps', 'cli', 'lib', 'profile-boot.js'),
   ]) {
-    if (!existsSync(path)) throw new Error(`desktop development: missing built artifact ${path}`)
+    if (!existsSync(path)) {
+      throw new Error(`desktop development: missing built artifact ${path}; run 'pnpm run dev:desktop' or 'pnpm run build:artifacts' first`)
+    }
   }
   const version = packageVersion(join(APP_ROOT, 'package.json'), 'desktop package')
   const pnpmVersion = packageVersion(join(APP_ROOT, 'node_modules', 'pnpm', 'package.json'), 'pnpm package')

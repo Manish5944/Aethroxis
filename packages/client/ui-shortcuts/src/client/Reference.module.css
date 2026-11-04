@@ -216,3 +216,41 @@ p.hint { margin: 6px 0; }
 .clearSearch { box-sizing: border-box; display: inline-flex; align-items: center; justify-content: center; flex: none; width: 16px; height: 16px; padding: 0; border: 0.5px solid var(--dsw-alias-label-tertiary); border-radius: 50%; corner-shape: round; background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .clearSearch:hover { background: var(--dsw-alias-interactive-bg-hover); }
 .clearSearch:focus-visible { outline: 1px solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary)); outline-offset: 2px; }
+
+.sectionPage {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+.sectionHeader {
+  margin-bottom: 20px;
+}
+.sectionTitle {
+  margin: 0 0 6px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+.sectionSubtitle {
+  margin: 0;
+  color: var(--dsw-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 18px;
+}
+.sectionSearchRow {
+  margin-bottom: 16px;
+}
+.sectionList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.sectionFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 0.5px solid var(--dsw-alias-border-l2);
+}

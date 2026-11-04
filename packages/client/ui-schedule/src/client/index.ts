@@ -75,7 +75,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 
 /** Required services for catalogs, ambient Session marks, the right Sidebar, Remote queries, and original-Session navigation. */
 export const inject = [
-  'slots', 'locale', 'remote', 'remote.schedule', 'conversation', 'uiConversation', 'uiWorkspace', 'sessions',
+  'slots', 'locale', 'remote', 'remote.schedule', 'remote.session', 'conversation', 'uiConversation', 'uiWorkspace', 'sessions',
   'workspaces', 'sidebarRightTabs', 'sidebarRight',
 ]
 
@@ -152,12 +152,81 @@ export function apply(ctx: ClientContext): void {
   const taskBindings = new TaskTabBindings(
     sessionId => ctx.sidebarRight.tabsIn(sessionId).map(tab => tab.id),
   )
+  const getWorkspaces = () => {
+    try {
+      return ctx.workspaces?.list?.getSnapshot()?.items ?? []
+    } catch {
+      return []
+    }
+  }
+  const fetchModelCatalog = async () => {
+    try {
+      const modelDirectories = ctx.get('modelDirectories') as { catalog?: { load: () => Promise<ModelCatalog> } } | undefined
+      if (modelDirectories?.catalog?.load) {
+        const cat = await modelDirectories.catalog.load()
+        if (cat && cat.groups && cat.groups.length > 0) return cat
+      }
+      const remoteSession = (ctx.remote as unknown as { session?: { modelCatalog?: () => Promise<{ ok: boolean; value: ModelCatalog }> } })?.session
+      if (remoteSession?.modelCatalog) {
+        const res = await remoteSession.modelCatalog()
+        if (res.ok && res.value) return res.value
+      }
+      const connection = ctx.get('connection') as {
+        rpc?: { call: (channel: string, endpoint: string, payload: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }> }
+      } | undefined
+      if (connection?.rpc?.call) {
+        const res = await connection.rpc.call('/api', 'session/modelCatalog', { args: {} }) as { ok: boolean; value?: ModelCatalog }
+        if (res.ok && res.value) return res.value
+      }
+    } catch (err) {
+      console.error('[ui-schedule] Failed to fetch model catalog:', err)
+    }
+    return null
+  }
+  const createTask = async (request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string }) => {
+    try {
+      const scheduleRemote = (ctx.remote as unknown as {
+        schedule?: {
+          create?: (req: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }>
+        }
+      })?.schedule
+      if (scheduleRemote?.create) {
+        const response = await scheduleRemote.create(request)
+        if (!response.ok) {
+          return { ok: false, error: response.error?.message ?? 'Failed to schedule task' }
+        }
+      } else {
+        const connection = ctx.get('connection') as {
+          rpc?: { call: (channel: string, endpoint: string, payload: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }> }
+        } | undefined
+        if (connection?.rpc?.call) {
+          const res = await connection.rpc.call('/api', 'schedule/create', { args: { request } })
+          if (!res.ok) {
+            return { ok: false, error: res.error?.message ?? 'Failed to schedule task' }
+          }
+        } else {
+          return { ok: false, error: 'Schedule creation service is not available' }
+        }
+      }
+      await manager.onRetry(manager.hooks.catalog.getSnapshot().readRequest)
+      return { ok: true }
+    } catch (err: unknown) {
+      return { ok: false, error: err instanceof Error ? err.message : String(err) }
+    }
+  }
+
   ctx.effect(() => ctx.sidebarRightTabs.register(scheduleTaskDefinition(t)), 'ui-schedule: task tab type')
   ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab',
     key: SCHEDULE_TASK_ID,
     locale: MANAGER_NS,
-    inject: (): ScheduleTaskTabInjected => ({ ...detail, taskBindings }),
+    inject: (): ScheduleTaskTabInjected => ({
+      ...detail,
+      taskBindings,
+      getWorkspaces,
+      fetchModelCatalog,
+      onCreateTask: createTask,
+    }),
   }, ScheduleTaskTab))
   ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register({
     name: 'sidebar.right.pane.tab.title',
@@ -171,64 +240,12 @@ export function apply(ctx: ClientContext): void {
     locale: MANAGER_NS,
     inject: (): TaskManagerInjected => ({
       ...detail,
-      onNewTask: () => { ctx.uiWorkspace.startSession() },
-      getWorkspaces: () => {
-        try {
-          return ctx.workspaces?.list?.getSnapshot()?.items ?? []
-        } catch {
-          return []
-        }
+      onNewTask: (prompt?: string) => {
+        ctx.uiWorkspace.startSession(undefined, prompt ? { prompt, clearPreviousDraft: true } : undefined)
       },
-      fetchModelCatalog: async () => {
-        try {
-          const remoteSession = ctx.remote?.session as { modelCatalog?: () => Promise<{ ok: boolean; value: ModelCatalog }> } | undefined
-          if (remoteSession?.modelCatalog) {
-            const res = await remoteSession.modelCatalog()
-            if (res.ok) return res.value
-          }
-          const connection = ctx.get('connection') as {
-            rpc?: { call: (channel: string, endpoint: string, payload: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }> }
-          } | undefined
-          if (connection?.rpc?.call) {
-            const res = await connection.rpc.call('/api', 'session/modelCatalog', { args: {} }) as { ok: boolean; value?: ModelCatalog }
-            if (res.ok && res.value) return res.value
-          }
-        } catch {
-          // ignore
-        }
-        return null
-      },
-      onCreateTask: async (request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string }) => {
-        try {
-          const scheduleRemote = (ctx.remote as unknown as {
-            schedule?: {
-              create?: (req: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }>
-            }
-          })?.schedule
-          if (scheduleRemote?.create) {
-            const response = await scheduleRemote.create(request)
-            if (!response.ok) {
-              return { ok: false, error: response.error?.message ?? 'Failed to schedule task' }
-            }
-          } else {
-            const connection = ctx.get('connection') as {
-              rpc?: { call: (channel: string, endpoint: string, payload: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }> }
-            } | undefined
-            if (connection?.rpc?.call) {
-              const res = await connection.rpc.call('/api', 'schedule/create', { args: { request } })
-              if (!res.ok) {
-                return { ok: false, error: res.error?.message ?? 'Failed to schedule task' }
-              }
-            } else {
-              return { ok: false, error: 'Schedule creation service is not available' }
-            }
-          }
-          await manager.onRetry(manager.hooks.catalog.getSnapshot().readRequest)
-          return { ok: true }
-        } catch (err: unknown) {
-          return { ok: false, error: err instanceof Error ? err.message : String(err) }
-        }
-      },
+      getWorkspaces,
+      fetchModelCatalog,
+      onCreateTask: createTask,
       onRunTask: async (record: ScheduleCatalogEntry) => {
         try {
           const scheduleRemote = (ctx.remote as unknown as {

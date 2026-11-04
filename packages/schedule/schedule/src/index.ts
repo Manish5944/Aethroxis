@@ -238,9 +238,17 @@ export class ScheduleService extends TypertRemoteService {
       }
 
       const sc = this.ctx.get('sessionController') as {
+        create?: (req: { cwd?: string; workspaceId?: string }) => Promise<{ sessionId: SessionId }>
         createSession?: (req: { cwd: string }) => Promise<{ agent: { id: SessionId; session: unknown } }>
       } | undefined
-      if (sc?.createSession) {
+      if (sc?.create) {
+        try {
+          const created = await sc.create({ cwd, ...(request.workspaceId ? { workspaceId: request.workspaceId } : {}) })
+          targetSessionId = created.sessionId
+        } catch {
+          // fallback
+        }
+      } else if (sc?.createSession) {
         try {
           const created = await sc.createSession({ cwd })
           targetSessionId = created.agent.id
@@ -284,6 +292,31 @@ export class ScheduleService extends TypertRemoteService {
     const title = (request.title && request.title.trim().length > 0)
       ? request.title.trim()
       : (firstLine.slice(0, 60) || 'Scheduled Task')
+    if (targetSessionId) {
+      try {
+        const session = this.ctx.sessions.get(targetSessionId)
+        const sessionTitle = this.ctx.get('sessionTitle') as {
+          get?: (session: unknown) => { title?: string } | undefined
+          rename?: (session: unknown, title: string) => unknown
+        } | undefined
+        const currentTitle = session && sessionTitle?.get ? sessionTitle.get(session)?.title : undefined
+        if (!request.sessionId || !currentTitle) {
+          const sc = this.ctx.get('sessionController') as {
+            rename?: (req: { sessionId: SessionId; title: string }) => Promise<unknown>
+          } | undefined
+          if (sc?.rename) {
+            await sc.rename({ sessionId: targetSessionId, title })
+          } else if (session && sessionTitle?.rename) {
+            sessionTitle.rename(session, title)
+          }
+          if (session) {
+            await this.ctx.sessions.flush(session)
+          }
+        }
+      } catch {
+        // session renaming is best-effort
+      }
+    }
     return this.create(targetSessionId, { ...request, title }, signal)
   }
 
@@ -450,6 +483,31 @@ export class ScheduleService extends TypertRemoteService {
       const result = resolveScheduleUpdate(current.record, request.expected, request.change, Date.now(), request)
       if (!('record' in result) || !result.updated) return result
       await tasks.put(request.id, { ...current, record: result.record })
+      if (result.record.title !== current.record.title) {
+        try {
+          const newTitle = result.record.title
+          const sc = this.ctx.get('sessionController') as {
+            rename?: (req: { sessionId: SessionId; title: string }) => Promise<unknown>
+          } | undefined
+          if (sc?.rename) {
+            await sc.rename({ sessionId: current.sessionId, title: newTitle })
+          } else {
+            const sessionTitle = this.ctx.get('sessionTitle') as {
+              rename?: (session: unknown, title: string) => unknown
+            } | undefined
+            const session = this.ctx.sessions.get(current.sessionId)
+            if (session && sessionTitle?.rename) {
+              sessionTitle.rename(session, newTitle)
+            }
+          }
+          const session = this.ctx.sessions.get(current.sessionId)
+          if (session) {
+            await this.ctx.sessions.flush(session)
+          }
+        } catch {
+          // session renaming is best-effort
+        }
+      }
       this.emitChanged()
       this.runtime?.requestDrive()
       return result
@@ -474,20 +532,41 @@ export class ScheduleService extends TypertRemoteService {
       try {
         const sessionController = this.ctx.get('sessionController') as {
           resolveAgent?: (id: SessionId) => Promise<{ agent?: { followup: (msg: unknown) => void; session: unknown } } | { error?: Error }>
+          create?: (req: { cwd?: string; workspaceId?: string }) => Promise<{ sessionId: SessionId }>
           createSession?: (req: { cwd: string }) => Promise<{ agent: { followup: (msg: unknown) => void; session: unknown; id: SessionId } }>
         } | undefined
         if (sessionController) {
           let resolved = sessionController.resolveAgent ? await sessionController.resolveAgent(current.sessionId) : { error: new Error('sessionController unavailable') }
-          if ('error' in resolved && sessionController.createSession) {
+          if ('error' in resolved) {
             try {
-              const fresh = await sessionController.createSession({ cwd: process.cwd() })
-              resolved = { agent: fresh.agent }
-              await tasks.put(current.record.id, { ...current, sessionId: fresh.agent.id })
+              if (sessionController.create && sessionController.resolveAgent) {
+                const fresh = await sessionController.create({ cwd: process.cwd() })
+                const freshResolved = await sessionController.resolveAgent(fresh.sessionId)
+                if ('agent' in freshResolved) {
+                  resolved = freshResolved
+                  await tasks.put(current.record.id, { ...current, sessionId: fresh.sessionId })
+                }
+              } else if (sessionController.createSession) {
+                const fresh = await sessionController.createSession({ cwd: process.cwd() })
+                resolved = { agent: fresh.agent }
+                await tasks.put(current.record.id, { ...current, sessionId: fresh.agent.id })
+              }
             } catch {
               // fallback
             }
           }
           if ('agent' in resolved && resolved.agent) {
+            const sessionTitle = this.ctx.get('sessionTitle') as {
+              get?: (session: unknown) => { title?: string } | undefined
+              rename?: (session: unknown, title: string) => unknown
+            } | undefined
+            if (sessionTitle?.rename && (!sessionTitle.get || !sessionTitle.get(resolved.agent.session)?.title)) {
+              try {
+                sessionTitle.rename(resolved.agent.session, current.record.title)
+              } catch {
+                // session renaming is best-effort
+              }
+            }
             const text = current.record.prompt
             const message = createUserMessage({
               content: [{ type: 'text', text }],

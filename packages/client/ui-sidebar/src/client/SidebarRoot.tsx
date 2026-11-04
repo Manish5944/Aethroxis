@@ -19,9 +19,10 @@
 import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import {
-  FishLogo, IconNewChatOutlineRegular, IconPanelLeftOutlineRegular, isDarwinDesktop, ShortcutKeys, Tooltip,
+  IconNewChatOutlineRegular, IconPanelLeftOutlineRegular, isDarwinDesktop, ShortcutKeys, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {
   SidebarPanelMetadata, SidebarRootComponentProps, SidebarRootInjected, SidebarSectionOwnerProps,
 } from './contract/slots.ts'
@@ -38,15 +39,6 @@ const COLLAPSE_SETTLE_MS = 150
  */
 const SCROLLBAR_LINGER_MS = 2000
 
-/** Format complete-build metadata for the local brand badge. */
-function localBuildVersion(): string | undefined {
-  const version = process.env.DSH_CLIENT_VERSION
-  if (version === undefined) return undefined
-  const commit = process.env.DSH_CLIENT_COMMIT_HASH
-  return version
-    + (commit === undefined ? '' : `-${commit}`)
-    + (process.env.DSH_CLIENT_GIT_DIRTY === 'true' ? '-dirty' : '')
-}
 
 type PanelRowProps =
   Pick<SidebarPanelMetadata, 'id' | 'label'>
@@ -68,7 +60,7 @@ function PanelRow({ id, label, wide, usePanelInfo, selectPanel, renderSlot }: Pa
         onClick={() => { selectPanel(id) }}
       >
         <span className={css.panelGlyph} aria-hidden="true">
-          {renderSlot('sidebar.panellist', { size: wide ? 16 : 18, active }, { only: id })}
+          {renderSlot('sidebar.panellist', { size: wide ? 20 : 20, active }, { only: id })}
         </span>
         {wide && (
           <span className={clsx(css.panelTitle, css.wide)}>
@@ -78,6 +70,71 @@ function PanelRow({ id, label, wide, usePanelInfo, selectPanel, renderSlot }: Pa
       </button>
     </Tooltip>
   )
+}
+
+const ArrowLeftIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M12.5 8H3.5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M7 4.5L3.5 8L7 11.5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
+const ArrowRightIcon = ({ size = 16, className }: { size?: number; className?: string }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    aria-hidden="true"
+  >
+    <path
+      d="M3.5 8H12.5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M9 4.5L12.5 8L9 11.5"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  </svg>
+)
+
+function getStoredSessionId(): string | undefined {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('dsh.sessions.current') : null
+    if (!raw) return undefined
+    const parsed = JSON.parse(raw) as { sessionId?: string }
+    return parsed.sessionId
+  } catch {
+    return undefined
+  }
 }
 
 /**
@@ -91,6 +148,7 @@ export function SidebarRoot({
   startSession,
   toggleSidebar,
   selectPanel,
+  openSession,
   usePanels,
   useShortcuts,
   usePanelInfo,
@@ -98,9 +156,122 @@ export function SidebarRoot({
   renderSlot,
 }: SidebarRootComponentProps) {
   const panels = usePanels(snapshot => snapshot)
+  const isSettings = usePanelInfo(info => info.activePanelId === ('settings' as never))
+  const isChannels = usePanelInfo(info => info.activePanelId === ('channels' as never))
+  const activePanelId = usePanelInfo(info => info.activePanelId)
   const shortcut = useShortcuts(rows => rows.find(row => row.id === 'sidebar.left.toggle'))
   const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
   const toggleLabel = collapsed ? t('toggle.open') : t('toggle.collapse')
+
+type NavHistoryEntry = {
+  readonly panelId: MainPanelId | null
+  readonly sessionId?: string | undefined
+}
+
+  // History navigation stack for Back and Forward buttons
+  const [historyStack, setHistoryStack] = useState<readonly NavHistoryEntry[]>(() => [
+    { panelId: activePanelId, sessionId: getStoredSessionId() },
+  ])
+  const [historyIndex, setHistoryIndex] = useState(0)
+  const isNavigatingRef = useRef(false)
+  const lastStateRef = useRef<NavHistoryEntry>({
+    panelId: activePanelId,
+    sessionId: getStoredSessionId(),
+  })
+
+  useEffect(() => {
+    const currentSession = getStoredSessionId()
+    const last = lastStateRef.current
+    if (last.panelId === activePanelId && last.sessionId === currentSession) return
+
+    if (isNavigatingRef.current) {
+      isNavigatingRef.current = false
+      lastStateRef.current = { panelId: activePanelId, sessionId: currentSession }
+      return
+    }
+
+    lastStateRef.current = { panelId: activePanelId, sessionId: currentSession }
+    setHistoryStack(prev => {
+      const nextStack = [...prev.slice(0, historyIndex + 1), { panelId: activePanelId, sessionId: currentSession }]
+      return nextStack
+    })
+    setHistoryIndex(prev => prev + 1)
+  }, [activePanelId, historyIndex])
+
+  useEffect(() => {
+    const checkSession = () => {
+      const currentSession = getStoredSessionId()
+      if (currentSession && currentSession !== lastStateRef.current.sessionId && activePanelId === null) {
+        if (isNavigatingRef.current) {
+          isNavigatingRef.current = false
+          lastStateRef.current = { panelId: null, sessionId: currentSession }
+          return
+        }
+        lastStateRef.current = { panelId: null, sessionId: currentSession }
+        setHistoryStack(prev => {
+          const nextStack = [...prev.slice(0, historyIndex + 1), { panelId: null, sessionId: currentSession }]
+          return nextStack
+        })
+        setHistoryIndex(prev => prev + 1)
+      }
+    }
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'dsh.sessions.current') checkSession()
+    }
+    const onPointerUp = () => {
+      window.setTimeout(checkSession, 80)
+    }
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pointerup', onPointerUp)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pointerup', onPointerUp)
+    }
+  }, [activePanelId, historyIndex])
+
+  const canGoBack = historyIndex > 0
+  const canGoForward = historyIndex < historyStack.length - 1
+
+  const handleBack = () => {
+    if (!canGoBack) return
+    const targetIndex = historyIndex - 1
+    const target = historyStack[targetIndex]
+    if (!target) return
+    isNavigatingRef.current = true
+    setHistoryIndex(targetIndex)
+    lastStateRef.current = target
+    if (target.panelId !== activePanelId) {
+      selectPanel(target.panelId)
+    }
+    if (target.sessionId && target.sessionId !== getStoredSessionId()) {
+      openSession?.(target.sessionId)
+      try {
+        localStorage.setItem('dsh.sessions.current', JSON.stringify({ sessionId: target.sessionId }))
+      } catch {}
+      window.dispatchEvent(new CustomEvent('dsh:navigate-session', { detail: { sessionId: target.sessionId } }))
+    }
+  }
+
+  const handleForward = () => {
+    if (!canGoForward) return
+    const targetIndex = historyIndex + 1
+    const target = historyStack[targetIndex]
+    if (!target) return
+    isNavigatingRef.current = true
+    setHistoryIndex(targetIndex)
+    lastStateRef.current = target
+    if (target.panelId !== activePanelId) {
+      selectPanel(target.panelId)
+    }
+    if (target.sessionId && target.sessionId !== getStoredSessionId()) {
+      openSession?.(target.sessionId)
+      try {
+        localStorage.setItem('dsh.sessions.current', JSON.stringify({ sessionId: target.sessionId }))
+      } catch {}
+      window.dispatchEvent(new CustomEvent('dsh:navigate-session', { detail: { sessionId: target.sessionId } }))
+    }
+  }
+
   // Wide content stays mounted while the collapse animates (fading via
   // .collapsed .wide), unmounts at settle, and remounts right away on expand.
   const [settled, setSettled] = useState(collapsed)
@@ -169,8 +340,6 @@ export function SidebarRoot({
     }
   }, [pointerInside])
 
-  const buildVersion = localBuildVersion()
-
   const darwinDesktop = isDarwinDesktop()
   // Rail resting state is the whale mark; hovering swaps in the panel icon
   // (the expand affordance, figma sidebar-hover flow). Expanded it is a plain
@@ -184,12 +353,6 @@ export function SidebarRoot({
         aria-keyshortcuts={shortcut?.aria}
         onClick={() => { toggleSidebar() }}
       >
-        {!wide && !windowsTitlebar && (
-          <span className={css.railMark} aria-hidden="true">
-            {renderSlot('sidebar.brand.mark', { size: 24 }, { fallback: <FishLogo size={24} /> })}
-          </span>
-        )}
-        {/* Rail icons render at 18 (figma rail spec); expanded keeps the glyph-native sizes. */}
         <IconPanelLeftOutlineRegular className={css.panelIcon} size={wide || windowsTitlebar ? 16 : 18} />
         {!wide && renderSlot('sidebar.toggle.badge', {})}
       </button>
@@ -210,6 +373,33 @@ export function SidebarRoot({
       }}
       onPointerLeave={() => { armLinger() }}
     >
+      {/* History navigation buttons on Windows custom title bar */}
+      {windowsTitlebar && wide && (
+        <div className={css.navHistoryGroup}>
+          <Tooltip label={t('nav.back')} delayMs={500} side={captionTooltipSide}>
+            <button
+              type="button"
+              className={clsx(css.navButton, !canGoBack && css.navButtonDisabled)}
+              disabled={!canGoBack}
+              aria-label={t('nav.back')}
+              onClick={handleBack}
+            >
+              <ArrowLeftIcon size={16} />
+            </button>
+          </Tooltip>
+          <Tooltip label={t('nav.forward')} delayMs={500} side={captionTooltipSide}>
+            <button
+              type="button"
+              className={clsx(css.navButton, !canGoForward && css.navButtonDisabled)}
+              disabled={!canGoForward}
+              aria-label={t('nav.forward')}
+              onClick={handleForward}
+            >
+              <ArrowRightIcon size={16} />
+            </button>
+          </Tooltip>
+        </div>
+      )}
       {/* macOS hiddenInset titlebar: the strip shares the row with the
           traffic lights and keeps the toggle at the sidebar's top-right. */}
       {darwinDesktop && <div className={css.topStrip} data-window-drag>{toggle}</div>}
@@ -218,101 +408,104 @@ export function SidebarRoot({
             macOS, where it stays part of the logo row's window-drag surface
             (a button would subtract itself through the global no-drag rule);
             the collapsed rail's logo is the expand toggle below instead. */}
-        {wide && (() => {
-          const identity = (
-            <span className={css.brandIdentity} aria-hidden="true">
-              <span className={css.brandMark}>
-                {renderSlot('sidebar.brand.mark', { size: 24 }, { fallback: <FishLogo size={24} /> })}
-              </span>
-              <span className={css.brandName}>
-                {renderSlot('sidebar.brand.name', {}, {
-                  fallback: buildVersion === undefined
-                    ? <span className={css.fallbackBrandName}>{t('brand.localBuild')}</span>
-                    : (
-                      <span className={css.localBuildBrand}>
-                        <span className={css.localBuildTitle}>{t('brand.localBuild')}</span>
-                        <span className={css.buildVersion}>{buildVersion}</span>
-                      </span>
-                    ),
-                })}
-              </span>
-            </span>
-          )
-          return darwinDesktop
-            ? <span className={clsx(css.brand, css.wide)}>{identity}</span>
-            : (
-              <button
-                type="button"
-                className={clsx(css.brand, css.wide)}
-                aria-label={t('session.new.label')}
-                aria-keyshortcuts={newShortcut?.aria}
-                onClick={() => { startSession() }}
-              >
-                {identity}
-              </button>
-            )
-        })()}
         {!darwinDesktop && toggle}
       </div>
 
       {/* The label fades before the hover/focus shortcut, including on translucent backgrounds. */}
-      <Tooltip label={t('session.new.label')} shortcutKeys={newShortcut?.keys} delayMs={500} side={captionTooltipSide} disabled={wide}>
-        <button
-          type="button"
-          className={css.newSession}
-          aria-label={t('session.new.label')}
-          aria-keyshortcuts={newShortcut?.aria}
-          onClick={() => { startSession() }}
-        >
-          <span className={css.newSessionLabelMask}><span className={css.newSessionContent}>
-            {<IconNewChatOutlineRegular size={16} />}
-            {wide && <span className={clsx(css.newSessionLabel, css.wide)}>{t('session.new')}</span>}
-          </span></span>
-          {wide && newShortcut !== undefined && newShortcut.keys.length > 0 && <span className={css.newSessionShortcut} aria-hidden="true">
-            <ShortcutKeys keys={newShortcut.keys} />
-          </span>}
-        </button>
-      </Tooltip>
-
-      {renderSlot('sidebar.search', {
-        wide,
-        expandSidebar: () => { if (collapsed) toggleSidebar() },
-      })}
-
-      {panels.length > 0 && (
-        <nav className={css.panelList} aria-label={t('panels.label')}>
-          {panels.map(({ id, label }) => (
-            <PanelRow
-              key={id}
-              id={id}
-              label={label}
-              wide={wide}
-              usePanelInfo={usePanelInfo}
-              selectPanel={selectPanel}
-              renderSlot={renderSlot}
-            />
-          ))}
-        </nav>
+      {(!isSettings && (windowsTitlebar ? wide : true)) && (
+        <Tooltip label={t('session.new.label')} shortcutKeys={newShortcut?.keys} delayMs={500} side={captionTooltipSide} disabled={wide}>
+          <button
+            type="button"
+            className={css.newSession}
+            aria-label={t('session.new.label')}
+            aria-keyshortcuts={newShortcut?.aria}
+            onClick={() => {
+              if (isSettings) {
+                selectPanel(null as never)
+              }
+              startSession()
+            }}
+          >
+            <span className={css.newSessionLabelMask}><span className={css.newSessionContent}>
+              {<IconNewChatOutlineRegular size={20} />}
+              {wide && !isSettings && <span className={clsx(css.newSessionLabel, css.wide)}>{t('session.new')}</span>}
+            </span></span>
+            {wide && !isSettings && newShortcut !== undefined && newShortcut.keys.length > 0 && <span className={css.newSessionShortcut} aria-hidden="true">
+              <ShortcutKeys keys={newShortcut.keys} />
+            </span>}
+          </button>
+        </Tooltip>
       )}
 
-      {/* The browsing region fills the column between the controls and the
-          foot in both states; its rail icon column rides the same slot. */}
-      <div className={css.regionArea}>
-        {renderSlot('sidebar.workspaces', {
-          wide,
-          expandSidebar: () => { if (collapsed) toggleSidebar() },
-        })}
-      </div>
+      {isSettings ? (
+        <div className={css.settingsView}>
+          {renderSlot('sidebar.settings', {
+            wide,
+            inSettings: true,
+            onBack: () => { selectPanel(null as never) },
+          })}
+          <div style={{ display: 'none' }} aria-hidden="true">
+            {renderSlot('sidebar.search', {
+              wide: false,
+              expandSidebar: () => {},
+            })}
+          </div>
+        </div>
+      ) : (
+        <>
+          {renderSlot('sidebar.search', {
+            wide,
+            expandSidebar: () => { if (collapsed) toggleSidebar() },
+          })}
 
-      {/* Footer actions stack above Settings in both sidebar widths. */}
-      <div className={css.footArea}>
-        <div className={css.footerActions}>
-          {renderSlot('sidebar.footer.action', { wide })}
-        </div>
-        <div className={css.settingsArea}>
-          {renderSlot('sidebar.settings', { wide })}
-        </div>
-      </div>
+          {panels.length > 0 && (
+            <nav className={css.panelList} aria-label={t('panels.label')}>
+              {panels.map(({ id, label }) => (
+                <PanelRow
+                  key={id}
+                  id={id}
+                  label={label}
+                  wide={wide}
+                  usePanelInfo={usePanelInfo}
+                  selectPanel={selectPanel}
+                  renderSlot={renderSlot}
+                />
+              ))}
+            </nav>
+          )}
+
+          {/* The browsing region fills the column between the controls and the
+              foot in both states; its rail icon column rides the same slot. */}
+          <div className={css.regionArea}>
+            {renderSlot('sidebar.workspaces', {
+              wide,
+              expandSidebar: () => { if (collapsed) toggleSidebar() },
+            })}
+          </div>
+
+          {/* Footer actions stack above Settings in both sidebar widths. */}
+          <div className={css.footArea}>
+            <div className={css.footerActions}>
+              {renderSlot('sidebar.footer.action', { wide })}
+            </div>
+            <div className={css.settingsArea}>
+              {renderSlot('sidebar.settings', {
+                wide,
+                inSettings: false,
+                onOpenSettings: () => { selectPanel('settings' as never) },
+                onOpenChannels: () => {
+                  if (isChannels) {
+                    selectPanel(null as never)
+                  } else {
+                    selectPanel('channels' as never)
+                  }
+                },
+                channelsActive: isChannels,
+              })}
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }

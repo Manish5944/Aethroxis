@@ -1,6 +1,7 @@
 /** Strict per-session header/body content inserted into the resident conversation layout. */
 
 import clsx from 'clsx'
+import { IconNewChatOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type {
@@ -57,7 +58,7 @@ function equalBreadcrumbs(left: readonly Breadcrumb[], right: readonly Breadcrum
  */
 export function ConversationSessionHeader({
   sessionId, hideChrome, useSessions, useConversationViews, useStore,
-  renderSlot, open, selectView, t,
+  renderSlot, open, selectView, startSession, t,
 }: ConversationSessionHeaderProps) {
   const tabs = useConversationViews(value => value)
   const selectedId = useStore(s => s.view)
@@ -70,6 +71,16 @@ export function ConversationSessionHeader({
         {!hideChrome && (
           <>
             <div className={css.titleCluster}>
+              <Tooltip label={t('session.new')} delayMs={500} side="bottom">
+                <button
+                  type="button"
+                  className={css.newChatButton}
+                  aria-label={t('session.new')}
+                  onClick={() => { startSession?.() }}
+                >
+                  <IconNewChatOutlineRegular size={16} />
+                </button>
+              </Tooltip>
               <nav className={css.crumbs} aria-label={t('session.hierarchy')}>
                 {ancestry.map((summary, index) => {
                   const last = index === ancestry.length - 1

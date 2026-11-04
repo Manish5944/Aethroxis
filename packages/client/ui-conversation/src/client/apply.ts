@@ -113,6 +113,7 @@ function hostPathBridge(): HostPathBridge | undefined {
 
 interface WorkspaceNavigation {
   openSession(sessionId: SessionId): void
+  startSession?(workspaceId?: Parameters<ConversationInjected['selectWorkspace']>[0]): void
   openWorkspace(
     workspaceId: Parameters<ConversationInjected['selectWorkspace']>[0],
     beforeOpen: (sessionId: SessionId) => void,
@@ -207,9 +208,7 @@ export function apply(ctx: Context, config: Config = Config({})): void {
   const viewTabs = (): ViewTab[] => {
     const tabs: ViewTab[] = []
     for (const entry of slots.entries('conversation.view')) {
-      /* v8 ignore next -- list registration validates id at load. */
-      if (entry.options.id === undefined) continue
-      if (!ctx.configForms.developerTools.enabled.getSnapshot() && entry.options.id === TRAJECTORY_VIEW_ID) continue
+      if (entry.options.id === undefined || entry.options.id === TRAJECTORY_VIEW_ID) continue
       tabs.push({
         id: entry.options.id,
         label: resolveSlotLabel(entry.options.label) ?? entry.options.id,
@@ -290,6 +289,31 @@ export function apply(ctx: Context, config: Config = Config({})): void {
       stopShortcut.set(command.keys)
       return () => { stopShortcut.set([]); dispose() }
     }, 'ui-conversation: fixed stop reference')
+    scope.effect(() => scope.shortcuts.register({
+      id: 'summary.pinned.toggle' as ShortcutCommandId,
+      label: () => 'Toggle Pinned Summary',
+      aliases: ['pinned summary', 'toggle summary'],
+      defaults: {
+        'desktop:macos': { code: 'KeyP', modifiers: ['primary', 'shift'] },
+        'desktop:windows': { code: 'KeyP', modifiers: ['primary', 'shift'] },
+        'desktop:linux': { code: 'KeyP', modifiers: ['primary', 'shift'] },
+        'web:macos': { code: 'KeyP', modifiers: ['primary', 'shift'] },
+        'web:windows': { code: 'KeyP', modifiers: ['primary', 'shift'] },
+      },
+      regions: ['page', 'editable'],
+      modals: [],
+      resolve: () => ({
+        status: 'handled',
+        run: () => {
+          const btn = document.querySelector<HTMLButtonElement>('[data-testid="todo-panel"] button')
+          if (btn) btn.click()
+          else {
+            const header = document.querySelector<HTMLElement>('[data-conversation-session]')
+            header?.classList.toggle('summary-expanded')
+          }
+        },
+      }),
+    }), 'ui-conversation: toggle summary shortcut')
   })
 
   const inputHub = new InputHub(ctx, t)
@@ -438,6 +462,7 @@ export function apply(ctx: Context, config: Config = Config({})): void {
     inject: (sessionId: SessionId, actions: BoundActions<typeof conversationStore>): ConversationSessionHeaderInjected => ({
       hooks: { conversationViews },
       open: (id) => { workspaceNavigation.openSession(id) },
+      startSession: () => { workspaceNavigation.startSession?.() },
       selectView: (view) => {
         activateView(sessionId, view)
         actions.setView(view)

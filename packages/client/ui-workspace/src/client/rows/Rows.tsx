@@ -15,10 +15,10 @@ import type { RefObject } from 'react'
 import clsx from 'clsx'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
 import {
-  HoverCard, IconArchiveOutlineRegular, IconEditOutlineRegular,
+  HoverCard, IconArchiveOutlineRegular, IconChevronRightOutlineRegular, IconEditOutlineRegular,
   IconEllipsisOutlineRegular, IconFolderCloseRegular, IconFolderOpenRegular,
   IconNewChatOutlineRegular, IconPinFillRegular, IconTrashOutlineRegular,
-  IconTriangleRightFillRegular, IconUnarchiveOutlineRegular, Menu, relativeTime, StateDot, Tooltip,
+  IconUnarchiveOutlineRegular, Menu, relativeTime, StateDot, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ShortcutCatalogEntry } from '@deepseek-ai/dsh-client-shortcuts/client'
 import type { StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -232,7 +232,8 @@ export function ProjectRowItem({ group, containsCurrentDescendant = false, onTog
 }) {
   const row = group
   // The ungrouped bucket has no workspace title: its label is dictionary copy.
-  const label = row.workspaceId === undefined ? t('group.ungrouped') : row.label
+  const isUngrouped = row.workspaceId === undefined
+  const label = isUngrouped ? t('group.ungrouped') : row.label
   const active = containsCurrentDescendant || (group.expanded && group.containsCurrent)
   const [menuOpen, setMenuOpen] = useState(false)
   const workspaceMenuItems = [
@@ -241,7 +242,7 @@ export function ProjectRowItem({ group, containsCurrentDescendant = false, onTog
   ]
   const ownRow = (
     <div
-      className={clsx(css.projectRow, menuOpen && css.menuOpen)}
+      className={clsx(css.projectRow, isUngrouped && css.tasksRow, menuOpen && css.menuOpen)}
       data-row-key={`workspace:${group.key}`}
       role="treeitem"
       aria-expanded={row.expanded}
@@ -256,14 +257,25 @@ export function ProjectRowItem({ group, containsCurrentDescendant = false, onTog
         }}
       onDragEnd={drag?.end}
     >
-      <span className={clsx(css.slot, css.folder, active && css.folderActive)}>
-        {row.expanded ? <IconFolderOpenRegular /> : <IconFolderCloseRegular />}
-      </span>
-      <span className={clsx(css.slot, css.chevron)}>
-        <IconTriangleRightFillRegular className={clsx(css.arrow, row.expanded && css.arrowOpen)} />
-      </span>
+      {!isUngrouped && (
+        <>
+          <span className={clsx(css.slot, css.folder, active && css.folderActive)}>
+            {row.expanded ? <IconFolderOpenRegular /> : <IconFolderCloseRegular />}
+          </span>
+          <span className={clsx(css.slot, css.chevron)}>
+            <IconChevronRightOutlineRegular className={clsx(css.arrow, row.expanded && css.arrowOpen)} />
+          </span>
+        </>
+      )}
       <span className={css.projectText}>
-        <span className={css.title}>{label}</span>
+        <span className={clsx(css.title, isUngrouped && css.tasksTitle)}>
+          <span>{label}</span>
+          {isUngrouped && (
+            <span className={clsx(css.tasksChevron, row.expanded && css.tasksChevronOpen)}>
+              <IconChevronRightOutlineRegular size={14} />
+            </span>
+          )}
+        </span>
       </span>
       <span className={css.rowActions}>
         {actions !== undefined && (

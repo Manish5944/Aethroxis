@@ -30,6 +30,10 @@ import type {
 import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import { createSettingsShellStore } from './shell-store.ts'
 import { SettingsRoot } from './SettingsRoot.tsx'
+import { SettingsMainPage } from './SettingsMainPage.tsx'
+import { ChannelsPage } from './channels/ChannelsPage.tsx'
+import { telegramBotService } from './channels/telegramService.ts'
+import { channelSessionBridge } from './channels/channelBridge.ts'
 import { DesktopUpdateBadge } from './DesktopUpdateIndicator.tsx'
 import type { DesktopUpdateBridge } from '../types.ts'
 import { DesktopUpdateSource } from './desktop-update-source.ts'
@@ -77,6 +81,11 @@ export const inject = ['slots', 'locale', 'connection', 'remote', 'remote.settin
  * @param ctx - client root context.
  */
 export function apply(ctx: ClientContext): void {
+  telegramBotService.setClientContext(ctx)
+  channelSessionBridge.setClientContext(ctx)
+  if (typeof globalThis !== 'undefined') {
+    (globalThis as any).__DSH_CLIENT_CONTEXT__ = ctx
+  }
   ctx.slots.inject('settings.general.item', () => ctx.slots.register({
     name: 'settings.general.item', id: 'developer-tools', order: 15, locale: NS,
     inject: (): DeveloperToolsRowInjected => ({
@@ -176,10 +185,26 @@ export function apply(ctx: ClientContext): void {
       },
     },
   })
+  const shellHandle = createSettingsShellStore()
+  const shellInstance = shellHandle.create()
+  const shellStore: typeof shellHandle = { ...shellHandle, create: () => shellInstance }
+  if (typeof globalThis !== 'undefined') {
+    (globalThis as any).__DSH_SETTINGS_ACTIONS__ = shellInstance.actions
+  }
+
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main',
+    key: 'settings',
+    locale: NS,
+  }, SettingsMainPage))
+
+  ctx.slots.inject('main', () => ctx.slots.register({
+    name: 'main',
+    key: 'channels',
+    locale: NS,
+  }, ChannelsPage))
+
   ctx.slots.inject('sidebar.settings', () => {
-    const shellHandle = createSettingsShellStore()
-    const shellInstance = shellHandle.create()
-    const shellStore: typeof shellHandle = { ...shellHandle, create: () => shellInstance }
     const disposeCommand = ctx.shortcuts.register({
       id: 'settings.open' as ShortcutCommandId, label: () => t('shortcut.open'), aliases: ['settings', 'preferences'],
       defaults: {
@@ -193,8 +218,16 @@ export function apply(ctx: ClientContext): void {
       resolve: ({ modal }) => {
         if (modal !== null && modal !== 'settings') return { status: 'blocked', reason: 'modal' }
         return { status: 'handled', run: () => {
-          if (modal === 'settings') closeTopModal(document)
-          else shellInstance.actions.open()
+          const layout = ctx.get('layout') as { selectPanel?: (id: string | null) => void; panelInfo?: { getSnapshot: () => { activePanelId: string | null } } } | undefined
+          if (layout?.panelInfo?.getSnapshot().activePanelId === 'settings') {
+            layout.selectPanel?.(null)
+          } else if (layout?.selectPanel) {
+            layout.selectPanel('settings')
+          } else if (modal === 'settings') {
+            closeTopModal(document)
+          } else {
+            shellInstance.actions.open()
+          }
         } }
       },
     })

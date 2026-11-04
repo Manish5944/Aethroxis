@@ -14,13 +14,15 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 // entry registers into, declared by ui-sidebar.
 import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
 import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 // Type-only: the ctx.remote Context merge and the forwarded-event key face.
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 // Type-only: the forwarded events' own declaration (`$on`'s key face resolves
 // through the owning package's client-safe types subpath).
 import type {} from '@deepseek-ai/dsh-plugin-manager/types'
-import { PluginManagerPage } from './PluginManagerPage.tsx'
+import { createElement as h, Fragment, type ReactNode, useSyncExternalStore } from 'react'
+import { PluginManagerPage, PluginManagerSection } from './PluginManagerPage.tsx'
 import { PluginRefreshToast, type PluginRefreshToastFace } from './PluginRefreshToast.tsx'
 import { PluginsPanelIcon } from './PluginsPanelIcon.tsx'
 import { configLedgerSource } from './config-ledger.ts'
@@ -149,4 +151,85 @@ export function apply(ctx: ClientContext): void {
     locale: NS,
   }, PluginsPanelIcon))
 
+interface AddActionsWrapperProps {
+  slots: ClientContext['slots']
+  locale: ClientContext['locale']
+  onDismiss: () => void
+  closeSettings?: () => void
+}
+
+function AddActionsWrapper({
+  slots,
+  locale,
+  onDismiss,
+  closeSettings,
+}: AddActionsWrapperProps): ReactNode {
+  useSyncExternalStore(
+    fn => slots.subscribe('plugins.add.actions', fn),
+    () => slots.getVersion('plugins.add.actions'),
+  )
+  const entries = slots.entries('plugins.add.actions')
+  return h(
+    Fragment,
+    null,
+    entries.map(entry => {
+      const injected = typeof entry.inject === 'function' ? (entry.inject as () => Record<string, unknown>)() : entry.inject ?? {}
+      const t = entry.locale ? locale.bind(entry.locale as never) : (k: string) => k
+      const hookProps: Record<string, unknown> = {}
+      if (injected.hooks && typeof injected.hooks === 'object') {
+        for (const [name, store] of Object.entries(injected.hooks as Record<string, { subscribe: (fn: () => void) => () => void; getSnapshot: () => unknown }>)) {
+          const hookName = `use${name.charAt(0).toUpperCase()}${name.slice(1)}`
+          hookProps[hookName] = (selector: (s: unknown) => unknown = (s: unknown) => s) => useSyncExternalStore(
+            listener => store.subscribe(listener),
+            () => selector(store.getSnapshot()),
+            () => selector(store.getSnapshot()),
+          )
+        }
+      }
+      const Component = entry.component as (props: Record<string, unknown>) => ReactNode
+      const handleDismiss = (): void => {
+        onDismiss()
+        closeSettings?.()
+      }
+      return h(Component, {
+        key: entry.options?.id ?? entry.options?.key ?? 'create-plugin',
+        t,
+        onDismiss: handleDismiss,
+        ...injected,
+        ...hookProps,
+      })
+    }),
+  )
+}
+
+  ctx.slots.inject('settings.section', () => {
+    const handle = createNavigationStore()
+    const instance = handle.create()
+    const store: typeof handle = { ...handle, create: () => instance }
+    return ctx.slots.register({
+      name: 'settings.section',
+      id: 'plugin-manager',
+      order: 35,
+      label: () => t('panel'),
+      locale: NS,
+      store,
+      inject: () => ({
+        ...face,
+        initialSettingsView: true,
+        onBrowseDirectory: () => {
+          ctx.layout.selectPanel(PANEL_ID)
+        },
+        renderAddActions: (owner: { onDismiss: () => void }) => h(AddActionsWrapper, {
+          slots: ctx.slots,
+          locale: ctx.locale,
+          onDismiss: owner.onDismiss,
+          closeSettings: () => {
+            if (ctx.layout.panelInfo.getSnapshot().activePanelId === 'settings') {
+              ctx.layout.selectPanel(null)
+            }
+          },
+        }),
+      }),
+    }, PluginManagerSection)
+  })
 }

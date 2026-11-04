@@ -124,7 +124,7 @@ describe('web e2e: plugin manager', () => {
           const header = panel.locator(':scope > header')
           await header.getByRole('heading', { name: title, exact: true }).waitFor()
           await probe.evaluate(() => document.fonts.ready)
-          const add = header.getByRole('button', { name: language === 'en' ? 'Add plugin' : '添加插件', exact: true })
+          const add = header.getByRole('button', { name: language === 'en' ? 'Add' : '添加', exact: true })
           await expect.poll(() => add.isEnabled()).toBe(true)
           await add.focus()
           const measure = () => header.evaluate((element) => {
@@ -788,7 +788,7 @@ describe('web e2e: plugin manager', () => {
       await panel.getByRole('button', { name: 'View Agent Teams', exact: true }).waitFor()
       expect(await panel.getByRole('switch', { name: 'Enable Agent Teams', exact: true }).count()).toBe(1)
       // Schedule ships in the delivered composition, so no bundle card carries it in either language.
-      expect(await panel.getByRole('button', { name: 'View Automation tasks', exact: true }).count()).toBe(0)
+      expect(await panel.getByRole('button', { name: 'View Automation', exact: true }).count()).toBe(0)
       // The official configuration pages follow the language too, from their own dictionary.
       for (const title of ['Shell', 'Agent loop', 'Subagent', 'Web search']) {
         await panel.getByRole('button', { name: `View ${title}`, exact: true }).waitFor()
@@ -861,7 +861,7 @@ describe('web e2e: plugin manager', () => {
     expect(tripwire.pageErrors).toEqual([])
   }, 60_000)
 
-  it('mounts the delivered Automation tasks rows without a bundle switch', async () => {
+  it('mounts the delivered Automation rows without a bundle switch', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-plugin-manager-schedule'))
     const panel = await openPluginsPanel()
     const scheduleRows = () => [...scaffold.ctx.loader.entries()]

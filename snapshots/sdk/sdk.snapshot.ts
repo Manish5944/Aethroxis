@@ -55,7 +55,7 @@ import {
   type WorkspaceSnapshotEntry,
 } from '@deepseek-ai/dsh-session-snapshot'
 import {
-  DeepSeekHarness,
+  Aethroxis,
   type HarnessNotification,
   type NotificationSubscription,
   type RunResult,
@@ -646,7 +646,7 @@ async function runScenario(scenario: CorpusScenario): Promise<{
     ...resumeReplayFile === undefined ? {} : { DSH_SNAPSHOT_OVERRIDE: resumeReplayFile },
   }
 
-  const createHarness = (): DeepSeekHarness => new DeepSeekHarness({
+  const createHarness = (): Aethroxis => new Aethroxis({
     profile: scenario.manifest.profile,
     patches,
     dshHome,

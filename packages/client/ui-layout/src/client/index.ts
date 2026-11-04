@@ -92,6 +92,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * Session binding and remains mounted across main-panel navigation.
      */
     'shell.bottom': { kind: 'single'; scope: 'root' }
+    'shell.bottom.terminal': { kind: 'single'; scope: 'root' }
     /**
      * Frame-wide floating layer, above every column and outside their scroll
      * containers. Deliberately generic and unowned by any feature: a badge, a
@@ -183,6 +184,7 @@ export function apply(ctx: ClientContext): void {
         'main': { kind: 'keyed', scope: 'root' },
         'rightbar': { kind: 'single', scope: 'root' },
         'shell.bottom': { kind: 'single', scope: 'root' },
+        'shell.bottom.terminal': { kind: 'single', scope: 'root' },
         'shell.overlay': { kind: 'list', scope: 'root' },
         'shell.leading': { kind: 'single', scope: 'root' },
       },
@@ -200,10 +202,23 @@ export function apply(ctx: ClientContext): void {
       regions: ['page', 'editable'], modals: [],
       resolve: () => ({ status: 'handled', run: () => { layout.toggleSidebar() } }),
     })
+    const disposeShortcutShift = ctx.shortcuts.register({
+      id: 'sidebar.left.toggle.shift' as ShortcutCommandId, label: () => t('toggle'), aliases: ['toggle sidebar shift'],
+      defaults: {
+        'desktop:macos': { code: 'KeyS', modifiers: ['primary', 'shift'] },
+        'desktop:windows': { code: 'KeyS', modifiers: ['primary', 'shift'] },
+        'desktop:linux': { code: 'KeyS', modifiers: ['primary', 'shift'] },
+        'web:macos': { code: 'KeyS', modifiers: ['primary', 'shift'] },
+        'web:windows': { code: 'KeyS', modifiers: ['primary', 'shift'] },
+      },
+      regions: ['page', 'editable'], modals: [],
+      resolve: () => ({ status: 'handled', run: () => { layout.toggleSidebar() } }),
+    })
     const disposePanels = ctx.slots.subscribe('main', retainMainPanels)
     retainMainPanels()
     return () => {
       disposeShortcut()
+      disposeShortcutShift()
       layout.dispose()
       disposePanels()
       disposeRegistration()

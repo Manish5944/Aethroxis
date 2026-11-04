@@ -16,6 +16,8 @@ export function resolveActiveView(
   tabs: readonly ViewTab[],
   selectedId: string | null,
 ): ViewTab | undefined {
-  const selected = selectedId === null ? undefined : tabs.find(view => view.id === selectedId)
+  const selected = selectedId === null || selectedId === TRAJECTORY_VIEW_ID
+    ? undefined
+    : tabs.find(view => view.id === selectedId)
   return selected ?? tabs.find(view => view.id === DEFAULT_VIEW_ID)
 }

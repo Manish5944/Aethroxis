@@ -14,4 +14,9 @@ export function prepareDesktopCli(destination: string, platform: 'darwin' | 'win
   mkdirSync(join(destination, 'bin'), { recursive: true })
   copyFileSync(join(import.meta.dirname, '..', 'cli', name), command)
   if (platform === 'darwin') chmodSync(command, 0o755)
+
+  const aethroxisName = platform === 'win32' ? 'aethroxis.cmd' : 'aethroxis'
+  const aethroxisCommand = join(destination, 'bin', aethroxisName)
+  copyFileSync(join(import.meta.dirname, '..', 'cli', aethroxisName), aethroxisCommand)
+  if (platform === 'darwin') chmodSync(aethroxisCommand, 0o755)
 }

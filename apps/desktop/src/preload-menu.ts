@@ -13,18 +13,20 @@ export function installWindowsMenu(): { update(): void; dispose(): void } {
   const shadow = host.attachShadow({ mode: 'open' })
   const style = document.createElement('style')
   style.textContent = `
-    :host { position: fixed; top: 0; left: var(--dsh-windows-menu-start, 48px); z-index: 1100;
+    :host { position: fixed; top: 0; left: var(--dsh-windows-menu-start, 112px); z-index: 1100;
       height: var(--dsh-windows-titlebar-height); display: flex; align-items: center;
       font-family: var(--dsw-font-family); -webkit-app-region: no-drag; }
+    :host-context(html[data-platform-overlay]) { display: none !important; }
     [role=menubar] { display: flex; gap: 2px; }
-    button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px;
+    [role=menubar] button { height: 28px; padding: 0 10px; border: 0; border-radius: 6px;
       background: transparent; color: var(--dsw-alias-label-secondary);
       font: inherit; font-size: 14px; cursor: default; }
-    button:hover, button[aria-expanded=true] { background: var(--dsw-alias-interactive-bg-hover);
+    [role=menubar] button:hover, [role=menubar] button[aria-expanded=true] { background: var(--dsw-alias-interactive-bg-hover);
       color: var(--dsw-alias-label-primary); }
-    button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
-    :host-context(html[data-input-modality='pointer']) button:focus-visible { outline-color: transparent; }
+    [role=menubar] button:focus-visible { outline: 2px solid var(--dsw-alias-state-business-primary); outline-offset: -2px; }
+    :host-context(html[data-input-modality='pointer']) [role=menubar] button:focus-visible { outline-color: transparent; }
   `
+
   const bar = document.createElement('div')
   bar.setAttribute('role', 'menubar')
   let restoreEditor = (): void => {}
@@ -50,7 +52,10 @@ export function installWindowsMenu(): { update(): void; dispose(): void } {
     }
   }
   document.addEventListener('focusout', rememberEditor, true)
-  const createButton = (name: 'application' | 'edit', index: 0 | 1): HTMLButtonElement => {
+  type WindowsMenuName = 'file' | 'edit' | 'view' | 'help'
+  const names: readonly WindowsMenuName[] = ['file', 'edit', 'view', 'help']
+  const buttons: HTMLButtonElement[] = []
+  const createButton = (name: WindowsMenuName, index: number): HTMLButtonElement => {
     const button = document.createElement('button')
     button.type = 'button'
     button.setAttribute('role', 'menuitem')
@@ -64,7 +69,9 @@ export function installWindowsMenu(): { update(): void; dispose(): void } {
       const rect = button.getBoundingClientRect()
       button.setAttribute('aria-expanded', 'true')
       if (document.activeElement === host) restoreEditor()
-      try { await ipcRenderer.invoke(DESKTOP_IPC.windowsMenu, name, rect.left, rect.bottom) }
+      try {
+        await ipcRenderer.invoke(DESKTOP_IPC.windowsMenu, name, rect.left, rect.bottom)
+      }
       catch (error) { console.error('Desktop caption menu failed', error) }
       finally { button.setAttribute('aria-expanded', 'false') }
     }
@@ -72,7 +79,8 @@ export function installWindowsMenu(): { update(): void; dispose(): void } {
     button.addEventListener('keydown', (event) => {
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault()
-        const next = buttons[index === 0 ? 1 : 0]
+        const delta = event.key === 'ArrowRight' ? 1 : -1
+        const next = buttons[(index + delta + buttons.length) % buttons.length]!
         button.tabIndex = -1
         next.tabIndex = 0
         next.focus()
@@ -84,7 +92,7 @@ export function installWindowsMenu(): { update(): void; dispose(): void } {
     bar.append(button)
     return button
   }
-  const buttons = [createButton('application', 0), createButton('edit', 1)] as const
+  for (const [index, name] of names.entries()) buttons.push(createButton(name, index))
   shadow.append(style, bar)
   const mount = (): void => {
     // AppFrame owns this seat; boot readiness alone precedes the rendered application.
@@ -98,8 +106,10 @@ export function installWindowsMenu(): { update(): void; dispose(): void } {
   const update = (): void => {
     const { messages } = resolveDesktopLocale(document.documentElement.lang)
     bar.setAttribute('aria-label', messages.menuBar)
-    buttons[0].textContent = messages.application
-    buttons[1].textContent = messages.edit
+    buttons[0]!.textContent = messages.fileMenu
+    buttons[1]!.textContent = messages.edit
+    buttons[2]!.textContent = messages.viewMenu
+    buttons[3]!.textContent = messages.helpMenu
   }
   update()
   return {

@@ -3,8 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
 import {
   Button, IconClockOutlineRegular, IconCloseOutlineRegular, IconEditOutlineRegular, IconEllipsisOutlineRegular,
-  IconLinkOutlineRegular, IconPauseOutlineRegular, IconPlayOutlineRegular, IconPlusOutlineRegular,
-  IconSearchOutlineRegular, IconTrashOutlineRegular, Input,
+  IconLinkOutlineRegular, IconNewChatOutlineRegular, IconPauseOutlineRegular, IconPlayOutlineRegular, IconPlusOutlineRegular,
+  IconSearchOutlineRegular, IconTrashOutlineRegular, Input, Toast, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { HostObservable, InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
@@ -40,12 +40,30 @@ const IconRunNow = ({ size = 16, className }: { size?: number; className?: strin
   </svg>
 )
 
+const IconChevronDown = ({ size = 12, className }: { size?: number; className?: string }) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 16 16"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    stroke="currentColor"
+    strokeWidth={2}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M4 6l4 4 4-4" />
+  </svg>
+)
+
 /** Injected catalog and task actions for the management page. */
 export interface TaskManagerInjected extends TaskDetailInjected {
   /** Host task catalog with its query and deletion state. */
   readonly hooks: { readonly catalog: HostObservable<CatalogSnapshot<ScheduleCatalogEntry>> }
-  /** Start a new Session or open the task creator. */
-  readonly onNewTask?: () => void
+  /** Start a new Session or open the task creator with optional initial prompt. */
+  readonly onNewTask?: (prompt?: string) => void
   /** Create a new schedule task directly from the UI. */
   readonly onCreateTask?: (request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string }) => Promise<{ ok: boolean; error?: string }>
   /** Read available workspaces snapshot. */
@@ -80,6 +98,30 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
   const [viewMode, setViewMode] = useState<'list' | 'create'>('list')
   const [editingTask, setEditingTask] = useState<ScheduleCatalogEntry | null>(null)
   const [menuOpenId, setMenuOpenId] = useState<ScheduleId | null>(null)
+  const [toastNotice, setToastNotice] = useState<{ text: string; tone?: 'success' } | null>(null)
+  const [createMenuOpen, setCreateMenuOpen] = useState(false)
+  const createMenuRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!createMenuOpen) return
+    const handlePointerDown = (event: PointerEvent) => {
+      if (createMenuRef.current && !createMenuRef.current.contains(event.target as Node)) {
+        setCreateMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setCreateMenuOpen(false)
+      }
+    }
+    document.addEventListener('pointerdown', handlePointerDown)
+    document.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('pointerdown', handlePointerDown)
+      document.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [createMenuOpen])
+
   // The rows state how long remains, so they read the shared ticking clock
   // rather than a value sampled at mount: a catalog refresh can move the target
   // this text describes.
@@ -137,6 +179,7 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
       <section className={css.page} aria-label={editingTask ? 'Edit automation task' : 'Schedule a task'} data-testid="schedule-create-page">
         <ScheduleTaskView
           editingRecord={editingTask ?? undefined}
+          t={t}
           onClose={() => {
             setViewMode('list')
             setEditingTask(null)
@@ -224,13 +267,25 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
         break
       }
       case 'share': {
-        try {
-          const shareText = `${taskName(record)}\n${record.prompt}`
-          if (navigator.clipboard?.writeText) {
-            await navigator.clipboard.writeText(shareText)
+        const shareText = `${taskName(record)}\n${record.prompt}`
+        let shared = false
+        if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+          try {
+            await navigator.share({
+              title: taskName(record),
+              text: record.prompt,
+            })
+            shared = true
+            setToastNotice({ text: t('toast.copied'), tone: 'success' })
+          } catch (err: unknown) {
+            if ((err as Error)?.name === 'AbortError') break
           }
-        } catch {
-          // ignore
+        }
+        if (!shared) {
+          const copied = await writeClipboard(shareText)
+          setToastNotice(copied
+            ? { text: t('toast.copied'), tone: 'success' }
+            : { text: t('toast.copyFailed') })
         }
         break
       }
@@ -261,22 +316,80 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
         <div className={css.pageScroll}>
           <div className={css.pageContent}>
             <div className={css.pageHeading}>
-              <h1 ref={headingRef} tabIndex={-1}>{t('title')}</h1>
+              <div className={css.headingColumn}>
+                <h1 ref={headingRef} tabIndex={-1}>{t('title')}</h1>
+                <div className={css.pageIntro}>
+                  <span>{t('intro')}</span>
+                </div>
+              </div>
               <div className={css.creationActions}>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  className={css.newButton}
-                  icon={<IconPlusOutlineRegular size={13} />}
-                  onClick={() => {
-                    if (props.onCreateTask) {
-                      setSelectedId(null)
-                      setViewMode('create')
-                    } else {
-                      props.onNewTask?.()
-                    }
-                  }}
-                >{t('new.action')}</Button>
+                <div className={css.splitButton} ref={createMenuRef}>
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    className={css.newButton}
+                    icon={<IconPlusOutlineRegular size={13} />}
+                    onClick={() => {
+                      if (props.onCreateTask) {
+                        setSelectedId(null)
+                        setViewMode('create')
+                      } else {
+                        props.onNewTask?.()
+                      }
+                    }}
+                  >{t('new.action')}</Button>
+                  <button
+                    type="button"
+                    className={css.dropdownTrigger}
+                    aria-label={t('create.dropdown')}
+                    aria-expanded={createMenuOpen}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setCreateMenuOpen(prev => !prev)
+                    }}
+                  >
+                    <IconChevronDown size={11} />
+                  </button>
+                  {createMenuOpen && (
+                    <div className={css.dropdownMenu} role="menu">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={css.dropdownItem}
+                        onClick={() => {
+                          setCreateMenuOpen(false)
+                          props.onNewTask?.(
+                            "Let's set up a scheduled task together. First, explain how scheduled tasks work in Aethroxis. Then interview me to figure out what I need scheduled and when it should run.",
+                          )
+                        }}
+                      >
+                        <span className={css.dropdownItemIcon}>
+                          <IconNewChatOutlineRegular size={16} />
+                        </span>
+                        <span className={css.dropdownItemLabel}>{t('create.withCodex')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={css.dropdownItem}
+                        onClick={() => {
+                          setCreateMenuOpen(false)
+                          if (props.onCreateTask) {
+                            setSelectedId(null)
+                            setViewMode('create')
+                          } else {
+                            props.onNewTask?.()
+                          }
+                        }}
+                      >
+                        <span className={css.dropdownItemIcon}>
+                          <IconEditOutlineRegular size={15} />
+                        </span>
+                        <span className={css.dropdownItemLabel}>{t('create.manually')}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
             <div className={css.searchField}>
@@ -338,9 +451,14 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
                         className={clsx(css.rowButton, selectedId === record.id && css.selectedRow, record.status === 'inactive' && css.endedRow)}
                         aria-label={taskName(record)}
                         onClick={(event) => {
-                          rowRef.current = event.currentTarget as unknown as HTMLButtonElement
-                          setSelectedId(record.id)
-                          setTab('rule')
+                          if (props.onCreateTask) {
+                            setEditingTask(record)
+                            setSelectedId(null)
+                          } else {
+                            rowRef.current = event.currentTarget as unknown as HTMLButtonElement
+                            setSelectedId(record.id)
+                            setTab('rule')
+                          }
                         }}
                       >
                         <span className={css.rowTitle}>{taskName(record)}</span>
@@ -387,6 +505,13 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
         onDeleted={closeDetails}
         onClose={closeDetails}
       />}
+      {toastNotice && (
+        <Toast
+          text={toastNotice.text}
+          {...(toastNotice.tone ? { tone: toastNotice.tone } : {})}
+          onDone={() => { setToastNotice(null) }}
+        />
+      )}
     </section>
   )
 }

@@ -71,7 +71,7 @@ export const en: Record<AgentPresetSettingsKey, string> = {
   close: 'Close',
 
   creatorDraft: 'Let the agent help me create a preset',
-  createPlugin: 'Let the agent create a plugin',
+  createPlugin: 'Create a plugin',
   createPluginDescription: 'Enter Creator mode and make your own DSH plugin',
   createPluginChecking: 'Checking whether Creator mode is available',
   createPluginUnavailable: 'Temporarily unavailable. Reopen this menu to retry',
@@ -112,7 +112,7 @@ export const zh: Record<AgentPresetSettingsKey, string> = {
   close: '关闭',
 
   creatorDraft: '让 Agent 帮我创建预设模式',
-  createPlugin: '让 Agent 创建插件',
+  createPlugin: '创建插件',
   createPluginDescription: '进入创造模式，制作属于你的 DSH 插件',
   createPluginChecking: '正在确认创造模式是否可用',
   createPluginUnavailable: '暂时不可用，请重新打开菜单重试',

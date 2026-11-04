@@ -57,6 +57,7 @@ import { RowActionToast } from './session-actions/RowActionToast.tsx'
 import { registerToasts } from './toast/register.ts'
 import { SessionIdMenuItem } from './session-actions/SessionId.tsx'
 import { WorkspacePicker } from './WorkspacePicker.tsx'
+import { ArchivedChatsSection, type ArchivedChatsSectionInjected } from './ArchivedChatsSection.tsx'
 import { en, zh, type WorkspaceKey } from './locales.ts'
 
 export type { StartSessionOptions, UiWorkspace } from './navigation.ts'
@@ -134,6 +135,7 @@ export function apply(ctx: Context): void {
     },
   })
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-workspace: dictionaries')
+  const t = ctx.locale.bind(NS)
   const shortcutControls = createWorkspaceShortcutControls()
 
   const searchSessions: WorkspaceBrowserInjected['searchSessions'] = async (query, signal) => {
@@ -290,9 +292,43 @@ export function apply(ctx: Context): void {
     setSearchQuery: shortcutControls.setSearchQuery,
     setSearchExpanded: shortcutControls.setSearchExpanded,
     clearSearch: shortcutControls.clearSearch,
+    startSession: () => {
+      ctx.layout.selectPanel(null as never)
+      uiWorkspace.startSession()
+    },
+    openSession: (sessionId: SessionId) => {
+      ctx.layout.selectPanel(null as never)
+      uiWorkspace.openSession(sessionId)
+    },
+    requestAddWorkspace: shortcutControls.add,
+    openSettingsSection: (sectionId: string) => {
+      const globalAny = globalThis as any
+      if (globalAny.__DSH_SETTINGS_ACTIONS__) {
+        globalAny.__DSH_SETTINGS_ACTIONS__.select(sectionId)
+      }
+      ctx.layout.selectPanel('settings' as never)
+    },
+    listDirectory: async (path?: string, signal?: AbortSignal) => {
+      const desktopPicker = (globalThis as any).__DSH_DIRECTORY_PICKER__
+      if (desktopPicker?.list) {
+        const res = await desktopPicker.list(path)
+        const targetPath = res.path || path || ''
+        return {
+          path: targetPath,
+          home: targetPath,
+          crumbs: [],
+          entries: res.entries || [],
+          truncated: false,
+        }
+      }
+      const result = await ctx.remote.directoryPicker.list(path, signal)
+      if (!result.ok) throw new Error(result.error.message)
+      return result.value
+    },
     hooks: {
       workspaceShortcuts: shortcutControls.state,
       shortcuts: ctx.shortcuts.catalog,
+      sessions: sessions.list,
     },
   })
   const pickerInjected = (): WorkspacePickerInjected => ({
@@ -367,6 +403,17 @@ export function apply(ctx: Context): void {
     },
     WorkspacePicker,
   ))
+  const archivedChatsInjected = (): ArchivedChatsSectionInjected => ({
+    unarchiveSession,
+  })
+  ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section',
+    id: 'archived-sessions',
+    order: 30,
+    label: () => t('archivedChats.title'),
+    locale: NS,
+    inject: archivedChatsInjected,
+  }, ArchivedChatsSection))
 }
 
 /**

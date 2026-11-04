@@ -27,7 +27,7 @@
   width: 100%;
   max-width: 880px;
   margin: 0 auto;
-  padding: 32px clamp(24px, 4vw, 48px) 64px;
+  padding: 24px clamp(16px, 3.5vw, 40px) 48px;
   box-sizing: border-box;
 }
 
@@ -93,6 +93,41 @@
   color: var(--dsw-alias-label-secondary);
   margin: 0;
   padding-left: 36px;
+}
+
+/* Task name card */
+.taskNameCard {
+  background: var(--dsw-alias-bg-layer-2);
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 16px;
+  padding: 10px 18px;
+  margin-bottom: 14px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  transition: border-color 0.15s ease;
+  display: flex;
+  align-items: center;
+}
+
+.taskNameCard:focus-within {
+  border-color: var(--dsw-alias-border-l3) !important;
+}
+
+.taskNameInput {
+  width: 100%;
+  border: none !important;
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
+  font-size: 14px;
+  line-height: 20px;
+  font-family: inherit;
+  color: var(--dsw-alias-label-primary);
+  box-sizing: border-box;
+  padding: 0;
+}
+
+.taskNameInput::placeholder {
+  color: var(--dsw-alias-label-tertiary);
 }
 
 /* Instructions card */
@@ -218,13 +253,13 @@
   position: absolute;
   top: calc(100% + 6px);
   right: 0;
-  min-width: 250px;
-  max-width: 320px;
+  min-width: 320px;
+  max-width: 440px;
   background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2));
   border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 12px;
+  border-radius: 14px;
   box-shadow: var(--dsw-elevation-prominent, 0 10px 25px -5px rgba(0, 0, 0, 0.2));
-  padding: 4px;
+  padding: 6px;
   z-index: 1100;
   animation: pageFadeIn 0.12s ease-out;
 }
@@ -326,7 +361,7 @@
 }
 
 .menuListScrollable {
-  max-height: 240px;
+  max-height: 280px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -404,11 +439,17 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 20px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
 }
 
-.settingRow:last-child {
-  border-bottom: none;
+.settingRow + .settingRow::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 20px;
+  right: 20px;
+  height: 1px;
+  background: var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
+  pointer-events: none;
 }
 
 .settingLabel {
@@ -519,108 +560,80 @@
   flex-shrink: 0;
 }
 
-/* Stepper */
+/* Inline numeric input without box/border or spinner buttons */
 .stepperRow {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: flex-end;
+  gap: 0;
 }
 
-.stepperInput {
-  width: 44px;
-  padding: 4px 6px;
-  text-align: center;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 6px;
-  background: var(--dsw-alias-bg-base);
+.stepperInput,
+.inlineNumberInput {
+  border: none !important;
+  background: transparent !important;
+  outline: none !important;
+  box-shadow: none !important;
   font-size: 14px;
+  line-height: 20px;
   font-family: inherit;
   color: var(--dsw-alias-label-primary);
-  outline: none;
+  text-align: right;
+  padding: 1px 2px;
+  border-radius: 4px;
+  cursor: text;
+  box-sizing: content-box;
+  transition: background 0.15s ease;
+  -moz-appearance: textfield;
+  appearance: textfield;
 }
 
-.stepperInput:focus {
-  border-color: var(--dsw-alias-brand-primary-new-colorprimary-new-color, #4176e6);
+.stepperInput::-webkit-inner-spin-button,
+.stepperInput::-webkit-outer-spin-button,
+.inlineNumberInput::-webkit-inner-spin-button,
+.inlineNumberInput::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
 }
 
-/* Time Picker Popover */
-.timePickerDropdown {
-  position: absolute;
-  top: calc(100% + 6px);
-  right: 0;
-  z-index: 50;
-  min-width: 240px;
-  background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2));
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.1);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  animation: dropdownEnter 0.12s ease-out;
+.stepperInput:hover,
+.inlineNumberInput:hover {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.04)) !important;
 }
 
-.timePickerInputs {
-  display: flex;
+.stepperInput:focus,
+.inlineNumberInput:focus {
+  background: var(--dsw-alias-interactive-bg-active, rgba(0, 0, 0, 0.06)) !important;
+}
+
+.inlineUnit {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+  user-select: none;
+  margin-left: 5px;
+}
+
+/* Time Picker Trigger */
+.timePickerTrigger {
+  display: inline-flex;
   align-items: center;
-  justify-content: center;
-  gap: 8px;
-}
-
-.timeInput {
-  width: 50px;
-  padding: 6px;
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 8px;
-  background: var(--dsw-alias-bg-base);
-  font-size: 15px;
-  font-weight: 500;
-  text-align: center;
-  outline: none;
-  color: var(--dsw-alias-label-primary);
-  font-family: inherit;
-}
-
-.timeInput:focus {
-  border-color: var(--dsw-alias-brand-primary-new-colorprimary-new-color, #4176e6);
-  background: var(--dsw-alias-bg-layer-1);
-}
-
-.timeColon {
-  font-weight: 600;
-  font-size: 16px;
-  color: var(--dsw-alias-label-secondary);
-}
-
-.periodToggle {
-  display: flex;
-  border-radius: 8px;
-  overflow: hidden;
-  border: 1px solid var(--dsw-alias-border-l2);
-  background: var(--dsw-alias-bg-base);
-}
-
-.periodButton {
-  padding: 6px 10px;
-  border: none;
-  background: transparent;
-  font-size: 13px;
-  font-weight: 500;
+  justify-content: flex-end;
+  gap: 6px;
   cursor: pointer;
-  color: var(--dsw-alias-label-secondary);
-  transition: background 0.12s, color 0.12s;
 }
 
-.periodButtonActive {
-  background: var(--dsw-alias-brand-primary-new-colorprimary-new-color, #4176e6);
-  color: #ffffff;
+.timeValue {
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  color: var(--dsw-alias-label-primary);
 }
 
-.timeZoneNotice {
-  font-size: 12px;
+.pickerIcon {
+  width: 16px;
+  height: 16px;
+  flex: none;
   color: var(--dsw-alias-label-tertiary);
-  text-align: center;
 }
 
 /* Advanced Accordion */
@@ -859,9 +872,45 @@
 .footer {
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
   margin-top: 28px;
+}
+
+.footerRight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.deleteButton {
+  padding: 10px 20px;
+  border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 30%, transparent);
+  border-radius: 9999px;
+  background: transparent;
+  color: var(--dsw-alias-state-error-primary, #ef4444);
+  font-size: 14px;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.deleteButton:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 12%, transparent);
+  border-color: var(--dsw-alias-state-error-primary, #ef4444);
+}
+
+.deleteButtonConfirm {
+  background: var(--dsw-alias-state-error-primary, #ef4444) !important;
+  color: #ffffff !important;
+  border-color: var(--dsw-alias-state-error-primary, #ef4444) !important;
+}
+
+.deleteButton:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .cancelButton {

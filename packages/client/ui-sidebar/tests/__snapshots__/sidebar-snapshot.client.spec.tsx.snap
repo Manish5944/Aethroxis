@@ -10,6 +10,42 @@ exports[`sidebar shell snapshots > renders Windows caption controls in expanded 
     style=""
   >
     <div
+      class="navHistoryGroup"
+    >
+      <button
+        aria-label="Back"
+        class="navButton navButtonDisabled"
+        disabled=""
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          data-content="e37f1f3f"
+          fill="none"
+          height="16"
+          viewBox="0 0 16 16"
+          width="16"
+          xmlns="http://www.w3.org/2000/svg"
+        />
+      </button>
+      <button
+        aria-label="Forward"
+        class="navButton navButtonDisabled"
+        disabled=""
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          data-content="3b2d7ddd"
+          fill="none"
+          height="16"
+          viewBox="0 0 16 16"
+          width="16"
+          xmlns="http://www.w3.org/2000/svg"
+        />
+      </button>
+    </div>
+    <div
       class="logoRow"
       data-window-drag="true"
     >
@@ -60,6 +96,10 @@ exports[`sidebar shell snapshots > renders Windows caption controls in expanded 
       </span>
     </button>
     <div
+      data-slot="sidebar.search"
+      style="display: contents;"
+    />
+    <div
       class="regionArea"
     >
       <div
@@ -100,6 +140,42 @@ exports[`sidebar shell snapshots > renders Windows caption controls in expanded 
     class="root quietBars"
     style="width: 300px;"
   >
+    <div
+      class="navHistoryGroup"
+    >
+      <button
+        aria-label="Back"
+        class="navButton navButtonDisabled"
+        disabled=""
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          data-content="e37f1f3f"
+          fill="none"
+          height="16"
+          viewBox="0 0 16 16"
+          width="16"
+          xmlns="http://www.w3.org/2000/svg"
+        />
+      </button>
+      <button
+        aria-label="Forward"
+        class="navButton navButtonDisabled"
+        disabled=""
+        type="button"
+      >
+        <svg
+          aria-hidden="true"
+          data-content="3b2d7ddd"
+          fill="none"
+          height="16"
+          viewBox="0 0 16 16"
+          width="16"
+          xmlns="http://www.w3.org/2000/svg"
+        />
+      </button>
+    </div>
     <div
       class="logoRow"
       data-window-drag="true"
@@ -184,21 +260,16 @@ exports[`sidebar shell snapshots > renders Windows caption controls in expanded 
         <span
           class="newSessionContent"
         >
-          <span
+          <svg
             aria-hidden="true"
-            class="newSessionGlyph"
-          >
-            <svg
-              aria-hidden="true"
-              data-content="47b5e433"
-              fill="none"
-              height="12"
-              stroke-width="1.3"
-              viewBox="0 0 16 16"
-              width="12"
-              xmlns="http://www.w3.org/2000/svg"
-            />
-          </span>
+            data-content="47b5e433"
+            fill="none"
+            height="16"
+            stroke-width="1"
+            viewBox="0 0 16 16"
+            width="16"
+            xmlns="http://www.w3.org/2000/svg"
+          />
           <span
             class="newSessionLabel wide"
           >
@@ -207,6 +278,10 @@ exports[`sidebar shell snapshots > renders Windows caption controls in expanded 
         </span>
       </span>
     </button>
+    <div
+      data-slot="sidebar.search"
+      style="display: contents;"
+    />
     <div
       class="regionArea"
     >
@@ -307,15 +382,19 @@ exports[`sidebar shell snapshots > renders the collapsed rail after the crossfad
             aria-hidden="true"
             data-content="47b5e433"
             fill="none"
-            height="18"
+            height="16"
             stroke-width="1"
             viewBox="0 0 16 16"
-            width="18"
+            width="16"
             xmlns="http://www.w3.org/2000/svg"
           />
         </span>
       </span>
     </button>
+    <div
+      data-slot="sidebar.search"
+      style="display: contents;"
+    />
     <div
       class="regionArea"
     >
@@ -441,21 +520,16 @@ exports[`sidebar shell snapshots > renders the expanded column (wordmark, capsul
         <span
           class="newSessionContent"
         >
-          <span
+          <svg
             aria-hidden="true"
-            class="newSessionGlyph"
-          >
-            <svg
-              aria-hidden="true"
-              data-content="47b5e433"
-              fill="none"
-              height="12"
-              stroke-width="1.3"
-              viewBox="0 0 16 16"
-              width="12"
-              xmlns="http://www.w3.org/2000/svg"
-            />
-          </span>
+            data-content="47b5e433"
+            fill="none"
+            height="16"
+            stroke-width="1"
+            viewBox="0 0 16 16"
+            width="16"
+            xmlns="http://www.w3.org/2000/svg"
+          />
           <span
             class="newSessionLabel wide"
           >
@@ -464,6 +538,10 @@ exports[`sidebar shell snapshots > renders the expanded column (wordmark, capsul
         </span>
       </span>
     </button>
+    <div
+      data-slot="sidebar.search"
+      style="display: contents;"
+    />
     <div
       class="regionArea"
     >
@@ -589,21 +667,16 @@ exports[`sidebar shell snapshots > renders the expanded column in the default lo
         <span
           class="newSessionContent"
         >
-          <span
+          <svg
             aria-hidden="true"
-            class="newSessionGlyph"
-          >
-            <svg
-              aria-hidden="true"
-              data-content="47b5e433"
-              fill="none"
-              height="12"
-              stroke-width="1.3"
-              viewBox="0 0 16 16"
-              width="12"
-              xmlns="http://www.w3.org/2000/svg"
-            />
-          </span>
+            data-content="47b5e433"
+            fill="none"
+            height="16"
+            stroke-width="1"
+            viewBox="0 0 16 16"
+            width="16"
+            xmlns="http://www.w3.org/2000/svg"
+          />
           <span
             class="newSessionLabel wide"
           >
@@ -612,6 +685,10 @@ exports[`sidebar shell snapshots > renders the expanded column in the default lo
         </span>
       </span>
     </button>
+    <div
+      data-slot="sidebar.search"
+      style="display: contents;"
+    />
     <div
       class="regionArea"
     >

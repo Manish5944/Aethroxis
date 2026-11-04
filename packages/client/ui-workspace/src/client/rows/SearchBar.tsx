@@ -3,12 +3,13 @@
  * wide state renders the expandable search control matching the 38px neutral pill;
  * rail state renders the 36px icon control on the shell's rail path.
  */
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import {
   IconCloseFillRegular, IconSearchOutlineRegular, ShortcutKeys, Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SearchBarProps } from '../contract/slots.ts'
+import { OmniSearchModal } from '../search/OmniSearchModal.tsx'
 import css from './WorkspaceBrowser.module.css'
 
 /** Column slide length (--ds-transition-duration-slow): rail-search focus waits it out. */
@@ -37,10 +38,16 @@ export function SearchBar({
   expandSidebar,
   useWorkspaceShortcuts,
   useShortcuts,
+  useSessions,
   requestSearch,
   setSearchQuery,
   setSearchExpanded,
   clearSearch,
+  startSession,
+  openSession,
+  requestAddWorkspace,
+  openSettingsSection,
+  listDirectory,
   t,
 }: SearchBarProps) {
   const query = useWorkspaceShortcuts(s => s.searchQuery)
@@ -48,9 +55,24 @@ export function SearchBar({
   const searchRequest = useWorkspaceShortcuts(s => s.searchRequest)
   const shortcuts = useShortcuts(rows => rows)
   const searchShortcut = shortcuts.find(row => row.id === 'session.search')
+  const sessionList = useSessions ? useSessions(s => s) : undefined
+
+  const [modalOpen, setModalOpen] = useState(false)
+  const previousRequest = useRef(searchRequest)
 
   const searchRoot = useRef<HTMLDivElement | null>(null)
   const searchInput = useRef<HTMLInputElement | null>(null)
+
+  // Open modal on searchRequest increment (e.g. Ctrl+K) or custom event
+  useEffect(() => {
+    if (searchRequest > previousRequest.current) {
+      previousRequest.current = searchRequest
+      setModalOpen(true)
+    }
+    const handleOpen = () => { setModalOpen(true) }
+    window.addEventListener('dsh:open-omni-search', handleOpen)
+    return () => { window.removeEventListener('dsh:open-omni-search', handleOpen) }
+  }, [searchRequest])
 
   // Focus search input when search is requested or expanded in wide mode.
   useEffect(() => {
@@ -84,84 +106,109 @@ export function SearchBar({
 
   if (!wide) {
     return (
-      <div className={css.search}>
-        <Tooltip label={t('search')} shortcutKeys={searchShortcut?.keys}>
-          <button
-            type="button"
-            className={css.searchButton}
-            aria-label={t('search.sessions.aria')}
-            aria-keyshortcuts={searchShortcut?.aria}
-            onClick={() => {
-              expandSidebar()
-              requestSearch()
-            }}
-          >
-            <IconSearchOutlineRegular size={18} />
-          </button>
-        </Tooltip>
-      </div>
+      <>
+        <div className={css.search}>
+          <Tooltip label={t('search')} shortcutKeys={searchShortcut?.keys}>
+            <button
+              type="button"
+              className={css.searchButton}
+              aria-label={t('search.sessions.aria')}
+              aria-keyshortcuts={searchShortcut?.aria}
+              onClick={() => {
+                requestSearch()
+                setModalOpen(true)
+              }}
+            >
+              <IconSearchOutlineRegular size={20} />
+            </button>
+          </Tooltip>
+        </div>
+        <OmniSearchModal
+          open={modalOpen}
+          onClose={() => { setModalOpen(false) }}
+          startSession={startSession}
+          openSession={openSession}
+          requestAddWorkspace={requestAddWorkspace}
+          openSettingsSection={openSettingsSection}
+          listDirectory={listDirectory}
+          sessions={sessionList}
+        />
+      </>
     )
   }
 
   return (
-    <div
-      ref={searchRoot}
-      className={clsx(css.searchBar, searchExpanded && css.searchBarExpanded)}
-      onClick={() => {
-        setSearchExpanded(true)
-        searchInput.current?.focus()
-      }}
-    >
-      <Tooltip label={t('search')} shortcutKeys={searchShortcut?.keys} side="bottom" delayMs={500} disabled={searchExpanded}>
-        <button
-          type="button"
-          className={css.searchBarButton}
-          aria-label={t('search.sessions.aria')}
-          aria-keyshortcuts={searchShortcut?.aria}
-          aria-expanded={searchExpanded}
-          onClick={(e) => {
-            e.stopPropagation()
-            requestSearch()
-          }}
-        >
-          <IconSearchOutlineRegular size={16} />
-        </button>
-      </Tooltip>
-      {!searchExpanded && (
-        <span className={css.searchBarLabel}>{t('search')}</span>
-      )}
-      <input
-        ref={searchInput}
-        className={css.searchBarInput}
-        type="text"
-        placeholder={t('search.placeholder')}
-        maxLength={SEARCH_QUERY_MAX_CODE_UNITS}
-        value={query}
-        tabIndex={searchExpanded ? 0 : -1}
-        onChange={(e) => { setSearchQuery(sanitizeSearchQuery(e.target.value)) }}
-        onKeyDown={(e) => {
-          if (e.key !== 'Escape') return
-          clearSearch()
+    <>
+      <div
+        ref={searchRoot}
+        className={clsx(css.searchBar, searchExpanded && css.searchBarExpanded)}
+        onClick={() => {
+          setModalOpen(true)
         }}
-      />
-      {!searchExpanded && searchShortcut !== undefined && searchShortcut.keys.length > 0 && (
-        <span className={css.searchBarShortcut} aria-hidden="true">
-          <ShortcutKeys keys={searchShortcut.keys} />
-        </span>
-      )}
-      {searchExpanded && (
-        <button
-          type="button"
-          className={css.clearButton}
-          aria-label={t('search.clear')}
-          onClick={(e) => {
-            e.stopPropagation()
+      >
+        <Tooltip label={t('search')} shortcutKeys={searchShortcut?.keys} side="bottom" delayMs={500} disabled={searchExpanded}>
+          <button
+            type="button"
+            className={css.searchBarButton}
+            aria-label={t('search.sessions.aria')}
+            aria-keyshortcuts={searchShortcut?.aria}
+            aria-expanded={searchExpanded}
+            onClick={(e) => {
+              e.stopPropagation()
+              requestSearch()
+              setModalOpen(true)
+            }}
+          >
+            <IconSearchOutlineRegular size={20} />
+          </button>
+        </Tooltip>
+        {!searchExpanded && (
+          <span className={css.searchBarLabel}>{t('search')}</span>
+        )}
+        <input
+          ref={searchInput}
+          className={css.searchBarInput}
+          type="text"
+          placeholder={t('search.placeholder')}
+          maxLength={SEARCH_QUERY_MAX_CODE_UNITS}
+          value={query}
+          tabIndex={searchExpanded ? 0 : -1}
+          onChange={(e) => { setSearchQuery(sanitizeSearchQuery(e.target.value)) }}
+          onFocus={() => { setModalOpen(true) }}
+          onKeyDown={(e) => {
+            if (e.key !== 'Escape') return
             clearSearch()
           }}
-        >
-          <IconCloseFillRegular />
-        </button>
-      )}
-    </div>
+        />
+        {!searchExpanded && searchShortcut !== undefined && searchShortcut.keys.length > 0 && (
+          <span className={css.searchBarShortcut} aria-hidden="true">
+            <ShortcutKeys keys={searchShortcut.keys} />
+          </span>
+        )}
+        {searchExpanded && (
+          <button
+            type="button"
+            className={css.clearButton}
+            aria-label={t('search.clear')}
+            onClick={(e) => {
+              e.stopPropagation()
+              clearSearch()
+            }}
+          >
+            <IconCloseFillRegular />
+          </button>
+        )}
+      </div>
+      <OmniSearchModal
+        open={modalOpen}
+        onClose={() => { setModalOpen(false) }}
+        startSession={startSession}
+        openSession={openSession}
+        requestAddWorkspace={requestAddWorkspace}
+        openSettingsSection={openSettingsSection}
+        listDirectory={listDirectory}
+        sessions={sessionList}
+      />
+    </>
   )
 }

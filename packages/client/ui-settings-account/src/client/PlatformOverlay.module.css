@@ -13,6 +13,10 @@
   padding-top: var(--dsh-windows-titlebar-height);
 }
 
+:global(html[data-platform-overlay]) :global([data-windows-menu]) {
+  display: none !important;
+}
+
 /* The macOS shell's drag row: on darwin this bar IS the window's top strip, and
    ui-web base.css declares the one darwin rule over the `data-window-drag` mark.
    Windows keeps the native caption row as its drag surface instead — this bar

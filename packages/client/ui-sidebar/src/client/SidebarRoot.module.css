@@ -35,19 +35,82 @@
   padding: 18px 10px 6px;
 }
 
-/* The brand stays in the sidebar; fixed caption controls survive zero-width collapse. */
+/* The brand is removed; logoRow collapses to 0 height so buttons move up, while fixed caption controls survive. */
 :global([data-windows-titlebar]) .root .logoRow {
-  height: 40px;
+  height: 0;
+  min-height: 0;
   margin: 0;
   padding: 0;
+  border: 0;
+  overflow: visible;
+}
+
+:global([data-windows-titlebar]) {
+  --dsh-windows-toggle-left: 72px;
+  --dsh-windows-menu-start: 112px;
 }
 
 :global([data-windows-titlebar]) .toggle {
   position: fixed;
   top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
-  left: 12px;
-  z-index: 30;
+  left: var(--dsh-windows-toggle-left, 72px);
+  z-index: 1150;
   -webkit-app-region: no-drag;
+}
+
+.navHistoryGroup {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+:global([data-windows-titlebar]) .navHistoryGroup {
+  position: fixed;
+  top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
+  left: 8px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  z-index: 1150;
+  -webkit-app-region: no-drag;
+}
+
+.navButton {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: none;
+  border-radius: var(--dsw-radius-sm, 6px);
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  color: var(--dsw-alias-label-secondary);
+  transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.navButton:hover:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-hover);
+  color: var(--dsw-alias-label-primary);
+}
+
+.navButton:active:not(:disabled) {
+  background: var(--dsw-alias-interactive-bg-active, rgba(0, 0, 0, 0.08));
+}
+
+.navButton:disabled,
+.navButtonDisabled {
+  opacity: 0.32;
+  cursor: default;
+  pointer-events: none;
+}
+
+:global(html[data-platform-overlay]) .toggle,
+:global(html[data-platform-overlay]) .newSession {
+  display: none !important;
 }
 
 :global([data-windows-titlebar]) .root.collapsed .logoRow {
@@ -75,7 +138,7 @@
 }
 
 :global([data-windows-titlebar]) .root:not(.collapsed) .newSession {
-  margin-top: 8px;
+  margin-top: 0;
   margin-left: 0;
 }
 
@@ -85,19 +148,20 @@
   display: none;
 }
 
+:global([data-windows-titlebar]) .root.collapsed .navHistoryGroup {
+  display: none !important;
+}
+
 :global(html[data-windows-titlebar]:has([data-sidebar-collapsed='true'])) {
-  --dsh-windows-menu-start: 84px;
+  --dsh-windows-menu-start: 48px;
+}
+
+:global([data-windows-titlebar]) .collapsed .toggle {
+  left: 8px !important;
 }
 
 :global([data-windows-titlebar]) .collapsed .newSession {
-  position: fixed;
-  top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
-  left: 48px;
-  margin: 0;
-  padding: 0;
-  border: none;
-  z-index: 30;
-  -webkit-app-region: no-drag;
+  display: none !important;
 }
 
 :global([data-windows-titlebar]) .railIn .iconButton,
@@ -202,7 +266,7 @@
    tucks 12px back under it, still clear of the toggle (28px control centered
    in the strip ends at y 40). */
 .topStrip + .logoRow {
-  margin-top: -12px;
+  margin-top: -4px;
 }
 
 /* Logo row (figma pad (4,8,4,8)): expanded keeps the panel toggle at the
@@ -222,17 +286,17 @@
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  height: 60px;
-  padding: 8px 0 8px 4px;
+  height: 28px;
+  padding: 0;
   margin-bottom: 4px;
   box-sizing: border-box;
   overflow: hidden;
 }
 
 .collapsed .logoRow {
-  height: 36px;
+  height: 28px;
   padding: 0;
-  margin-bottom: 12px;
+  margin-bottom: 4px;
   justify-content: flex-start;
   /* The settled rail's 36px toggle is wider than this 35px row; the base row's clip would cut
      the control's right edge, so the rail stops clipping once the slide has settled. */
@@ -243,76 +307,6 @@
    (figma flows: the main-screen instance is black; blue is brand
    emphasis only). A button only in behavior (New Session shortcut): the
    pointer cursor is the sole affordance — no hover chrome on the mark. */
-.brand {
-  flex: 1;
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  overflow: hidden;
-  padding: 0;
-  border: none;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-
-/* On macOS the brand is a window-drag surface, not a New Session button;
-   a pointer cursor would promise a click that drags the window instead. */
-:global([data-platform='darwin']) .brand {
-  cursor: default;
-}
-
-/* Mark and name are independent slots; the shell owns their shared baseline,
-   spacing, and height so either occupant can vary in width. */
-.brandIdentity {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 24px;
-  min-width: 0;
-}
-
-.brandMark {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.brandName {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  height: 24px;
-  font-size: 18px;
-  font-weight: 600;
-  line-height: 24px;
-  letter-spacing: 0.04em;
-}
-
-.fallbackBrandName {
-  font-size: 17px;
-  letter-spacing: 0px;
-  white-space: nowrap;
-}
-
-.localBuildBrand {
-  flex: none;
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 1px;
-  height: 24px;
-  white-space: nowrap;
-}
-
-.localBuildTitle {
-  font-size: 12px;
-  line-height: 13px;
-  letter-spacing: 0;
-}
 
 .iconButton {
   position: relative;
@@ -348,26 +342,6 @@
   border-radius: var(--dsw-radius-md);
 }
 
-/* Rail logo swap: collapsed, the toggle rests as the whale mark (brand ink,
-   no hover circle) and hovering reveals the panel icon — the expand
-   affordance (figma sidebar-hover flow). Expanded it is a plain panel icon. */
-.collapsed .toggle .panelIcon {
-  display: none;
-}
-
-.collapsed .toggle:hover .panelIcon {
-  display: inline;
-}
-
-.collapsed .toggle:hover .railMark {
-  display: none;
-}
-
-.railMark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-}
 
 /* Rail icons ride the primary ink (figma rail spec); expanded keeps the
    secondary icon-button ink. */
@@ -375,21 +349,6 @@
   color: var(--dsw-alias-label-primary);
 }
 
-.buildVersion {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  height: 10px;
-  padding: 0 3px;
-  border-radius: 2px;
-  color: var(--dsw-alias-label-primary-inverted);
-  background: var(--dsw-alias-label-primary);
-  font-family: var(--ds-font-family-code);
-  font-size: 6px;
-  font-weight: 500;
-  line-height: 10px;
-  white-space: nowrap;
-}
 
 /* New Session: 38px bar, 12px radius (figma 133:7634 geometry, squared-off
    corners), flat neutral fill (New-task reference): solid gray pill, primary
@@ -582,6 +541,14 @@
 
 .footerActions {
   display: flex;
+}
+
+.settingsView {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .collapsed .footArea {

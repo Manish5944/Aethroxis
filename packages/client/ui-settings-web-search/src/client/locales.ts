@@ -13,7 +13,7 @@ export type WebSearchSettingsLocaleKey =
 /** English copy. */
 export const en: Record<WebSearchSettingsLocaleKey, string> = {
   title: 'Web search',
-  description: 'Set up the DeepSeek search provider.',
+  description: 'Set up the Aethroxis search provider.',
   useSearchApi: 'Use the new Web Search API',
   useSearchApiHint: 'Off by default: search runs through DeepSeek Messages. For the new Web Search API\'s features and pricing, see the ',
   searchGuide: 'Search & Fetch guide',
@@ -21,7 +21,7 @@ export const en: Record<WebSearchSettingsLocaleKey, string> = {
   apiKey: 'API key',
   apiKeyHint: 'Stored outside the settings file. Leave blank to keep the current key.',
   apiKeySet: 'A key is configured.',
-  apiKeyUnset: 'No key is configured; only conversations using a DeepSeek Account model can search, through the default endpoint.',
+  apiKeyUnset: 'No key is configured; only conversations using an Aethroxis Account model can search, through the default endpoint.',
   baseUrl: 'Messages API base URL',
   baseUrlHint: 'Include the API prefix, such as https://api.deepseek.com/anthropic/v1. The provider appends /messages. Leave blank to restore the default.',
   searchApiBaseUrl: 'Search / Fetch API base URL',
@@ -44,7 +44,7 @@ export const en: Record<WebSearchSettingsLocaleKey, string> = {
 /** Simplified Chinese copy. */
 export const zh: Record<WebSearchSettingsLocaleKey, string> = {
   title: '网页搜索',
-  description: '设置 DeepSeek 的搜索提供方。',
+  description: '设置 Aethroxis 的搜索提供方。',
   useSearchApi: '启用新版 Web 搜索 API',
   useSearchApiHint: '默认关闭，搜索通过 DeepSeek Messages 完成。新版 Web 搜索 API 功能与计费详见',
   searchGuide: '网页搜索与抓取指南',
@@ -52,7 +52,7 @@ export const zh: Record<WebSearchSettingsLocaleKey, string> = {
   apiKey: 'API Key',
   apiKeyHint: '不写入设置文件。留空表示保持当前密钥。',
   apiKeySet: '已配置密钥。',
-  apiKeyUnset: '未配置密钥；仅使用 DeepSeek 账号模型的对话可以通过默认接口地址搜索。',
+  apiKeyUnset: '未配置密钥；仅使用 Aethroxis 账号模型的对话可以通过默认接口地址搜索。',
   baseUrl: 'Messages API 基础地址',
   baseUrlHint: '填写含 API 前缀的地址，例如 https://api.deepseek.com/anthropic/v1；程序追加 /messages，留空恢复默认。',
   searchApiBaseUrl: 'Search / Fetch API 基础地址',

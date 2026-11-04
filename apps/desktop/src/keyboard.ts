@@ -25,7 +25,12 @@ export function installDesktopShortcuts(
    * @param keyCode - edit key.
    * @param modifiers - edit modifiers.
    */
-  sendEditingKey(keyCode: string, modifiers: Array<'control'>): void
+  sendEditingKey(keyCode: string, modifiers: Array<'control' | 'shift' | 'alt'>): void
+  /**
+   * Send a registered product command to the renderer via shortcutsInput.
+   * @param commandId - registered shortcut command ID.
+   */
+  sendMenuCommand(commandId: string): void
   attach(window: BrowserWindow): void
   /**
    * Intercept an approved browser guest's keys until its lease ends.
@@ -237,6 +242,13 @@ export function installDesktopShortcuts(
       } finally {
         editingInput = previous
         if (!contents.isDestroyed()) contents.setIgnoreMenuShortcuts(recording)
+      }
+    },
+    sendMenuCommand(commandId) {
+      const window = getWindow()
+      if (window === undefined || window.isDestroyed() || overlayInput(window).blocked) return
+      if (revision !== undefined) {
+        window.webContents.send(DESKTOP_IPC.shortcutsInput, { kind: 'menu', commandId, revision })
       }
     },
     fileMenu: (labels) => {

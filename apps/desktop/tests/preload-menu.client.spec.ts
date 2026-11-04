@@ -66,7 +66,7 @@ it('opens native menus without stealing pointer focus and resets popup state whe
   let close!: () => void
   invoke.mockImplementation(() => new Promise<void>((resolve) => { close = resolve }))
   menu = installWindowsMenu()
-  const button = document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelector('button')!
+  const button = document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelector<HTMLButtonElement>('[role=menuitem]')!
   vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(new DOMRect(48, 6, 90, 28))
   const pointer = new MouseEvent('pointerdown', { cancelable: true })
   button.dispatchEvent(pointer)
@@ -75,7 +75,7 @@ it('opens native menus without stealing pointer focus and resets popup state whe
   button.dispatchEvent(mouse)
   expect(mouse.defaultPrevented).toBe(true)
   button.click()
-  expect(invoke).toHaveBeenCalledExactlyOnceWith(DESKTOP_IPC.windowsMenu, 'application', 48, 34)
+  expect(invoke).toHaveBeenCalledExactlyOnceWith(DESKTOP_IPC.windowsMenu, 'file', 48, 34)
   expect(button.getAttribute('aria-expanded')).toBe('true')
   close()
   await vi.waitFor(() => { expect(button.getAttribute('aria-expanded')).toBe('false') })
@@ -83,7 +83,7 @@ it('opens native menus without stealing pointer focus and resets popup state whe
 
 it('moves between menu entries with arrow keys and opens the focused entry with ArrowDown', () => {
   menu = installWindowsMenu()
-  const buttons = document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelectorAll('button')
+  const buttons = document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role=menuitem]')
   buttons[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', cancelable: true }))
   expect(buttons[0]!.tabIndex).toBe(-1)
   expect(buttons[1]!.tabIndex).toBe(0)
@@ -96,7 +96,7 @@ it('restores a text input and its selection before opening a keyboard menu', asy
   input.value = 'editor text'
   document.body.append(input)
   menu = installWindowsMenu()
-  const button = document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelector('button')!
+  const button = document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelector<HTMLButtonElement>('[role=menuitem]')!
   input.focus()
   input.setSelectionRange(2, 6, 'backward')
   button.focus()
@@ -112,7 +112,7 @@ it('reports a failed popup request and clears the active menu', async () => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {})
   invoke.mockRejectedValue(error)
   menu = installWindowsMenu()
-  const button = document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelector('button')!
+  const button = document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelector<HTMLButtonElement>('[role=menuitem]')!
   button.click()
   await vi.waitFor(() => { expect(log).toHaveBeenCalledWith('Desktop caption menu failed', error) })
   expect(button.getAttribute('aria-expanded')).toBe('false')
@@ -126,7 +126,7 @@ it('restores a contenteditable selection before opening Edit with the keyboard',
   editor.textContent = 'editable text'
   document.body.append(editor)
   menu = installWindowsMenu()
-  const buttons = document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelectorAll('button')
+  const buttons = document.querySelector('[data-windows-menu]')!.shadowRoot!.querySelectorAll<HTMLButtonElement>('[role=menuitem]')
   editor.focus()
   const range = document.createRange()
   range.setStart(editor.firstChild!, 2)

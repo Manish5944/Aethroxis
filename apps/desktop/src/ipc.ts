@@ -21,6 +21,8 @@ export const DESKTOP_IPC = {
   browserRelease: 'dsh-desktop:browser-release',
   browserOpenRequested: 'dsh-desktop:browser-open-requested',
   directoryPick: 'dsh-desktop:directory-pick',
+  directoryList: 'dsh-desktop:directory-list',
+  directoryHome: 'dsh-desktop:directory-home',
   deviceInfo: 'dsh-desktop:device-info',
   localeBootstrap: 'dsh-desktop:locale-bootstrap',
   localeChanged: 'dsh-desktop:locale-changed',
@@ -31,6 +33,14 @@ export const DESKTOP_IPC = {
   windowFullscreen: 'dsh-desktop:window-fullscreen',
   windowsAppearance: 'dsh-desktop:windows-appearance',
   windowsMenu: 'dsh-desktop:windows-menu',
+  emailVerify: 'dsh-desktop:email-verify',
+  emailPoll: 'dsh-desktop:email-poll',
+  emailSend: 'dsh-desktop:email-send',
+  instructionsRead: 'dsh-desktop:instructions-read',
+  instructionsWrite: 'dsh-desktop:instructions-write',
+  memoriesDelete: 'dsh-desktop:memories-delete',
+  memoriesRead: 'dsh-desktop:memories-read',
+  memoriesWrite: 'dsh-desktop:memories-write',
 } as const
 
 /** Desktop release update state rendered by desktop-owned UI. */

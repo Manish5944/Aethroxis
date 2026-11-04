@@ -11,7 +11,7 @@ import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
 import { allowAllAccess, TestRemote, usePinnedBrowserLanguages } from '@deepseek-ai/dsh-client-test-runtime'
 import * as settings from '@deepseek-ai/dsh-client-ui-settings/client'
 import { apply, inject, NS, PANEL_ID } from '../src/client/index.ts'
-import { PluginManagerPage } from '../src/client/PluginManagerPage.tsx'
+import { PluginManagerPage, PluginManagerSection } from '../src/client/PluginManagerPage.tsx'
 import { PluginRefreshToast, type PluginRefreshToastFace } from '../src/client/PluginRefreshToast.tsx'
 import { PluginsPanelIcon } from '../src/client/PluginsPanelIcon.tsx'
 import type { PluginManagerFace } from '../src/client/manager-store.ts'
@@ -58,6 +58,7 @@ function declare(slots: SlotRegistry): () => void {
       'main': { kind: 'keyed', scope: 'root' },
       'shell.overlay': { kind: 'list', scope: 'root' },
       'sidebar.panellist': { kind: 'list', scope: 'root' },
+      'settings.section': { kind: 'list', scope: 'root' },
     },
   } as never, () => null)
 }
@@ -195,10 +196,14 @@ describe('ui-plugin-manager browser plugin', () => {
     face.openInstall()
     face.editInstallSpec('pkg')
     b.remote.emit('plugin-manager/install-log', [{ jobId: 'j', argv: ['pnpm', 'add', 'pkg'], cwd: '/p', stream: 'stdout', text: 'early' }])
-    b.remote.emit('plugin-manager/install-state', [{ requestId: 'foreign', phase: 'installing' }])
-    expect(face.hooks.pluginManager.getSnapshot().install.runs).toEqual([])
+    const settingsSection = b.slots.entries('settings.section')[0]!
+    expect(settingsSection.component).toBe(PluginManagerSection)
+    expect(settingsSection.options).toMatchObject({ id: 'plugin-manager', order: 35 })
+    expect(settingsSection.locale).toBe(NS)
+    expect(resolveSlotLabel(settingsSection.options.label)).toBe('插件')
 
     await fiber.dispose()
+    expect(b.slots.entries('settings.section')).toHaveLength(0)
     expect(b.ctx.get('pluginNavigation')).toBeUndefined()
     expect(b.slots.entries('main')).toHaveLength(0)
     expect(b.slots.entries('shell.overlay')).toHaveLength(0)

@@ -17,6 +17,7 @@ import { apply as hostApply } from '../src/index.ts'
 import { TerminalGuide, type TerminalGuideInjected } from '../src/client/TerminalGuide.tsx'
 import { LazyTerminalBody } from '../src/client/LazyTerminalBody.tsx'
 import { TerminalTitle } from '../src/client/TerminalTitle.tsx'
+import { BottomTerminalSlot } from '../src/client/BottomTerminalPanel.tsx'
 import type { TerminalBodyInjected } from '../src/client/face.ts'
 import { en, zh } from '../src/client/locales.ts'
 
@@ -28,7 +29,7 @@ vi.mock('../src/client/terminal.tsx', () => ({ TerminalBody: renderedTerminal })
 
 afterEach(() => { cleanup(); renderedTerminal.mockClear() })
 
-async function mountPlugin() {
+async function mountPlugin({ provideSessions = true } = {}) {
   const ctx = new Context()
   const tabs = new SidebarRightTabRegistry(ctx)
   ctx.provide('sidebarRightTabs', tabs)
@@ -74,9 +75,12 @@ async function mountPlugin() {
   } as never)
   const theme = { preference: 'light' as const, fontSizes: { text: 14, code: 11, terminal: 13 }, fontFamilies: { text: '', code: '', terminal: '' }, active: { id: 'light', colorScheme: 'light' as const, tokens: {} }, themes: [], revision: 0 }
   ctx.provide('theme', { getTheme: () => theme } as never)
+  if (provideSessions) {
+    ctx.provide('sessions', { list: { getSnapshot: () => ({ byId: {}, ids: [] }) } } as never)
+  }
   const fiber = await ctx.plugin({ inject, apply })
   return {
-    tabs, entries, dictionaries, terminals, model, occurrence, openTabIn, tabsIn, openTabs, theme,
+    ctx, tabs, entries, dictionaries, terminals, model, occurrence, openTabIn, tabsIn, openTabs, theme,
     commandTarget, openTabFromTarget, commands,
     emitTheme() { ctx.emit('theme/change', theme) },
     get closeHandler() { return closeHandler },
@@ -87,6 +91,7 @@ async function mountPlugin() {
 
 it('registers terminal views without recovery or cleanup slots, then releases contributions on unload', async () => {
   expect(hostApply).not.toThrow()
+  expect(inject).toEqual(['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'webTerminals', 'theme', 'shortcuts'])
   const h = await mountPlugin()
   try {
     const definition = h.tabs.get('terminal')!
@@ -102,6 +107,7 @@ it('registers terminal views without recovery or cleanup slots, then releases co
       ['sidebar.right.tab.guide.entry', TerminalGuide, 'sidebarTerminal'],
       ['sidebar.right.pane.tab', LazyTerminalBody, 'sidebarTerminal'],
       ['sidebar.right.pane.tab.title', TerminalTitle, 'sidebarTerminal'],
+      ['shell.bottom.terminal', BottomTerminalSlot, 'sidebarTerminal'],
     ])
     const sessionId = 'session' as SessionId
     const launcher = h.entries[0]!.inject(sessionId) as TerminalGuideInjected
@@ -167,6 +173,29 @@ it('opens a terminal for the command target and refuses without a selected Sessi
 it('loads the terminal body implementation when its registered wrapper mounts', async () => {
   render(createElement(LazyTerminalBody, {} as never))
   await waitFor(() => { expect(renderedTerminal).toHaveBeenCalledOnce() })
+})
+
+it('activates while the Session catalog is still absent and reads it lazily once it arrives', async () => {
+  // Awaiting the fiber settles only after activation: a `sessions` inject would hang here.
+  const h = await mountPlugin({ provideSessions: false })
+  try {
+    expect(h.commands.map(command => command.id)).toContain('bottom.panel.toggle')
+    const slot = h.entries.find(entry => entry.name === 'shell.bottom.terminal')
+    if (slot === undefined) throw new Error('Bottom panel slot was not registered')
+    const face = slot.inject('session' as SessionId) as { getSessionId: () => SessionId | undefined }
+    expect(face.getSessionId()).toBeUndefined()
+    const late = 'late-session' as SessionId
+    h.ctx.provide('sessions', {
+      list: {
+        getSnapshot: () => ({ ids: [late], byId: { [late]: { id: late, cwd: '/repo', retainedBy: { mainView: 1 } } } }),
+      },
+    } as never)
+    expect(face.getSessionId()).toBe(late)
+    const command = h.commands.find(entry => entry.id === 'bottom.panel.toggle')!
+    const result = command.resolve({ region: 'page', modal: null, target: null } as const)
+    if (result.status !== 'handled') throw new Error('Expected bottom panel command to be available')
+    expect(() => { result.run() }).not.toThrow()
+  } finally { await h.dispose() }
 })
 
 it('retains terminal metadata from dormant layouts and releases its inventory subscription on unload', async () => {

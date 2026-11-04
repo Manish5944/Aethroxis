@@ -31,6 +31,12 @@ export function PlatformOverlay({ bridge, page, backLabel, loadingLabel, failure
   const viewport = useRef<HTMLDivElement>(null)
   const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<'loading' | 'loaded' | 'failed'>('loading')
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-platform-overlay', '')
+    return () => {
+      document.documentElement.removeAttribute('data-platform-overlay')
+    }
+  }, [])
   // Restore inertness and focus in the layout cleanup, so a Modal mounted by the
   // same commit records the restored focus before it takes its own.
   useLayoutEffect(() => {

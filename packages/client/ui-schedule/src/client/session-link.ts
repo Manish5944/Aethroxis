@@ -41,7 +41,7 @@ export interface SessionLabel {
  * A catalog title renders as-is; the Session id renders while the catalog holds
  * no row for the Session (missing or not yet loaded) or its row carries a blank
  * title, so the label is never empty. Every surface that names a linked Session
- * resolves the label here, so the Automation tasks rows, the task detail, and the
+ * resolves the label here, so the Automation rows, the task detail, and the
  * task tab all name the same Session the same way.
  * @param id - Original Session bound to the task.
  * @param sessions - Current Session list projection.

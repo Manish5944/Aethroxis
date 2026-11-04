@@ -88,6 +88,37 @@
   min-width: 0;
 }
 
+.newChatButton {
+  display: none;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--dsw-radius-md);
+  background: transparent;
+  color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+:global([data-sidebar-collapsed]) .newChatButton {
+  display: inline-flex;
+}
+
+.newChatButton:hover,
+.newChatButton:focus-visible {
+  color: var(--dsw-alias-label-secondary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.newChatButton svg {
+  flex: none;
+}
+
 /* The auto grid column collapses with an empty or CSS-hidden occupant.
    The occupant owns its trailing gap so hidden controls reserve no space. */
 .headerLeading {
@@ -154,10 +185,7 @@ button.crumb:hover {
 }
 
 .headerActions {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: 8px;
+  display: none !important;
 }
 
 .headerUtilities {

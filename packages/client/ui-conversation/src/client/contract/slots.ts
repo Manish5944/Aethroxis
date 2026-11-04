@@ -430,6 +430,8 @@ export interface ConversationSessionHeaderInjected {
   open: (sessionId: SessionId) => void
   /** Select and activate one registered Conversation View. */
   selectView: (view: string) => void
+  /** Start a new session / chat. */
+  startSession?: () => void
 }
 
 /** Owner share of the resident composer bar. */

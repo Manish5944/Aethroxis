@@ -9,7 +9,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
-import type {} from '@deepseek-ai/dsh-client-ui-theme/client'
+import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
 import { PluginArtworkTerminal } from '@deepseek-ai/dsh-client-ui-primitives'
 import { TerminalGuide, type TerminalGuideInjected } from './TerminalGuide.tsx'
 import { LazyTerminalBody } from './LazyTerminalBody.tsx'
@@ -19,7 +19,16 @@ import { TerminalTitle } from './TerminalTitle.tsx'
 import type { TerminalBodyInjected, TerminalInjected } from './face.ts'
 import { en, zh } from './locales.ts'
 
-/** Services needed by the terminal's two sidebar seats. */
+import { bottomPanelStore } from './bottom-panel-store.ts'
+import { BottomTerminalSlot } from './BottomTerminalPanel.tsx'
+
+/**
+ * Services needed by the terminal's two sidebar seats and bottom panel.
+ * The Session catalog is deliberately absent: it is provided late by the
+ * Session Controller (which itself waits on the remotes), and naming it here
+ * makes every provide/replace of `sessions` reload this whole entry — long
+ * enough to trip the web boot audit. Readers resolve it lazily instead.
+ */
 export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'webTerminals', 'theme', 'shortcuts']
 
 /**
@@ -27,9 +36,9 @@ export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'w
  * @param ctx - Client root Context with sidebar and terminal services.
  */
 export function apply(ctx: Context): void {
-  // let disposed = false
-  // const recovered = new Map<SessionId, Promise<void>>()
-  // ctx.effect(() => () => { disposed = true; recovered.clear() }, 'ui-sidebar-terminal.lifetime')
+  if (typeof window !== 'undefined') {
+    (window as unknown as { __DSH_BOTTOM_PANEL__?: typeof bottomPanelStore }).__DSH_BOTTOM_PANEL__ = bottomPanelStore
+  }
   ctx.effect(() => {
     const sync = (): void => { ctx.webTerminals.retainTabs(ctx.sidebarRight.openTabs.getSnapshot().filter(tab => tab.kind === 'terminal')) }
     const unsubscribe = ctx.sidebarRight.openTabs.subscribe(sync)
@@ -51,6 +60,8 @@ export function apply(ctx: Context): void {
   const namespace = 'sidebarTerminal'
   const id = '@deepseek-ai/dsh-client-ui-sidebar-terminal'
   const t = ctx.locale.bind(namespace)
+  /** Session catalog, read lazily: the Session Controller provides it after this entry activates. */
+  const sessions = () => ctx.get('sessions')?.list.getSnapshot()
   ctx.effect(() => ctx.shortcuts.register({
     id: 'terminal.new' as ShortcutCommandId, label: () => t('new'), aliases: ['new terminal', 'shell'],
     defaults: {
@@ -67,6 +78,31 @@ export function apply(ctx: Context): void {
       return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('terminal', target) } }
     },
   }), 'ui-sidebar-terminal: shortcut')
+
+  ctx.effect(() => ctx.shortcuts.register({
+    id: 'bottom.panel.toggle' as ShortcutCommandId,
+    label: () => 'Toggle Bottom Panel',
+    aliases: ['bottom panel', 'toggle terminal panel'],
+    defaults: {
+      'desktop:macos': { code: 'KeyJ', modifiers: ['primary'] },
+      'desktop:windows': { code: 'KeyJ', modifiers: ['primary'] },
+      'desktop:linux': { code: 'KeyJ', modifiers: ['primary'] },
+      'web:macos': { code: 'KeyJ', modifiers: ['primary', 'alt'] },
+      'web:windows': { code: 'KeyJ', modifiers: ['primary', 'alt'] },
+    },
+    regions: ['page', 'editable', 'terminal'],
+    modals: [],
+    resolve: () => ({
+      status: 'handled',
+      run: () => {
+        const byId = sessions()?.byId ?? {}
+        const active = Object.values(byId).find(r => (r.retainedBy.mainView ?? 0) > 0)
+          ?? Object.values(byId)[0]
+        bottomPanelStore.toggle(active?.cwd)
+      },
+    }),
+  }), 'ui-sidebar-terminal: bottom panel shortcut')
+
   ctx.effect(() => ctx.locale.register(namespace, { zh, en }), 'ui-sidebar-terminal.copy')
   ctx.effect(() => ctx.sidebarRightTabs.register({
     id, kind: 'terminal', multiple: true, priority: 'builtin', title: () => t('title'),
@@ -75,7 +111,7 @@ export function apply(ctx: Context): void {
   ctx.effect(() => ctx.sidebarRight.registerCloseHandler('terminal', (sessionId, tab) => {
     ctx.webTerminals.close(sessionId, tab.id, tab.contentId, terminalId(sessionId, tab.id))
   }), 'ui-sidebar-terminal.close')
-  const inject = (sessionId: SessionId): TerminalInjected => ({
+  const makeTerminalInjected = (sessionId: SessionId): TerminalInjected => ({
     view: key => view(sessionId, key),
     keyedHooks: { terminal: key => view(sessionId, key).state },
   })
@@ -93,12 +129,36 @@ export function apply(ctx: Context): void {
   }, TerminalGuide)), 'ui-sidebar-terminal.guide')
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register(
     { name: 'sidebar.right.pane.tab', key: id, locale: namespace,
-      inject: (sessionId): TerminalBodyInjected => ({ ...inject(sessionId), hooks: { theme } }),
+      inject: (sessionId): TerminalBodyInjected => ({ ...makeTerminalInjected(sessionId), hooks: { theme } }),
     }, LazyTerminalBody,
   )), 'ui-sidebar-terminal.body')
   ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab.title', () => ctx.slots.register(
-    { name: 'sidebar.right.pane.tab.title', key: id, locale: namespace, inject }, TerminalTitle,
+    { name: 'sidebar.right.pane.tab.title', key: id, locale: namespace, inject: makeTerminalInjected }, TerminalTitle,
   )), 'ui-sidebar-terminal.title')
+  ctx.effect(() => ctx.slots.inject('shell.bottom.terminal', () => ctx.slots.register(
+    {
+      name: 'shell.bottom.terminal',
+      locale: namespace,
+      inject: () => ({
+        webTerminals: ctx.webTerminals,
+        theme: ctx.theme.getTheme(),
+        getSessionId: () => {
+          const byId = sessions()?.byId ?? {}
+          return Object.values(byId).find(r => (r.retainedBy.mainView ?? 0) > 0)?.id
+            ?? (Object.keys(byId)[0] as SessionId | undefined)
+        },
+        getCwd: () => {
+          const byId = sessions()?.byId ?? {}
+          const active = Object.values(byId).find(r => (r.retainedBy.mainView ?? 0) > 0)
+            ?? Object.values(byId)[0]
+          return active?.cwd
+        },
+        getTheme: () => ctx.theme.getTheme(),
+        subscribeTheme: (l: (theme: ThemeSnapshot) => void) => ctx.on('theme/change', l),
+      }),
+    },
+    BottomTerminalSlot,
+  )), 'ui-sidebar-terminal.bottom-terminal')
   // ctx.effect(() => ctx.slots.inject('conversation.session.header.actions', () => ctx.slots.register({
   //   name: 'conversation.session.header.actions', id, locale: namespace,
   //   inject: (sessionId): TerminalRecoveryInjected => ({

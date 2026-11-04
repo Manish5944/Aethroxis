@@ -107,6 +107,11 @@ export interface SidebarSectionOwnerProps {
 export interface SidebarSettingsOwnerProps {
   /** Whether the sidebar renders wide content (false = 56px rail). */
   wide: boolean
+  inSettings?: boolean | undefined
+  onBack?: (() => void) | undefined
+  onOpenSettings?: (() => void) | undefined
+  onOpenChannels?: (() => void) | undefined
+  channelsActive?: boolean | undefined
 }
 
 /** Owner share of an action rendered beside Settings at the sidebar foot. */
@@ -128,8 +133,10 @@ export type SidebarRootInjected = {
   startSession: (workspaceId?: WorkspaceId) => void
   /** Toggle the sidebar column through the layout service. */
   toggleSidebar: () => void
-  /** Select the global panel addressed by a sidebar row. */
-  selectPanel: (id: MainPanelId) => void
+  /** Select the global panel addressed by a sidebar row, or null for conversation. */
+  selectPanel: (id: MainPanelId | null) => void
+  /** Open a session by id through workspace navigation. */
+  openSession?: ((sessionId: string) => void) | undefined
   /** Private reactive sources bound to framework selector hooks. */
   hooks: { panels: ObservableSnapshot<readonly SidebarPanelMetadata[]>; shortcuts: ObservableSnapshot<readonly ShortcutCatalogEntry[]> }
 }

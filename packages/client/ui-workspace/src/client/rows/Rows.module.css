@@ -145,7 +145,7 @@
 .projectRow:hover .chevron { display: inline-flex; }
 .projectRow:hover .folder { display: none; }
 
-/* Expand arrow (filled triangle): points right closed, rotates to point down open. */
+/* Expand arrow (chevron): points right closed, rotates to point down open. */
 .arrow {
   transition: transform 150ms var(--ds-ease-in-out);
 }
@@ -169,6 +169,28 @@
   white-space: nowrap;
   font-size: 14px;
   line-height: 20px;
+}
+
+.tasksRow {
+  padding-left: 8px;
+}
+
+.tasksTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tasksChevron {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-secondary);
+  transition: transform 150ms var(--ds-ease-in-out);
+}
+
+.tasksChevronOpen {
+  transform: rotate(90deg);
 }
 
 .renameInput {

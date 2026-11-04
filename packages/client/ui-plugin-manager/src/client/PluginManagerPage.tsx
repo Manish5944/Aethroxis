@@ -14,7 +14,8 @@ import type { PluginInstallFailureKind, Registry } from '@deepseek-ai/dsh-api-re
 import {
   Button, IconCheckCircleFillRegular, IconChevronDownOutlineRegular, IconChevronLeftOutlineMedium,
   IconChevronRightOutlineRegular, IconCloseOutlineMedium,
-  IconDownloadOutlineRegular, IconInfoOutlineRegular, IconPlusOutlineRegular, IconRefreshOutlineRegular, IconTrashOutlineRegular,
+  IconDownloadOutlineRegular, IconInfoOutlineRegular, IconNewChatOutlineRegular, IconPlusOutlineRegular, IconRefreshOutlineRegular,
+  IconSearchOutlineRegular, IconSettingsOutlineRegular, IconTrashOutlineRegular,
   IconWarningOutlineRegular, Input, Menu, MenuItemButton, Modal, pointerModality,
   PluginArtworkDefault, PluginArtworkLoop, PluginArtworkSearch, PluginArtworkSubagent, PluginArtworkTerminal,
   SegmentedTabs, StateDot, Switch, Tag, TerminalBlock, Toast, Tooltip, useAnchoredPosition, useDismissOnOutsidePointer,
@@ -29,7 +30,7 @@ import {
   type InstallInputError, type InstallState, type InstallSubject, type PackageRow, type PackageView,
   type PluginManagerFace, type RegistryChoice,
 } from './manager-store.ts'
-import { managementText, noticeText, packageText, registryText, restartText, rowText, type Translate } from './presentation.ts'
+import { managementText, noticeText, packageText, registryText, restartText, rowText, shortName, type Translate } from './presentation.ts'
 import type { PluginPackageRef, PluginRowRef, PluginsSubject } from './slot-contract.ts'
 import type { ConfigPageForm } from './slot-contract.ts'
 import css from './PluginManagerPage.module.css'
@@ -37,6 +38,19 @@ import badgeSkillPreview from './assets/badge-skill-preview.svg'
 import badgeSkillPreviewZh from './assets/badge-skill-preview.zh.svg'
 import voiceInputPreview from './assets/voice-input-preview.svg'
 import voiceInputPreviewZh from './assets/voice-input-preview.zh.svg'
+import {
+  PLATFORMS_CATALOG,
+  PLATFORM_CATEGORIES,
+  type PlatformCatalogItem,
+} from './platforms-catalog.ts'
+import { CustomMcpModal } from './CustomMcpModal.tsx'
+import {
+  deleteCustomMcpServer,
+  loadCustomMcpServers,
+  saveCustomMcpServer,
+  toggleCustomMcpServer,
+} from './custom-mcp-store.ts'
+import type { CustomMcpServerConfig } from './custom-mcp-store.ts'
 
 /** Full component props assembled by the main slot renderer. */
 export type PluginManagerPageProps =
@@ -47,8 +61,12 @@ export type PluginManagerPageProps =
     | 'plugins.add.actions' | 'plugins.tab'
     | 'plugins.detail.actions' | 'plugins.detail.badge' | 'plugins.detail.section'
   >
-  & InjectFace<PluginManagerFace>
+  & InjectFace<PluginManagerFace & { initialSettingsView?: boolean }>
   & PropsStore<ReturnType<typeof createNavigationStore>>
+  & {
+    onBrowseDirectory?: () => void
+  }
+
 
 /** The page's slot renderer, narrowed to the configuration slots. */
 type RenderConfig = PluginManagerPageProps['renderSlot']
@@ -56,18 +74,44 @@ type ResolveText = PluginManagerFace['resolveText']
 
 type RowPhase = NonNullable<PackageRow['phase']>
 
+/** Model Context Protocol logo icon for the MCP menu item and dialog. */
+export function IconMcpOutlineRegular({ size = 16 }: { readonly size?: number }): ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M13.85 0a4.16 4.16 0 0 0-2.95 1.217L1.456 10.66a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l9.442-9.442a2.49 2.49 0 0 1 3.541 0a2.49 2.49 0 0 1 0 3.541L8.59 12.97l-.1.1a.835.835 0 0 0 0 1.18.835.835 0 0 0 1.18 0l.1-.098l7.03-7.034a2.49 2.49 0 0 1 3.542 0l.049.05a2.49 2.49 0 0 1 0 3.54l-8.54 8.54a1.96 1.96 0 0 0 0 2.755l1.753 1.753a.835.835 0 0 0 1.18 0a.835.835 0 0 0 0-1.18l-1.753-1.753a.266.266 0 0 1 0-.394l8.54-8.54a4.185 4.185 0 0 0 0-5.9l-.05-.05a4.16 4.16 0 0 0-2.95-1.218c-.2 0-.401.02-.6.048a4.17 4.17 0 0 0-1.17-3.552A4.16 4.16 0 0 0 13.85 0m0 3.333a.84.84 0 0 0-.59.245L6.275 10.56a4.186 4.186 0 0 0 0 5.902a4.186 4.186 0 0 0 5.902 0L19.16 9.48a.835.835 0 0 0 0-1.18.835.835 0 0 0-1.18 0l-6.985 6.984a2.49 2.49 0 0 1-3.54 0a2.49 2.49 0 0 1 0-3.54l6.983-6.985a.835.835 0 0 0 0-1.18.84.84 0 0 0-.59-.245" />
+    </svg>
+  )
+}
+
+/** Three horizontal dots icon for the platform card more options button. */
+export function IconThreeDots({ size = 16, className }: { readonly size?: number; readonly className?: string | undefined }): ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
+      <circle cx="3" cy="8" r="1.5" />
+      <circle cx="8" cy="8" r="1.5" />
+      <circle cx="13" cy="8" r="1.5" />
+    </svg>
+  )
+}
+
+/** New chat / task icon for the "Try now" menu action. */
+export function IconTryChat({ size = 16, className }: { readonly size?: number; readonly className?: string | undefined }): ReactNode {
+  return <IconNewChatOutlineRegular size={size} className={className} />
+}
+
 /** The primary action installs; the adjacent menu offers every add-plugin path. */
-function AddPluginMenu({ t, disabled, openInstall, renderSlot }: {
+function AddPluginMenu({ t, disabled, openInstall, renderSlot, onAddCustomMcp }: {
   readonly t: Translate
   readonly disabled: boolean
   readonly openInstall: () => void
   readonly renderSlot: RenderConfig
+  readonly onAddCustomMcp?: () => void
 }): ReactNode {
   const [open, setOpen] = useState(false)
   const onDismiss = (): void => { setOpen(false) }
   return (
     <span className={css.addGroup} role="group" aria-label={t('addPlugin')}>
-      <Button variant="primary" size="sm" className={css.addPrimary} icon={<IconPlusOutlineRegular size={13} />}
+      <Button variant="primary" size="sm" className={css.addPrimary}
         disabled={disabled} onClick={() => { onDismiss(); openInstall() }}>
         {t('addPlugin')}
       </Button>
@@ -82,13 +126,13 @@ function AddPluginMenu({ t, disabled, openInstall, renderSlot }: {
             <IconChevronDownOutlineRegular size={12} aria-hidden="true" />
           </Button>
         )}>
-        <MenuItemButton icon={<IconDownloadOutlineRegular size={14} />} onSelect={() => { onDismiss(); openInstall() }}>
-          <span className={css.addMenuItem}>
-            <span>{t('installExisting')}</span>
-            <span className={css.addMenuDescription}>{t('installExistingDescription')}</span>
-          </span>
-        </MenuItemButton>
         {renderSlot('plugins.add.actions', { onDismiss })}
+        <MenuItemButton icon={<IconDownloadOutlineRegular size={14} />} onSelect={() => { onDismiss(); openInstall() }}>
+          <span>{t('installExisting')}</span>
+        </MenuItemButton>
+        <MenuItemButton icon={<IconMcpOutlineRegular size={14} />} onSelect={() => { onDismiss(); onAddCustomMcp?.() }}>
+          <span>{t('addCustomMcpServer')}</span>
+        </MenuItemButton>
       </Menu>
     </span>
   )
@@ -230,10 +274,127 @@ const ITEM_ARTWORK = new Map<string, (props: IconProps) => ReactNode>([
 ])
 
 /** An official plugin's card and page artwork; plugins without their own get the default. */
-function itemArtwork(id: string): ReactNode {
+function itemArtwork(id: string, size = CARD_ARTWORK_SIZE): ReactNode {
   const Artwork = ITEM_ARTWORK.get(id) ?? PluginArtworkDefault
-  return <Artwork size={CARD_ARTWORK_SIZE} />
+  return <Artwork size={size} />
 }
+
+/** Built-in platform items to ensure the platform icon strip always has full representation. */
+const BUILTIN_PLATFORMS: readonly OfficialItem[] = [
+  { id: 'shell', label: 'Shell' },
+  { id: 'agent-loop', label: 'Agent loop' },
+  { id: 'subagent', label: 'Subagents' },
+  { id: 'web-search', label: 'Web search' },
+]
+
+/** Artwork icon for an experimental package based on manifest icon or category keywords. */
+function packageIcon(pkg: PackageView, size = 24): ReactNode {
+  if (pkg.meta?.icon) {
+    return <PackageArtwork src={pkg.meta.icon} size={size} />
+  }
+  const name = pkg.name.toLowerCase()
+  if (name.includes('voice')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <rect x="9" y="3" width="6" height="11" rx="3" fill="#60A5FA" />
+        <path d="M5 10a7 7 0 0 0 14 0M12 17v4m-3 0h6" stroke="#3B82F6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (name.includes('worktree')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <circle cx="6" cy="6" r="2.5" fill="#34D399" />
+        <circle cx="6" cy="18" r="2.5" fill="#10B981" />
+        <circle cx="18" cy="12" r="2.5" fill="#059669" />
+        <path d="M6 8.5v7M8.5 6h3a4 4 0 0 1 4 4v0a2 2 0 0 0 2 2" stroke="#10B981" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  if (name.includes('translation') || name.includes('cot')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <path d="M4 5h8M8 3v2m1 14l3.5-9 3.5 9m-6-3h5M5 13a10 10 0 0 0 6.5-6M7.5 16A9.9 9.9 0 0 1 4 10.5" stroke="#A855F7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (name.includes('titles') || name.includes('title')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <rect x="3" y="4" width="18" height="16" rx="3" fill="#E0F2FE" />
+        <path d="M8 8h8M12 8v8M7 16h10" stroke="#0284C7" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  if (name.includes('badge')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="9" r="6" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="2" />
+        <path d="M8.5 14l-2 7 5.5-3 5.5 3-2-7" stroke="#D97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <polygon points="12,6 13,8.5 15.5,8.5 13.5,10 14.5,12.5 12,11 9.5,12.5 10.5,10 8.5,8.5 11,8.5" fill="#F59E0B" />
+      </svg>
+    )
+  }
+  if (name.includes('ralph')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <rect x="4" y="6" width="16" height="13" rx="3" fill="#FFEDD5" stroke="#F97316" strokeWidth="2" />
+        <circle cx="8.5" cy="11.5" r="1.5" fill="#EA580C" />
+        <circle cx="15.5" cy="11.5" r="1.5" fill="#EA580C" />
+        <path d="M9 15c1 1 2 1 3 1s2 0 3-1M12 3v3M2 11h2M20 11h2" stroke="#F97316" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  if (name.includes('market')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <path d="M3 9l2-5h14l2 5M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9" stroke="#EC4899" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6" stroke="#F43F5E" strokeWidth="2" />
+      </svg>
+    )
+  }
+  if (name.includes('codex')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <circle cx="12" cy="12" r="9" stroke="#10A37F" strokeWidth="2" />
+        <path d="M8 10l-2 2 2 2M16 10l2 2-2 2M13 8l-2 8" stroke="#10A37F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (name.includes('claude')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <path d="M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5L12 2z" fill="#FDE68A" stroke="#D97706" strokeWidth="2" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (name.includes('inspector')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <circle cx="11" cy="11" r="7" stroke="#0D9488" strokeWidth="2" />
+        <path d="M21 21l-4.35-4.35M8 11h6M11 8v6" stroke="#14B8A6" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+    )
+  }
+  if (name.includes('review') || name.includes('auto')) {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="#D1FAE5" stroke="#10B981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M9 12l2 2 4-4" stroke="#059669" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    )
+  }
+  if (name.includes('terminal')) return <PluginArtworkTerminal size={size} />
+  if (name.includes('session-search') || name.includes('search')) return <PluginArtworkSearch size={size} />
+  if (name.includes('agent-team') || name.includes('subagent')) {
+    return <PluginArtworkSubagent size={size} />
+  }
+  if (name.includes('loop')) {
+    return <PluginArtworkLoop size={size} />
+  }
+  return <PluginArtworkDefault size={size} />
+}
+
 
 /** Manifest images remain isolated from the page DOM; a failed decode keeps the position's default artwork. */
 function PackageArtwork({ src, row = false, size = row ? ROW_ARTWORK_SIZE : CARD_ARTWORK_SIZE }: {
@@ -468,38 +629,6 @@ function CardHead({ title, t, onOpen, icon, tags, description, end }: {
   )
 }
 
-/** First-read placeholders share the core configuration group's card and text-line layout. */
-function ListSkeleton({ label }: { readonly label: string }): ReactNode {
-  return (
-    <section className={css.group} role="status" aria-label={label} data-plugin-loading>
-      <div className={css.groupHead} aria-hidden="true">
-        <span className={`${css.groupTitle} ${css.skeletonText} ${css.skeletonHeading}`}>
-          <span className={`${css.skeletonFill} ${css.skeletonBar}`} />
-        </span>
-      </div>
-      <ul className={css.cards} aria-hidden="true">
-        {[0, 1, 2, 3].map(index => (
-          <li key={index} className={css.card}>
-            <div className={css.cardHead}>
-              <span className={`${css.cardIcon} ${css.skeletonFill} ${css.skeletonIcon}`} />
-              <div className={css.cardMain}>
-                <div className={css.titleRow}>
-                  <span className={`${css.cardTitle} ${css.skeletonText} ${css.skeletonTitle}`}>
-                    <span className={`${css.skeletonFill} ${css.skeletonBar}`} />
-                  </span>
-                </div>
-                <span className={`${css.cardDesc} ${css.skeletonText} ${css.skeletonDescription}`}>
-                  <span className={`${css.skeletonFill} ${css.skeletonBar}`} />
-                </span>
-              </div>
-              <div className={`${css.cardEnd} ${css.skeletonActions}`} />
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
 
 /** The top every page shares: the crumb that leads back, then the icon with the page's actions at its right. */
 function DetailTop({ crumbLabel, crumbText, onBack, icon, actions }: {
@@ -571,10 +700,7 @@ function PackageCard({ pkg, t, resolveText, busy, highlighted, onOpen, onSetEnab
   )
 }
 
-/**
- * One official plugin as a card that opens its page: its icon, its title from
- * the registration, and the one-liner the entry renders in its summary view.
- */
+/** A built-in platform or basic item card. */
 function ItemCard({ item, t, onOpen, renderSlot }: {
   readonly item: OfficialItem
   readonly t: Translate
@@ -583,8 +709,47 @@ function ItemCard({ item, t, onOpen, renderSlot }: {
 }): ReactNode {
   return (
     <li className={`${css.card} ${css.cardLink}`} data-plugin-item={item.id}>
-      <CardHead title={item.label} t={t} onOpen={onOpen} icon={itemArtwork(item.id)} description={renderSlot('plugins.item', { view: 'summary' }, { only: item.id })} />
+      <CardHead
+        title={item.label}
+        t={t}
+        onOpen={onOpen}
+        icon={itemArtwork(item.id)}
+        description={renderSlot('plugins.item', { view: 'summary' }, { only: item.id })}
+      />
     </li>
+  )
+}
+
+/** First-read placeholders share the core configuration group's card and text-line layout. */
+function ListSkeleton({ label }: { readonly label: string }): ReactNode {
+  return (
+    <section className={css.group} role="status" aria-label={label} data-plugin-loading>
+      <div className={css.groupHead} aria-hidden="true">
+        <span className={`${css.groupTitle} ${css.skeletonText} ${css.skeletonHeading}`}>
+          <span className={`${css.skeletonFill} ${css.skeletonBar}`} />
+        </span>
+      </div>
+      <ul className={css.cards} aria-hidden="true">
+        {[0, 1, 2, 3].map(index => (
+          <li key={index} className={css.card}>
+            <div className={css.cardHead}>
+              <span className={`${css.cardIcon} ${css.skeletonFill} ${css.skeletonIcon}`} />
+              <div className={css.cardMain}>
+                <div className={css.titleRow}>
+                  <span className={`${css.cardTitle} ${css.skeletonText} ${css.skeletonTitle}`}>
+                    <span className={`${css.skeletonFill} ${css.skeletonBar}`} />
+                  </span>
+                </div>
+                <span className={`${css.cardDesc} ${css.skeletonText} ${css.skeletonDescription}`}>
+                  <span className={`${css.skeletonFill} ${css.skeletonBar}`} />
+                </span>
+              </div>
+              <div className={`${css.cardEnd} ${css.skeletonActions}`} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -1546,17 +1711,42 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const pinned = new Set(official.filter(pinnedToMainList).map(pkg => pkg.name))
   const extensions = ordered.filter(pkg => pinned.has(pkg.name))
   const more = ordered
+  const allBundles = more
   const loaded = state.status === 'ready' || state.status === 'error'
   const refreshing = state.refreshStatus === 'refreshing'
-  const openPkg = view.kind === 'package' || view.kind === 'row' ? listed.find(pkg => pkg.name === view.name) : undefined
-  const openItem = view.kind === 'item' ? ledger.items.find(item => item.id === view.id) : undefined
+  const openPkg = view.kind === 'package' || view.kind === 'row' ? (listed.find(pkg => pkg.name === view.name) ?? allBundles.find(pkg => pkg.name === view.name)) : undefined
+  const openItem = view.kind === 'item' ? (ledger.items.find(item => item.id === view.id) ?? BUILTIN_PLATFORMS.find(item => item.id === view.id)) : undefined
   const openRow = view.kind === 'row' && openPkg !== undefined ? openPkg.rows.find(row => row.rowId === view.rowId) : undefined
   const onInstalled = tab === INSTALLED_TAB
   const showsCards = !onInstalled || (openPkg === undefined && openItem === undefined)
   const detailFromMore = (view.kind === 'package' || view.kind === 'row')
     && (view.from === 'more' || (MORE_BUNDLES.includes(view.name) && !pinned.has(view.name)))
+  const [inSettingsView, setInSettingsView] = useState(props.initialSettingsView ?? false)
+  const [settingsPillTab, setSettingsPillTab] = useState<'plugins' | 'apps' | 'mcps'>('plugins')
+  const [settingsSearchQuery, setSettingsSearchQuery] = useState('')
+  const [customMcpOpen, setCustomMcpOpen] = useState(false)
+  const [customMcpServers, setCustomMcpServers] = useState<readonly CustomMcpServerConfig[]>(() => loadCustomMcpServers())
+  const [mcpToast, setMcpToast] = useState<string | null>(null)
+
+  const handleSaveCustomMcp = (newServer: CustomMcpServerConfig): void => {
+    const updated = saveCustomMcpServer(newServer)
+    setCustomMcpServers(updated)
+    setMcpToast(t('mcpServerAddedToast', { name: newServer.serverName }))
+  }
+
+  const handleDeleteCustomMcp = (id: string): void => {
+    const updated = deleteCustomMcpServer(id)
+    setCustomMcpServers(updated)
+  }
+
+  const handleToggleCustomMcp = (id: string, enabled: boolean): void => {
+    const updated = toggleCustomMcpServer(id, enabled)
+    setCustomMcpServers(updated)
+  }
+
   const showsMoreList = onInstalled && showsCards && (view.kind === 'more' || detailFromMore)
-  const showsMainList = showsCards && !showsMoreList
+  const showsMainList = showsCards && !showsMoreList && !inSettingsView
+  const showsSettingsView = onInstalled && showsCards && inSettingsView
   const installedCards = onInstalled && showsCards
   const openPkgInMore = openPkg !== undefined && openPkg.official && detailFromMore
   // The Installed tab's panel, whatever it currently shows; the More list is not a tab panel.
@@ -1586,9 +1776,304 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       onSetEnabled={(enabled) => { setActivation(enabled ? pkg.name : null); props.setEnabled(pkg.name, enabled) }}
     />
   )
-  const basicCards = ledger.items.map(item => (
-    <ItemCard key={`item:${item.id}`} item={item} t={t} renderSlot={renderSlot} onOpen={() => { setView({ kind: 'item', id: item.id }) }} />
+  const openSettings = (): void => {
+    setInSettingsView(true)
+  }
+
+  const [installedPlatformIds, setInstalledPlatformIds] = useState<string[]>(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem('dsh_installed_platform_ids') : null
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed
+      }
+    } catch { /* ignore */ }
+    return [
+      'github', 'gitlab', 'supabase', 'vercel', 'railway', 'render',
+      'netlify', 'replit', 'neon', 'convex', 'digitalocean', 'aws',
+      'firebase', 'mongodb-atlas', 'hugging-face', 'postman', 'cloudflare', 'upstash',
+    ]
+  })
+
+  const toggleInstallPlatform = (platformId: string): void => {
+    setInstalledPlatformIds(prev => {
+      const next = prev.includes(platformId)
+        ? prev.filter(id => id !== platformId)
+        : [...prev, platformId]
+      try {
+        localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(next))
+      } catch { /* ignore */ }
+      return next
+    })
+  }
+
+  const installedPlatforms = installedPlatformIds
+    .map(id => PLATFORMS_CATALOG.find(p => p.id === id))
+    .filter((p): p is PlatformCatalogItem => p !== undefined)
+
+  const iconsRowRef = useRef<HTMLDivElement>(null)
+  const trackRef = useRef<HTMLDivElement>(null)
+  const [canScrollLeft, setCanScrollLeft] = useState(false)
+  const [canScrollRight, setCanScrollRight] = useState(true)
+  const [thumbWidthPct, setThumbWidthPct] = useState(30)
+  const [thumbLeftPct, setThumbLeftPct] = useState(0)
+
+  const updateScrollMetrics = (): void => {
+    const el = iconsRowRef.current
+    if (!el) return
+    const { scrollLeft, scrollWidth, clientWidth } = el
+    const maxScroll = Math.max(0, scrollWidth - clientWidth)
+    setCanScrollLeft(scrollLeft > 2)
+    setCanScrollRight(scrollLeft < maxScroll - 2)
+
+    if (scrollWidth <= clientWidth) {
+      setThumbWidthPct(100)
+      setThumbLeftPct(0)
+    } else {
+      const widthRatio = clientWidth / scrollWidth
+      const wPct = Math.max(12, Math.min(100, widthRatio * 100))
+      setThumbWidthPct(wPct)
+      const lPct = maxScroll > 0 ? (scrollLeft / maxScroll) * (100 - wPct) : 0
+      setThumbLeftPct(Math.max(0, Math.min(100 - wPct, lPct)))
+    }
+  }
+
+  useEffect(() => {
+    updateScrollMetrics()
+    const el = iconsRowRef.current
+    if (!el) return
+    const observer = new ResizeObserver(updateScrollMetrics)
+    observer.observe(el)
+    return () => { observer.disconnect() }
+  }, [installedPlatforms.length])
+
+  const scrollCarousel = (offset: number): void => {
+    iconsRowRef.current?.scrollBy({ left: offset, behavior: 'smooth' })
+  }
+
+  const handleTrackClick = (e: React.MouseEvent<HTMLDivElement>): void => {
+    const track = trackRef.current
+    const row = iconsRowRef.current
+    if (!track || !row) return
+    const rect = track.getBoundingClientRect()
+    const clickX = e.clientX - rect.left
+    const ratio = Math.max(0, Math.min(1, clickX / rect.width))
+    const maxScroll = row.scrollWidth - row.clientWidth
+    row.scrollTo({ left: ratio * maxScroll, behavior: 'smooth' })
+  }
+
+  const handleThumbMouseDown = (e: React.MouseEvent<HTMLDivElement>): void => {
+    e.preventDefault()
+    e.stopPropagation()
+    const startX = e.clientX
+    const row = iconsRowRef.current
+    const track = trackRef.current
+    if (!row || !track) return
+    const startScrollLeft = row.scrollLeft
+    const trackWidth = track.clientWidth
+    const maxScroll = row.scrollWidth - row.clientWidth
+
+    const onMouseMove = (moveEvent: MouseEvent): void => {
+      const deltaX = moveEvent.clientX - startX
+      const deltaRatio = deltaX / trackWidth
+      row.scrollLeft = startScrollLeft + deltaRatio * maxScroll
+    }
+
+    const onMouseUp = (): void => {
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mouseup', onMouseUp)
+    }
+
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mouseup', onMouseUp)
+  }
+
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (openMenuId === null) return
+    const handleOutsideClick = (): void => {
+      setOpenMenuId(null)
+    }
+    const timer = setTimeout(() => {
+      window.addEventListener('click', handleOutsideClick)
+    }, 0)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('click', handleOutsideClick)
+    }
+  }, [openMenuId])
+
+  const renderPlatformCard = (item: PlatformCatalogItem): ReactNode => {
+    const isInstalled = installedPlatformIds.includes(item.id)
+    return (
+      <div
+        key={item.id}
+        className={css.platformCard}
+        onClick={() => {
+          window.open(item.url, '_blank', 'noopener,noreferrer')
+        }}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            window.open(item.url, '_blank', 'noopener,noreferrer')
+          }
+        }}
+        title={item.name}
+      >
+        <div className={css.platformCardLeft}>
+          <div className={css.platformLogoWrap}>
+            <img
+              src={item.iconUri}
+              alt=""
+              className={css.platformLogoImg}
+            />
+          </div>
+          <div className={css.platformCardMeta}>
+            <span className={css.platformName}>{item.name}</span>
+            <span className={css.platformDesc}>{item.description}</span>
+          </div>
+        </div>
+        <div className={css.platformCardRight} onClick={(e) => { e.stopPropagation() }}>
+          {isInstalled ? (
+            <>
+              <button
+                type="button"
+                className={css.platformDotsBtn}
+                aria-label={`Options for ${item.name}`}
+                aria-haspopup="menu"
+                aria-expanded={openMenuId === item.id}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setOpenMenuId(prev => prev === item.id ? null : item.id)
+                }}
+              >
+                <IconThreeDots size={16} />
+              </button>
+
+              {openMenuId === item.id && (
+                <div
+                  className={css.platformContextMenu}
+                  role="menu"
+                  onClick={(e) => { e.stopPropagation() }}
+                >
+                  <button
+                    type="button"
+                    className={css.contextMenuItem}
+                    role="menuitem"
+                    onClick={() => {
+                      window.open(item.url, '_blank', 'noopener,noreferrer')
+                      setOpenMenuId(null)
+                    }}
+                  >
+                    <IconNewChatOutlineRegular size={16} className={css.contextMenuIcon} />
+                    <span>Try now</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={css.contextMenuItem}
+                    role="menuitem"
+                    onClick={() => {
+                      openSettings()
+                      setOpenMenuId(null)
+                    }}
+                  >
+                    <IconSettingsOutlineRegular size={16} className={css.contextMenuIcon} />
+                    <span>Manage</span>
+                  </button>
+
+                  <div className={css.contextMenuDivider} />
+
+                  <button
+                    type="button"
+                    className={`${css.contextMenuItem} ${css.contextMenuItemDanger}`}
+                    role="menuitem"
+                    onClick={() => {
+                      toggleInstallPlatform(item.id)
+                      setOpenMenuId(null)
+                    }}
+                  >
+                    <IconTrashOutlineRegular size={16} className={css.contextMenuIcon} />
+                    <span>Uninstall</span>
+                  </button>
+                </div>
+              )}
+            </>
+          ) : (
+            <button
+              type="button"
+              className={css.platformPlusBtn}
+              aria-label={`Install ${item.name}`}
+              title={`Click to add ${item.name} to Installed`}
+              onClick={(e) => {
+                e.stopPropagation()
+                toggleInstallPlatform(item.id)
+              }}
+            >
+              <IconPlusOutlineRegular aria-hidden className={css.platformPlusIcon} />
+            </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  const [searchQuery, setSearchQuery] = useState('')
+  const query = searchQuery.trim().toLowerCase()
+  const matchesQuery = (name?: string, title?: string, desc?: string): boolean => {
+    if (!query) return true
+    return (typeof name === 'string' && name.toLowerCase().includes(query))
+      || (typeof title === 'string' && title.toLowerCase().includes(query))
+      || (typeof desc === 'string' && desc.toLowerCase().includes(query))
+  }
+  const packageMatches = (pkg: PackageView): boolean => {
+    const meta = packageText(pkg, resolveText)
+    return matchesQuery(pkg.name, meta.title, meta.description)
+  }
+  const itemMatches = (item: OfficialItem): boolean => {
+    return matchesQuery(item.id, item.label)
+  }
+
+  const visibleExtensions = extensions.filter(packageMatches)
+  const visibleMine = mine.filter(packageMatches)
+  const visibleMore = more.filter(packageMatches)
+
+  const [subTab, setSubTab] = useState<'public' | 'personal'>('personal')
+  const platformItems = ledger.items.length > 0
+    ? [
+        ...ledger.items,
+        ...BUILTIN_PLATFORMS.filter(bp => !ledger.items.some(li => li.id === bp.id)),
+      ]
+    : BUILTIN_PLATFORMS
+
+  const basicCards = ledger.items.filter(itemMatches).map(item => (
+    <ItemCard
+      key={`item:${item.id}`}
+      item={item}
+      t={t}
+      renderSlot={renderSlot}
+      onOpen={() => { setView({ kind: 'item', id: item.id }) }}
+    />
   ))
+
+  const settingsQuery = settingsSearchQuery.trim().toLowerCase()
+  const filteredSettingsBundles = allBundles.filter(pkg => {
+    if (!settingsQuery) return true
+    const meta = packageText(pkg, resolveText)
+    return (
+      pkg.name.toLowerCase().includes(settingsQuery) ||
+      meta.title.toLowerCase().includes(settingsQuery) ||
+      (meta.description?.toLowerCase().includes(settingsQuery) ?? false)
+    )
+  })
+  const filteredSettingsApps = platformItems.filter(item => {
+    if (!settingsQuery) return true
+    return item.id.toLowerCase().includes(settingsQuery) || item.label.toLowerCase().includes(settingsQuery)
+  })
+
   const renderGroup = (id: 'basic' | 'extensions' | 'bundles', heading: string, cards: readonly ReactNode[]): ReactNode => {
     const offersMore = id === 'extensions' && more.length > 0
     if (cards.length === 0 && !offersMore) return null
@@ -1608,7 +2093,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   }
 
   return (
-    <section className={css.page} data-plugin-panel aria-busy={state.status === 'loading' || refreshing}>
+    <section className={`${css.page} ${props.initialSettingsView ? css.inSettings : ''}`} data-plugin-panel aria-busy={state.status === 'loading' || refreshing}>
       {showsMainList
         ? (
           <header className={css.pageHead} data-window-drag>
@@ -1631,8 +2116,15 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                   </span>
                 </button>
               </Tooltip>
+              <Tooltip label={t('settings')} delayMs={500} focusDelayMs={500} side="bottom" portal>
+                <button type="button" className={css.iconButton} aria-label={t('settings')} onClick={openSettings}>
+                  <span className={css.iconWrap} aria-hidden="true">
+                    <IconSettingsOutlineRegular size={16} />
+                  </span>
+                </button>
+              </Tooltip>
               {state.install.requestId === undefined
-                ? <AddPluginMenu t={t} disabled={!loaded} openInstall={props.openInstall} renderSlot={renderSlot} />
+                ? <AddPluginMenu t={t} disabled={!loaded} openInstall={props.openInstall} renderSlot={renderSlot} onAddCustomMcp={() => { setCustomMcpOpen(true) }} />
                 : <Button variant="primary" size="sm" className={css.addButton} icon={<IconPlusOutlineRegular size={13} />} disabled={!loaded} onClick={props.openInstall}>
                   {t('installViewTask')}
                 </Button>}
@@ -1656,6 +2148,19 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           </div>
         )
         : null}
+      {showsMainList && (
+        <div className={css.searchWrapper}>
+          <IconSearchOutlineRegular className={css.searchIcon} size={16} aria-hidden="true" />
+          <input
+            type="search"
+            className={css.searchInput}
+            placeholder={t('searchPlugins')}
+            value={searchQuery}
+            onChange={(e) => { setSearchQuery(e.target.value) }}
+            aria-label={t('searchPlugins')}
+          />
+        </div>
+      )}
       {!onInstalled
         ? (
           <div role="tabpanel" id={`${tabsId}-${tab}-panel`} aria-labelledby={`${tabsId}-${tab}`} className={css.tabPanel}>
@@ -1730,7 +2235,12 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
             configure={configure(openPkg)}
             renderSlot={renderSlot}
             inMore={openPkgInMore}
-            onBack={() => { setView({ kind: openPkgInMore ? 'more' : 'list' }) }}
+            onBack={() => {
+              if ('from' in view && view.from === 'settings') {
+                setInSettingsView(true)
+              }
+              setView({ kind: openPkgInMore ? 'more' : 'list' })
+            }}
             onSetEnabled={(enabled) => { props.setEnabled(openPkg.name, enabled) }}
             onUninstall={() => { props.uninstall(openPkg.name) }}
             onUpdate={() => { props.update(openPkg.name) }}
@@ -1741,20 +2251,424 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       {onInstalled && loaded && openItem !== undefined
         ? <ItemDetail form={formFor(openItem.id)} item={openItem} t={t} renderSlot={renderSlot} onBack={() => { setView({ kind: 'list' }) }} />
         : null}
-      {loaded && installedCards
+      {showsSettingsView ? (
+        <div className={css.settingsView}>
+          <header className={css.settingsHead}>
+            <div className={css.settingsTitleGroup}>
+              <h1 className={css.settingsTitle}>{t('title')}</h1>
+              <p className={css.settingsSubtitle}>{t('intro')}</p>
+            </div>
+            <div className={css.settingsHeadActions}>
+              <button
+                type="button"
+                className={css.browseDirectoryButton}
+                onClick={() => {
+                  if (props.onBrowseDirectory) {
+                    props.onBrowseDirectory()
+                  } else {
+                    setInSettingsView(false)
+                  }
+                }}
+              >
+                Browse directory
+              </button>
+              {state.install.requestId === undefined ? (
+                <AddPluginMenu t={t} disabled={!loaded} openInstall={props.openInstall} renderSlot={renderSlot} onAddCustomMcp={() => { setCustomMcpOpen(true) }} />
+              ) : (
+                <Button variant="primary" size="sm" className={css.addButton} icon={<IconPlusOutlineRegular size={13} />} disabled={!loaded} onClick={props.openInstall}>
+                  {t('installViewTask')}
+                </Button>
+              )}
+            </div>
+          </header>
+
+          <div className={css.settingsSubBar}>
+            <div className={css.settingsPills}>
+              <button
+                type="button"
+                className={`${css.settingsPill} ${settingsPillTab === 'plugins' ? css.settingsPillActive : ''}`}
+                onClick={() => { setSettingsPillTab('plugins') }}
+              >
+                Plugins <span style={{ opacity: 0.7 }}>{allBundles.length}</span>
+              </button>
+              <button
+                type="button"
+                className={`${css.settingsPill} ${settingsPillTab === 'apps' ? css.settingsPillActive : ''}`}
+                onClick={() => { setSettingsPillTab('apps') }}
+              >
+                Apps <span style={{ opacity: 0.7 }}>{platformItems.length}</span>
+              </button>
+              <button
+                type="button"
+                className={`${css.settingsPill} ${settingsPillTab === 'mcps' ? css.settingsPillActive : ''}`}
+                onClick={() => { setSettingsPillTab('mcps') }}
+              >
+                MCPs <span style={{ opacity: 0.7 }}>{customMcpServers.length > 0 ? customMcpServers.length : (mine.length > 0 ? mine.length : 1)}</span>
+              </button>
+            </div>
+
+            <div className={css.settingsSearchBox}>
+              <IconSearchOutlineRegular className={css.settingsSearchGlyph} size={15} aria-hidden="true" />
+              <input
+                type="search"
+                className={css.settingsSearchField}
+                placeholder={t('searchPlugins')}
+                value={settingsSearchQuery}
+                onChange={(e) => { setSettingsSearchQuery(e.target.value) }}
+                aria-label={t('searchPlugins')}
+              />
+            </div>
+          </div>
+
+          <div className={css.settingsCard}>
+            <ul className={css.settingsCardList}>
+              {settingsPillTab === 'plugins' && (
+                !loaded ? (
+                  [0, 1, 2, 3, 4].map(idx => (
+                    <li key={`skeleton:${idx}`} className={css.settingsRow} aria-hidden="true" style={{ opacity: 0.5, pointerEvents: 'none' }}>
+                      <div className={css.settingsRowMain}>
+                        <div className={css.settingsRowIcon} style={{ background: 'var(--dsw-alias-bg-skeleton, #e5e7eb)', borderRadius: '6px', width: 26, height: 26 }} />
+                        <div className={css.settingsRowContent}>
+                          <div style={{ width: 120, height: 14, background: 'var(--dsw-alias-bg-skeleton, #e5e7eb)', borderRadius: 4, marginBottom: 6 }} />
+                          <div style={{ width: 260, height: 11, background: 'var(--dsw-alias-bg-skeleton, #e5e7eb)', borderRadius: 4 }} />
+                        </div>
+                      </div>
+                    </li>
+                  ))
+                ) : (
+                  filteredSettingsBundles.map(pkg => {
+                  const meta = packageText(pkg, resolveText)
+                  const busy = packageBusy(pkg)
+                  const badgeText = pkg.availability === 'missing' && !pkg.installed
+                    ? 'Unavailable in this context'
+                    : pkg.readOnlyReason !== undefined
+                    ? managementText({ code: pkg.readOnlyReason }, t)
+                    : null
+
+                  return (
+                    <li key={pkg.name} className={css.settingsRow}>
+                      <button
+                        type="button"
+                        className={css.settingsRowMain}
+                        onClick={() => {
+                          setActivation(null)
+                          setView({ kind: 'package', name: pkg.name, from: 'settings' })
+                        }}
+                      >
+                        <div className={css.settingsRowIcon}>
+                          {packageIcon(pkg, 26)}
+                        </div>
+                        <div className={css.settingsRowContent}>
+                          <div className={css.settingsRowTitleWrap}>
+                            <span className={css.settingsRowTitleText}>{meta.title}</span>
+                            {badgeText ? <span className={css.settingsRowBadgeText}>{badgeText}</span> : null}
+                          </div>
+                          <span className={css.settingsRowDescText}>
+                            {meta.description ?? shortName(pkg.name)}
+                          </span>
+                        </div>
+                      </button>
+
+                      <div className={css.settingsRowEnd}>
+                        <Switch
+                          checked={pkg.enabled}
+                          disabled={busy || pkg.readOnlyReason !== undefined}
+                          label={t('enableToggle', { name: meta.title })}
+                          onChange={(enabled) => {
+                            setActivation(enabled ? pkg.name : null)
+                            props.setEnabled(pkg.name, enabled)
+                          }}
+                        />
+                        <button
+                          type="button"
+                          className={css.settingsRowChevron}
+                          onClick={() => {
+                            setActivation(null)
+                            setView({ kind: 'package', name: pkg.name, from: 'settings' })
+                          }}
+                          aria-label={t('openDetail', { name: meta.title })}
+                        >
+                          <IconChevronRightOutlineRegular size={16} />
+                        </button>
+                      </div>
+                    </li>
+                  )
+                })
+              ))}
+
+              {settingsPillTab === 'apps' && (
+                filteredSettingsApps.map(item => (
+                  <li key={`app:${item.id}`} className={css.settingsRow}>
+                    <button
+                      type="button"
+                      className={css.settingsRowMain}
+                      onClick={() => { setView({ kind: 'item', id: item.id }) }}
+                    >
+                      <div className={css.settingsRowIcon}>
+                        {itemArtwork(item.id, 26)}
+                      </div>
+                      <div className={css.settingsRowContent}>
+                        <div className={css.settingsRowTitleWrap}>
+                          <span className={css.settingsRowTitleText}>{item.label}</span>
+                        </div>
+                        <span className={css.settingsRowDescText}>
+                          Built-in core harness capability
+                        </span>
+                      </div>
+                    </button>
+
+                    <div className={css.settingsRowEnd}>
+                      <Switch
+                        checked={true}
+                        disabled={true}
+                        label={item.label}
+                        onChange={() => {}}
+                      />
+                      <button
+                        type="button"
+                        className={css.settingsRowChevron}
+                        onClick={() => { setView({ kind: 'item', id: item.id }) }}
+                        aria-label={item.label}
+                      >
+                        <IconChevronRightOutlineRegular size={16} />
+                      </button>
+                    </div>
+                  </li>
+                ))
+              )}
+
+              {settingsPillTab === 'mcps' && (
+                <>
+                  {customMcpServers.map(server => (
+                    <li key={server.id} className={css.settingsRow}>
+                      <div className={css.settingsRowMain}>
+                        <div className={css.settingsRowIcon}>
+                          <IconMcpOutlineRegular size={24} />
+                        </div>
+                        <div className={css.settingsRowContent}>
+                          <span className={css.settingsRowTitleText}>
+                            {server.serverName}
+                            {' '}
+                            <Tag tone="info">{server.transport === 'stdio' ? 'stdio' : 'streamable-http'}</Tag>
+                          </span>
+                          <span className={css.settingsRowDescText}>
+                            {server.transport === 'stdio'
+                              ? (server.command ? `${server.command} ${(server.args ?? []).join(' ')}` : t('mcpTransportStdio'))
+                              : (server.url ?? t('mcpTransportHttp'))}
+                          </span>
+                        </div>
+                      </div>
+                      <div className={css.settingsRowEnd}>
+                        <Switch
+                          checked={server.enabled}
+                          label={server.serverName}
+                          onChange={(enabled) => { handleToggleCustomMcp(server.id, enabled) }}
+                        />
+                        <button
+                          type="button"
+                          className={css.settingsRowChevron}
+                          aria-label={t('mcpDeleteServer')}
+                          title={t('mcpDeleteServer')}
+                          onClick={() => { handleDeleteCustomMcp(server.id) }}
+                        >
+                          <IconTrashOutlineRegular size={16} />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                  <li className={css.settingsRow}>
+                    <div className={css.settingsRowMain}>
+                      <div className={css.settingsRowIcon}>
+                        <IconMcpOutlineRegular size={24} />
+                      </div>
+                      <div className={css.settingsRowContent}>
+                        <span className={css.settingsRowTitleText}>Model Context Protocol (MCP)</span>
+                        <span className={css.settingsRowDescText}>Connect external MCP tools and servers to your agent</span>
+                      </div>
+                    </div>
+                    <div className={css.settingsRowEnd}>
+                      <Button variant="outline" size="sm" onClick={() => { setCustomMcpOpen(true) }}>
+                        {t('addCustomMcpServer')}
+                      </Button>
+                    </div>
+                  </li>
+                </>
+              )}
+            </ul>
+          </div>
+        </div>
+      ) : null}
+      {loaded && installedCards && !showsSettingsView
         ? basicCards.length === 0 && official.length === 0 && mine.length === 0 && state.status !== 'error'
           ? <div className={css.installedPanel} {...installedPanel}><p className={css.empty}>{t('empty')}</p></div>
           : (
             <div className={css.installedPanel} {...installedPanel}>
-              {showsMoreList ? (
-                <section className={css.group} data-plugin-scope="global" data-plugin-group="more">
-                  <ul className={css.cards}>{more.map(packageCard)}</ul>
-                </section>
-              ) : (
-                <>
-                  {renderGroup('basic', t('basicTitle'), basicCards)}
-                  {renderGroup('extensions', t('extensionsTitle'), extensions.map(packageCard))}
-                  {renderGroup('bundles', t('bundlesTitle'), mine.map(packageCard))}
+          {showsMoreList ? (
+            <section className={css.group} data-plugin-scope="global" data-plugin-group="more">
+              <ul className={css.cards}>{visibleMore.map(packageCard)}</ul>
+            </section>
+          ) : (
+            <>
+              {/* Installed Carousel Section matching Image 1 */}
+              <div className={css.installedSectionHead}>
+                <div className={css.installedHeadRow}>
+                  <h2 className={css.installedSectionTitle}>{t('installedTab')}</h2>
+                  <Tooltip label={t('settings')} delayMs={500} focusDelayMs={500} side="bottom" portal>
+                    <button
+                      type="button"
+                      className={css.sectionGearButton}
+                      aria-label={t('settings')}
+                      onClick={openSettings}
+                    >
+                      <IconSettingsOutlineRegular size={20} />
+                    </button>
+                  </Tooltip>
+                </div>
+
+                <div className={css.platformSection}>
+                  <div
+                    ref={iconsRowRef}
+                    className={css.platformIconsRow}
+                    onScroll={updateScrollMetrics}
+                  >
+                    {installedPlatforms.map(platform => (
+                      <Tooltip key={platform.id} label={platform.name} delayMs={300} side="top" portal>
+                        <button
+                          type="button"
+                          className={css.platformIconTile}
+                          onClick={() => {
+                            window.open(platform.url, '_blank', 'noopener,noreferrer')
+                          }}
+                          aria-label={platform.name}
+                        >
+                          <span className={css.platformIconInner}>
+                            <img
+                              src={platform.iconUri}
+                              alt=""
+                              style={{ width: 22, height: 22, objectFit: 'contain' }}
+                            />
+                          </span>
+                        </button>
+                      </Tooltip>
+                    ))}
+                  </div>
+
+                  <div className={css.scrollbarRow}>
+                    <button
+                      type="button"
+                      className={css.scrollArrow}
+                      disabled={!canScrollLeft}
+                      onClick={() => { scrollCarousel(-220) }}
+                      aria-label="Scroll left"
+                    >
+                      <IconChevronLeftOutlineMedium size={14} />
+                    </button>
+
+                    <div
+                      ref={trackRef}
+                      className={css.scrollTrack}
+                      onClick={handleTrackClick}
+                    >
+                      <div
+                        className={css.scrollThumb}
+                        style={{
+                          left: `${thumbLeftPct}%`,
+                          width: `${thumbWidthPct}%`,
+                        }}
+                        onMouseDown={handleThumbMouseDown}
+                      />
+                    </div>
+
+                    <button
+                      type="button"
+                      className={css.scrollArrow}
+                      disabled={!canScrollRight}
+                      onClick={() => { scrollCarousel(220) }}
+                      aria-label="Scroll right"
+                    >
+                      <IconChevronRightOutlineRegular size={14} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sub-tabs: Public & Personal */}
+              <div className={css.subTabsRow}>
+                <div className={css.subTabs}>
+                  <button
+                    type="button"
+                    className={`${css.subTab} ${subTab === 'public' ? css.subTabActive : ''}`}
+                    onClick={() => { setSubTab('public') }}
+                  >
+                    {t('publicTab')}
+                  </button>
+                  <button
+                    type="button"
+                    className={`${css.subTab} ${subTab === 'personal' ? css.subTabActive : ''}`}
+                    onClick={() => { setSubTab('personal') }}
+                  >
+                    {t('personalTab')}
+                  </button>
+                </div>
+              </div>
+
+              {subTab === 'public' ? (
+                <div className={css.platformsCatalogWrapper}>
+                  {searchQuery ? (
+                        (() => {
+                          const normalized = searchQuery.trim().toLowerCase()
+                          const filtered = PLATFORMS_CATALOG.filter(item =>
+                            item.name.toLowerCase().includes(normalized) ||
+                            item.category.toLowerCase().includes(normalized) ||
+                            item.description.toLowerCase().includes(normalized),
+                          )
+                          if (filtered.length === 0) {
+                            return <p className={css.empty}>{t('partsFilterEmpty')}</p>
+                          }
+                          return (
+                            <div className={css.platformCategorySection}>
+                              <div className={css.platformCategoryHead}>
+                                <h3 className={css.platformCategoryTitle}>
+                                  Platforms &amp; Tools ({filtered.length})
+                                </h3>
+                              </div>
+                              <div className={css.platformGrid}>
+                                {filtered.map(renderPlatformCard)}
+                              </div>
+                            </div>
+                          )
+                        })()
+                      ) : (
+                        <>
+                          {/* 8 Categories - Each platform rendered exactly once without any duplicate copies */}
+                          {PLATFORM_CATEGORIES.map(category => {
+                            const items = PLATFORMS_CATALOG.filter(p => p.category === category)
+                            if (items.length === 0) return null
+                            return (
+                              <div key={category} className={css.platformCategorySection}>
+                                <div className={css.platformCategoryHead}>
+                                  <h3 className={css.platformCategoryTitle}>{category}</h3>
+                                  <IconChevronRightOutlineRegular className={css.platformCategoryChevron} aria-hidden />
+                                </div>
+                                <div className={css.platformGrid}>
+                                  {items.map(renderPlatformCard)}
+                                </div>
+                              </div>
+                            )
+                          })}
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    <>
+                      {renderGroup('basic', t('basicTitle'), basicCards)}
+                      {renderGroup('extensions', t('extensionsTitle'), visibleExtensions.map(packageCard))}
+                      {renderGroup('bundles', t('bundlesTitle'), visibleMine.map(packageCard))}
+                      {basicCards.length === 0 && visibleExtensions.length === 0 && visibleMine.length === 0 ? (
+                        <p className={css.empty}>{searchQuery ? t('partsFilterEmpty') : t('empty')}</p>
+                      ) : null}
+                    </>
+                  )}
                 </>
               )}
               {/* A failed package read trails the groups it left incomplete: right under the groups on a
@@ -1810,6 +2724,55 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
             onCancel={props.cancelConfirm}
           />
         )}
+      {mcpToast !== null && (
+        <Toast
+          text={mcpToast}
+          tone="success"
+          onDone={() => { setMcpToast(null) }}
+        />
+      )}
+      <CustomMcpModal
+        open={customMcpOpen}
+        onClose={() => { setCustomMcpOpen(false) }}
+        t={t}
+        onSave={handleSaveCustomMcp}
+      />
     </section>
   )
+}
+
+/** Props passed by the settings.section slot engine. */
+export type PluginManagerSectionProps =
+  PropsRuntime<'settings.section'>
+  & PropsLocale<'pluginManager'>
+  & InjectFace<PluginManagerFace & {
+    initialSettingsView?: boolean
+    onBrowseDirectory?: () => void
+    renderAddActions?: (owner: { onDismiss: () => void }) => ReactNode
+  }>
+  & PropsStore<ReturnType<typeof createNavigationStore>>
+
+/** Section component mounted in settings.section */
+export function PluginManagerSection(props: PluginManagerSectionProps): ReactNode {
+  const handleBrowseDirectory = (): void => {
+    props.onBrowseDirectory?.()
+  }
+  const pageProps: PluginManagerPageProps = {
+    ...props,
+    onBrowseDirectory: handleBrowseDirectory,
+    renderSlot: (key, owner) => {
+      if (
+        key === 'plugins.add.actions'
+        && props.renderAddActions
+        && typeof owner === 'object'
+        && owner !== null
+        && 'onDismiss' in owner
+        && typeof owner.onDismiss === 'function'
+      ) {
+        return props.renderAddActions({ onDismiss: owner.onDismiss as () => void })
+      }
+      return null
+    },
+  }
+  return <PluginManagerPage {...pageProps} />
 }

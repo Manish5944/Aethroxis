@@ -72,11 +72,31 @@ export function apply(ctx: ClientContext): void {
       regions: ['page', 'editable', 'terminal'], modals: [],
       resolve: ({ target: element }) => {
         const target = ctx.sidebarRight.commandTarget(element)
-        if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
+        if (target === undefined) {
+          return { status: 'handled', run: () => { ctx.sidebarRight.openTab('files') } }
+        }
         return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('files', target) } }
       },
       /* jscpd:ignore-end */
     }), 'ui-sidebar-files: shortcut')
+    ctx.effect(() => ctx.shortcuts.register({
+      id: 'workspace.files.explorer' as ShortcutCommandId, label: () => t('guide.title'), aliases: ['explorer', 'navigation panel'],
+      defaults: {
+        'desktop:macos': { code: 'KeyE', modifiers: ['primary', 'shift'] },
+        'desktop:windows': { code: 'KeyE', modifiers: ['primary', 'shift'] },
+        'desktop:linux': { code: 'KeyE', modifiers: ['primary', 'shift'] },
+        'web:macos': { code: 'KeyE', modifiers: ['primary', 'shift'] },
+        'web:windows': { code: 'KeyE', modifiers: ['primary', 'shift'] },
+      },
+      regions: ['page', 'editable', 'terminal'], modals: [],
+      resolve: ({ target: element }) => {
+        const target = ctx.sidebarRight.commandTarget(element)
+        if (target === undefined) {
+          return { status: 'handled', run: () => { ctx.sidebarRight.openTab('files') } }
+        }
+        return { status: 'handled', run: () => { ctx.sidebarRight.openTabFromTarget('files', target) } }
+      },
+    }), 'ui-sidebar-files: explorer shortcut')
   })
   ctx.effect(() => ctx.sidebarRightTabs.register(filesDefinition(t)), 'ui-sidebar-files: files type')
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-sidebar-files: dictionaries')

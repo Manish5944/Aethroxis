@@ -1,7 +1,7 @@
 /**
- * TypeScript client SDK for the DeepSeek Harness runtime: spawn the
+ * TypeScript client SDK for the Aethroxis runtime: spawn the
  * same-version `dsh --profile sdk` runtime as a subprocess and drive agent
- * turns over stdio JSON-RPC. `DeepSeekHarness` is the high-level run API;
+ * turns over stdio JSON-RPC. `Aethroxis` is the high-level run API;
  * `HarnessClient` is the lower-level protocol client. A pure library — it
  * registers nothing on a Cordis context; named profiles and ordered patch
  * files customize the runtime process it spawns.
@@ -9,7 +9,7 @@
  * @module @deepseek-ai/dsh-sdk-client
  */
 
-export { DeepSeekHarness, HarnessSession, validatedSessionEvent } from './api.ts'
+export { Aethroxis, HarnessSession, validatedSessionEvent } from './api.ts'
 export type { RunOptions } from './api.ts'
 export {
   HarnessClient,
@@ -22,7 +22,7 @@ export { JsonRpcResponseError } from '@deepseek-ai/dsh-sdk-protocol'
 export type {
   ContentBlock,
   SdkPromptContentBlock,
-  DeepSeekHarnessOptions,
+  AethroxisOptions,
   HarnessClientOptions,
   HarnessNotification,
   NotificationFilter,

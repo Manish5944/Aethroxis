@@ -48,13 +48,12 @@
   min-width: 200px;
 }
 
-/* Section header: title, an inline search control, and the two trailing
-   actions. Expanding search collapses the action cluster and takes its room. */
+/* Section header: title on the left and trailing actions on the right. */
 .sectionHeader {
   flex: none;
   display: flex;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 4px;
   height: 36px;
   padding-left: 4px;
@@ -71,10 +70,11 @@
 }
 
 .sectionLabel {
-  flex: none;
-  max-width: 45%;
+  flex: 1;
   min-width: 0;
+  text-align: left;
   overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   line-height: 20px;
   opacity: 1;
@@ -121,6 +121,7 @@
   align-items: center;
   gap: 4px;
   max-width: 60px;
+  margin-left: auto;
   opacity: 1;
   overflow: hidden;
   visibility: visible;

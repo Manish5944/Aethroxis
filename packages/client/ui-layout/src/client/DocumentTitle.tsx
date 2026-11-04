@@ -22,8 +22,11 @@ export function DocumentTitle({ useSessions, usePanelInfo, productTitle }: Docum
     return !showSessionTitle || current === undefined ? undefined : state.byId[current]?.title
   })
   useEffect(() => {
-    document.title = title === undefined ? productTitle : `${title} — ${productTitle}`
-    return () => { document.title = productTitle }
+    const base = productTitle || ''
+    document.title = title === undefined
+      ? base
+      : base ? `${title} — ${base}` : title
+    return () => { document.title = base }
   }, [productTitle, title])
   return null
 }

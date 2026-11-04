@@ -87,17 +87,19 @@ function rejectElectronProfile(program: Command, profile: string): void {
 }
 
 /** The launcher's own help text; each app prints its own. */
-const HELP_EXAMPLES = `
+function getHelpExamples(cmd: string): string {
+  return `
 Examples:
-  dsh web                                   boot the web profile (same as: dsh --profile web)
-  dsh rescue --from-default-profile web
+  ${cmd} web                                   boot the web profile (same as: ${cmd} --profile web)
+  ${cmd} rescue --from-default-profile web
                                             recreate rescue from the shipped web template, then boot it
-  dsh headless "run the tests"              answer one task, print the result, and exit
-  dsh tui --patch ./extra.yml               boot a custom profile with one extra overlay
-  dsh tui --resume <session>                arguments after the launcher flags reach the app
-  dsh web --help                            the web app's own flags and help
-  dsh plugin --profile tui add <package>    install a plugin into the tui profile
+  ${cmd} headless "run the tests"              answer one task, print the result, and exit
+  ${cmd} tui --patch ./extra.yml               boot a custom profile with one extra overlay
+  ${cmd} tui --resume <session>                arguments after the launcher flags reach the app
+  ${cmd} web --help                            the web app's own flags and help
+  ${cmd} plugin --profile tui add <package>    install a plugin into the tui profile
 `
+}
 
 /**
  * Resolve a boot or dump invocation from the launcher flags and the leftover
@@ -146,15 +148,27 @@ function resolveBoot(program: Command, profile: string, options: BootOptions, ar
 export function parseDshArgs(argv: readonly string[], version: string, manageDesktopProfile = false): DshInvocation {
   const first = argv[0]
   let resolved: DshInvocation | undefined
+  const scriptName = process.argv[1]?.toLowerCase() ?? ''
+  const isExplicitDsh = process.env.DSH_COMMAND_NAME === 'dsh' ||
+    process.env.npm_lifecycle_event === 'dsh' ||
+    scriptName.endsWith('\\dsh') ||
+    scriptName.endsWith('/dsh') ||
+    scriptName.endsWith('\\dsh.js') ||
+    scriptName.endsWith('/dsh.js')
+  const commandName = process.env.DSH_COMMAND_NAME ?? (isExplicitDsh ? 'dsh' : 'aethroxis')
+  const description = commandName === 'dsh'
+    ? 'dsh: boot a Aethroxis profile — an ordered stack of plugin-bundle patch layers under your own overrides.'
+    : 'aethroxis: boot an Aethroxis profile — an ordered stack of plugin-bundle patch layers under your own overrides.'
+
   // Annotated, not inferred: the actions below call back into `program`, and an
   // inferred type would be circular through its own chain.
   const program: Command = new Command()
   program
-    .name('dsh')
+    .name(commandName)
     .version(version, '-V, --version', 'output the version number')
-    .usage('[--profile] <name> [options] [app-args...]\n       dsh plugin --profile <name> <pnpm-args...>')
-    .description('dsh: boot a DeepSeek Harness profile — an ordered stack of plugin-bundle patch layers under your own overrides.')
-    .addHelpText('after', HELP_EXAMPLES)
+    .usage(`[--profile] <name> [options] [app-args...]\n       ${commandName} plugin --profile <name> <pnpm-args...>`)
+    .description(description)
+    .addHelpText('after', getHelpExamples(commandName))
     .exitOverride()
     // The launcher's flags come first and end at the first token it does not
     // know; everything from there on belongs to the booted app, including
@@ -164,7 +178,7 @@ export function parseDshArgs(argv: readonly string[], version: string, manageDes
     .allowUnknownOption()
     .passThroughOptions()
     .enablePositionalOptions()
-    .argument('[args...]', 'arguments for the booted profile\'s app (see: dsh --profile <name> --help)')
+    .argument('[args...]', `arguments for the booted profile's app (see: ${commandName} --profile <name> --help)`)
     .option('--profile <name>', 'the profile under $DSH_HOME/profiles to boot', selectProfile)
     .option('--from-default-profile <name>', 'replace a custom profile with a fresh copy of a shipped profile template')
     .option('--patch <path>', 'extra patch-list overlay applied after the profile layer (repeatable)', collect)

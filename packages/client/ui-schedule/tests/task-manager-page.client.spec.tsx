@@ -664,7 +664,7 @@ describe('Task manager catalog', () => {
 
   it('lists cross-session active records by target time without unsupported actions', () => {
     mount()
-    expect(screen.getByRole('heading', { level: 1, name: 'Automation tasks' })).toBeDefined()
+    expect(screen.getByRole('heading', { level: 1, name: 'Automation' })).toBeDefined()
     expect(taskNames()).toEqual(['Send summary', 'Review release', 'Check metrics'])
     expect(screen.queryByText('session-alpha')).toBeNull()
     expect(screen.queryByText('session-beta')).toBeNull()
@@ -3812,19 +3812,18 @@ describe('Mock detail metrics shared with the task list', () => {
     expect(tab).toMatch(/font-size:\s*14px;/)
     // The selected chip keeps the chip's own weight; only the fill marks it.
     expect(rule('filterTabActive')).not.toMatch(/font-weight/)
-    // The mock's `.searchbox` keeps its hairline at the repository's 0.5px.
+    // The capsule pill search bar with refined height, compact sides, and restrained length
     const field = rule('searchField')
-    expect(field).toMatch(/height:\s*36px;/)
-    expect(field).toMatch(/padding:\s*0 10px;/)
-    expect(field).toMatch(/border:\s*0\.5px solid var\(--dsw-alias-border-l3\);/)
-    expect(field).toMatch(/border-radius:\s*18px;/)
-    expect(stylesheet).toMatch(/\.searchField:hover\s*\{[^}]*border-color:\s*var\(--dsw-alias-border-l2\);/)
+    expect(field).toMatch(/height:\s*38px;/)
+    expect(field).toMatch(/max-width:\s*760px;/)
+    expect(field).toMatch(/margin:\s*0 auto 14px;/)
+    expect(field).toMatch(/padding:\s*0 14px;/)
+    expect(field).toMatch(/border-radius:\s*9999px;/)
+    expect(stylesheet).toMatch(/\.searchField:hover\s*\{[^}]*background:\s*var\(--dsw-alias-button-neutral-hover\);/)
     expect(stylesheet)
-      .toMatch(/\.searchField:focus-within\s*\{[^}]*border-color:\s*var\(--dsw-alias-state-business-primary\);/)
-    expect(stylesheet).toMatch(/\.searchField > :first-child svg\s*\{[^}]*width:\s*14px;/)
-    expect(stylesheet).toMatch(/\.searchField input::placeholder\s*\{[^}]*color:\s*var\(--dsw-alias-label-caption\);/)
-    expect(stylesheet).toMatch(/\.searchField input::-webkit-search-cancel-button\s*\{[^}]*display:\s*none;/)
-    expect(rule('searchClear')).toMatch(/margin-right:\s*-6px;/)
+      .toMatch(/\.searchField:focus-within\s*\{[^}]*background:\s*var\(--dsw-alias-button-neutral-hover\);/)
+    expect(stylesheet).toMatch(/\.searchInput::placeholder\s*\{[^}]*color:\s*var\(--dsw-alias-label-caption\);/)
+    expect(stylesheet).toMatch(/\.searchInput::-webkit-search-cancel-button\s*\{[^}]*display:\s*none;/)
     expect(rule('searchClear')).toMatch(/color:\s*var\(--dsw-alias-label-tertiary\);/)
     expect(stylesheet).toMatch(/\.searchClear svg\s*\{[^}]*width:\s*14px;/)
     // The 2px column gap, the hover surface flush with the page column, the

@@ -67,7 +67,7 @@ export function readConversationViewPreference(sessionId: SessionId): string | n
     if (raw === null) return null
     const stored: unknown = JSON.parse(raw)
     if (typeof stored !== 'object' || stored === null || !('view' in stored)) return null
-    return typeof stored.view === 'string' ? stored.view : null
+    return typeof stored.view === 'string' && stored.view !== 'trajectory' ? stored.view : null
   } catch {
     return null
   }

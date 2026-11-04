@@ -648,13 +648,16 @@ describe('workspace browser rows', () => {
     }
   })
 
-  it('ungrouped bucket renders no workspace menu', () => {
+  it('ungrouped bucket renders no workspace menu and shows Tasks with chevron without folder icon', () => {
     const group: GroupNode = {
-      key: '', workspaceId: undefined, cwd: undefined, createdAt: undefined, label: 'Ungrouped',
+      key: '', workspaceId: undefined, cwd: undefined, createdAt: undefined, label: 'Tasks',
       sessionCount: 0, expanded: false, containsCurrent: false, sessions: [],
     }
-    render(<ProjectRowItem group={group} onToggle={vi.fn()} onCreate={vi.fn()} t={t} />)
+    const { container } = render(<ProjectRowItem group={group} onToggle={vi.fn()} onCreate={vi.fn()} t={t} />)
     expect(screen.queryByRole('button', { name: /工作区/ })).toBeNull()
+    expect(screen.getByText('Tasks')).toBeDefined()
+    expect(container.querySelector('[class*="folder"]')).toBeNull()
+    expect(container.querySelector('[class*="tasksChevron"]')).not.toBeNull()
   })
 
   it('blank New Session rows carry no menu, no time label, and no hover-card time', () => {

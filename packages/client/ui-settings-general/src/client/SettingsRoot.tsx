@@ -10,32 +10,93 @@
  * sessions-derived empty-Hero fact is active. Visible dialog chrome belongs
  * to the step, so a mounted-but-deciding step paints nothing here.
  */
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
-  IconPersonalizationOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
+  IconFolderCloseRegular,
+  IconSettingsOutlineMedium, IconUserOutlineMedium,
+  IconSearchOutlineRegular, IconKeyboardOutlineMedium, IconPluginPinwheelOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
+import { settingsPortalStore } from './settings-portal.ts'
 import css from './SettingsRoot.module.css'
 import { DesktopUpdateIndicator } from './DesktopUpdateIndicator.tsx'
+import { IconMobilePhone } from './channels/channelIcons.tsx'
+import { StorageSection } from './StorageSection.tsx'
+import { WorktreesSection } from './WorktreesSection.tsx'
+import { MemorySection } from './MemorySection.tsx'
 
 const RECOVERY_CONFIRMATION_MS = 2_000
 
 /** Minimum visible time for the connecting pill; shorter attempts read as flicker. */
 const CONNECTING_MIN_VISIBLE_MS = 800
 
+/** Worktrees branching icon matching settings navigation */
+export function IconWorktrees({ size = 20, className }: { readonly size?: number | undefined; readonly className?: string | undefined }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M2.5 9.2h3c1.5 0 3.2-1.2 6-4.7" />
+      <path d="M7.5 4.5h4v4" />
+      <path d="M8 10.5l3.5 3.5" />
+      <path d="M11.5 10.5v3.5h-3.5" />
+    </svg>
+  )
+}
+
+/** Memory / Personalization AI brain with upward arrow icon matching official design */
+export function IconMemory({ size = 16, className }: { readonly size?: number | undefined; readonly className?: string | undefined }) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.35}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      {/* Left hemisphere lobes */}
+      <path d="M 6.8 2.8 C 5.2 1.4 2.2 1.8 1.6 4.6 C 1.2 6.5 2.1 7.6 2.4 8 C 2.1 8.4 1.2 9.5 1.6 11.4 C 2.2 14.2 5.2 14.6 6.8 13.2" />
+      {/* Right hemisphere lobes */}
+      <path d="M 9.2 2.8 C 10.8 1.4 13.8 1.8 14.4 4.6 C 14.8 6.5 13.9 7.6 13.6 8 C 13.9 8.4 14.8 9.5 14.4 11.4 C 13.8 14.2 10.8 14.6 9.2 13.2" />
+      {/* Center up-arrow stem and head */}
+      <path d="M 8 13.5 V 5.5" />
+      <path d="M 5.4 8.2 L 8 5.5 L 10.6 8.2" />
+    </svg>
+  )
+}
+
 /** Nav glyph by section id; unknown ids fall back to the settings gear. */
 function navIcon(id: string) {
-  if (id === 'account') return <IconUserOutlineMedium className={css.navIcon} size={16} />
-  if (id === 'models') return <IconDataOutlineMedium className={css.navIcon} size={16} />
-  if (id === 'agent-presets') return <IconAgentPresetOutlineMedium className={css.navIcon} size={16} />
-  if (id === 'plugins') return <IconPersonalizationOutlineMedium className={css.navIcon} size={16} />
-  if (id === 'archived-sessions') return <IconArchiveOutlineMedium className={css.navIcon} size={16} />
-  return <IconSettingsOutlineMedium className={css.navIcon} size={16} />
+  if (id === 'account') return <IconUserOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'models') return <IconDataOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'agent-presets') return <IconAgentPresetOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'plugins') return <IconPluginPinwheelOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'archived-sessions') return <IconArchiveOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'shortcuts') return <IconKeyboardOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'plugin-manager') return <IconPluginPinwheelOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'storage') return <IconFolderCloseRegular className={css.navIcon} size={20} />
+  if (id === 'worktrees') return <IconWorktrees className={css.navIcon} size={20} />
+  if (id === 'memory' || id === 'personalization') return <IconMemory className={css.navIcon} size={20} />
+  return <IconSettingsOutlineMedium className={css.navIcon} size={20} />
 }
 
 type PanelProps = {
@@ -44,6 +105,8 @@ type PanelProps = {
   activeId: string | undefined
   onSelect: (id: string) => void
   onClose: () => void
+  t: SettingsRootComponentProps['t']
+  useSessions?: SettingsRootComponentProps['useSessions']
 }
 
 /**
@@ -51,7 +114,7 @@ type PanelProps = {
  * header button, a mask click, and document-level Escape (mounted only while
  * open, so the listener lifetime is the panel's).
  */
-function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose }: PanelProps) {
+function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose, t, useSessions }: PanelProps) {
   // Entries can unmount underneath the requested id, so the render-time
   // projection falls back to the first row when the id is gone.
   const active = rows.find(r => r.id === activeId)?.id ?? rows[0]?.id
@@ -96,7 +159,18 @@ function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose }: PanelP
             </button>
           </div>
           <div className={css.options}>
-            {active !== undefined && renderSlot('settings.section', { close: onClose }, { only: active })}
+            {active === 'storage' && (
+              <StorageSection t={t} onNavigate={onSelect} useSessions={useSessions} />
+            )}
+            {active === 'worktrees' && (
+              <WorktreesSection t={t} />
+            )}
+            {active === 'memory' && (
+              <MemorySection t={t} />
+            )}
+            {active !== 'storage' && active !== 'worktrees' && active !== 'memory' && active !== undefined && (
+              renderSlot('settings.section', { close: onClose }, { only: active })
+            )}
           </div>
         </div>
       </div>
@@ -105,13 +179,107 @@ function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose }: PanelP
 }
 
 /**
- * Render the settings trigger and panel.
+ * Dedicated settings navigation for the left sidebar when the settings panel is active.
+ * Replaces the normal sidebar buttons with a back-to-workspace affordance, search, and sections.
+ */
+function SidebarSettingsNav({
+  rows,
+  activeId,
+  wide = true,
+  onSelect,
+  onBack,
+  t,
+}: {
+  rows: readonly SettingsSectionRow[]
+  activeId: string | undefined
+  wide?: boolean
+  onSelect: (id: string) => void
+  onBack?: (() => void) | undefined
+  t: SettingsRootComponentProps['t']
+}) {
+  const [search, setSearch] = useState('')
+  const active = rows.find(r => r.id === activeId)?.id ?? rows[0]?.id
+  const query = search.trim().toLowerCase()
+  const filteredRows = query
+    ? rows.filter(r => r.label.toLowerCase().includes(query) || r.id.toLowerCase().includes(query))
+    : rows
+
+  return (
+    <nav className={css.sidebarNav} aria-label={t('title')}>
+      <div className={css.sidebarNavHeader}>
+        <button
+          type="button"
+          className={css.sidebarBackButton}
+          onClick={onBack}
+          aria-label={t('backToWorkspace')}
+        >
+          <svg className={css.backArrow} width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M13 8H3M7 4L3 8l4 4" />
+          </svg>
+          {wide && <span className={css.backText}>{t('backToWorkspace')}</span>}
+        </button>
+      </div>
+      {wide && (
+        <div
+          className={css.sidebarSearchWrap}
+          onClick={() => {
+            window.dispatchEvent(new CustomEvent('dsh:open-omni-search'))
+          }}
+        >
+          <span className={css.searchIcon} aria-hidden="true">
+            <IconSearchOutlineRegular size={20} />
+          </span>
+          <input
+            type="text"
+            className={css.sidebarSearchField}
+            value={search}
+            onClick={(e) => {
+              e.stopPropagation()
+              window.dispatchEvent(new CustomEvent('dsh:open-omni-search'))
+            }}
+            onChange={e => setSearch(e.target.value)}
+            placeholder={t('search')}
+            aria-label={t('search')}
+          />
+          {search && (
+            <button
+              type="button"
+              className={css.searchClear}
+              onClick={() => setSearch('')}
+              aria-label={t('close')}
+            >
+              <IconCloseOutlineRegular size={12} />
+            </button>
+          )}
+        </div>
+      )}
+      <div className={css.sidebarNavList}>
+        {filteredRows.map(row => (
+          <Tooltip key={row.id} label={row.label} disabled={wide}>
+            <button
+              type="button"
+              className={clsx(css.navCell, row.id === active && css.active)}
+              aria-current={row.id === active ? 'true' : undefined}
+              onClick={() => { onSelect(row.id) }}
+            >
+              {navIcon(row.id)}
+              {wide && <span className={css.navLabel}>{row.label}</span>}
+            </button>
+          </Tooltip>
+        ))}
+      </div>
+    </nav>
+  )
+}
+
+/**
+ * Render the settings trigger, sidebar nav, or portalled main content.
  * @param props - composed slot props (contract/slots.ts).
  * @returns the settings shell element tree.
  */
 export function SettingsRoot(props: SettingsRootComponentProps) {
   const {
-    wide, reconnect, useConnectionState, useSections, useOnboardingSteps, useSessions, renderSlot, t,
+    wide, inSettings, onBack, onOpenSettings, onOpenChannels, channelsActive, reconnect, useConnectionState, useSections, useOnboardingSteps, useSessions, renderSlot, t,
     useDesktopUpdate, openDesktopUpdate, useStore, actions, useShortcuts,
   } = props
   const { open, activeId } = useStore(state => state)
@@ -123,10 +291,16 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
   const [holdConnecting, setHoldConnecting] = useState(false)
   const connectingShownAt = useRef<number | undefined>(undefined)
 
+  const portalTarget = useSyncExternalStore(
+    settingsPortalStore.subscribe,
+    settingsPortalStore.getSnapshot,
+  )
+
   // The ledger tick keeps the nav rows fresh: registrants re-register with
   // freshly localized text on locale change, and the trigger/header/close
   // seats re-render through their own outlets' subscriptions.
   const rows = useSections(s => s)
+  const visibleRows = rows.filter(r => r.id !== 'plugins' && r.id !== 'agent-presets')
   const desktopUpdate = useDesktopUpdate(state => state)
   const connectionState = useConnectionState(state => state)
   const previousConnectionState = useRef(connectionState)
@@ -211,11 +385,81 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
     connectionIndicator = 'recovered'
   }
 
+  // When rendered in the sidebar during settings panel mode, render the sidebar nav
+  // and portal the active settings section into the center main container.
+  if (inSettings) {
+    const sidebarRows = [...visibleRows]
+    if (!sidebarRows.some(r => r.id === 'storage')) {
+      sidebarRows.push({ id: 'storage', order: 36, label: t('storage.nav') })
+    }
+    if (!sidebarRows.some(r => r.id === 'worktrees')) {
+      sidebarRows.push({ id: 'worktrees', order: 37, label: t('worktrees.nav') })
+    }
+    if (!sidebarRows.some(r => r.id === 'memory')) {
+      sidebarRows.push({ id: 'memory', order: 38, label: t('memory.nav') })
+    }
+    sidebarRows.sort((a, b) => a.order - b.order)
+    const active = sidebarRows.find(r => r.id === activeId)?.id ?? sidebarRows[0]?.id
+    return (
+      <>
+        <SidebarSettingsNav
+          rows={sidebarRows}
+          activeId={activeId}
+          wide={wide}
+          onSelect={actions.select}
+          onBack={onBack}
+          t={t}
+        />
+        {portalTarget && createPortal(
+          <div className={css.mainScrollArea}>
+            <div className={css.mainContentInner}>
+              {active !== 'general' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && active !== 'storage' && active !== 'worktrees' && active !== 'memory' && (
+                <div className={css.mainContentHeader}>
+                  <div className={css.mainContentActions}>
+                    {renderSlot('settings.action', {})}
+                  </div>
+                </div>
+              )}
+              {active === 'storage' && (
+                <StorageSection t={t} onNavigate={actions.select} useSessions={useSessions} />
+              )}
+              {active === 'worktrees' && (
+                <WorktreesSection t={t} />
+              )}
+              {active === 'memory' && (
+                <MemorySection t={t} />
+              )}
+              {active !== 'storage' && active !== 'worktrees' && active !== 'memory' && active !== undefined && (
+                renderSlot('settings.section', { close: () => { if (onBack) onBack(); else actions.close() } }, { only: active })
+              )}
+            </div>
+          </div>,
+          portalTarget,
+        )}
+      </>
+    )
+  }
+
+  const panelRows = (() => {
+    const list = [...visibleRows]
+    if (!list.some(r => r.id === 'storage')) {
+      list.push({ id: 'storage', order: 36, label: t('storage.nav') })
+    }
+    if (!list.some(r => r.id === 'worktrees')) {
+      list.push({ id: 'worktrees', order: 37, label: t('worktrees.nav') })
+    }
+    if (!list.some(r => r.id === 'memory')) {
+      list.push({ id: 'memory', order: 38, label: t('memory.nav') })
+    }
+    list.sort((a, b) => a.order - b.order)
+    return list
+  })()
+
   return (
     <>
       <div className={clsx(css.triggerRow, !wide && css.railRow)}>
         {renderSlot('settings.launcher', {
-          wide, settingsOpen: open, openSettings: actions.open,
+          wide, settingsOpen: open, openSettings: onOpenSettings ?? actions.open,
           ...(shortcut?.keys.length ? { settingsShortcut: { keys: shortcut.keys, aria: shortcut.aria } } : {}),
           openOnboarding: (id) => { close(); setRequestedOnboarding(id) },
         }, { fallback: <Tooltip disabled={open} label={t('trigger')} shortcutKeys={shortcut?.keys}>
@@ -226,11 +470,25 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
             aria-keyshortcuts={shortcut?.aria}
             aria-haspopup="dialog"
             aria-expanded={open}
-            onClick={() => { actions.open() }}
+            onClick={() => {
+              if (onOpenSettings) onOpenSettings()
+              else actions.open()
+            }}
           >
             {renderSlot('settings.trigger', { wide })}
           </button>
         </Tooltip> })}
+        {onOpenChannels && (
+          <button
+            type="button"
+            className={clsx(css.mobileButton, channelsActive && css.mobileButtonActive, !wide && css.mobileButtonRail)}
+            aria-label={t('channels.title')}
+            aria-pressed={channelsActive}
+            onClick={onOpenChannels}
+          >
+            <IconMobilePhone size={22} />
+          </button>
+        )}
         <ConnectionIndicator
           state={wide && desktopUpdate.presentation?.phase !== 'installing' ? connectionIndicator : undefined}
           disconnectedLabel={t('connection.error')}
@@ -245,11 +503,13 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
       </div>
       {open && (
         <SettingsPanel
-          rows={rows}
+          rows={panelRows}
           renderSlot={renderSlot}
           activeId={activeId}
           onSelect={actions.select}
           onClose={close}
+          t={t}
+          useSessions={useSessions}
         />
       )}
       {/* Dialog chrome and `#root` inert ownership live inside each step's
