@@ -55,39 +55,43 @@ function installNetworkBridge(): void {
 }
 
 function installRupeeTransformation(): void {
+  let isTransforming = false
   function transformRupeeUI(): void {
     const root = document.body || document.documentElement
-    if (!root) return
-
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-    let node: Text | null
-    while ((node = walker.nextNode() as Text | null)) {
-      const text = node.nodeValue
-      if (!text) continue
-      let updated = text
-      if (updated.includes('CNY Alert switch')) updated = updated.replace(/CNY Alert switch/g, 'INR Alert switch')
-      if (updated.includes('CNY Alert threshold')) updated = updated.replace(/CNY Alert threshold/g, 'INR Alert threshold')
-      if (updated.includes('CNY')) updated = updated.replace(/\bCNY\b/g, 'INR')
-      if (updated.includes('¥')) updated = updated.replace(/¥/g, '₹')
-      if (updated.includes('￥')) updated = updated.replace(/￥/g, '₹')
-      if (updated !== text) {
-        node.nodeValue = updated
+    if (!root || isTransforming) return
+    isTransforming = true
+    try {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+      let node: Text | null
+      while ((node = walker.nextNode() as Text | null)) {
+        const text = node.nodeValue
+        if (!text) continue
+        let updated = text
+        if (updated.includes('CNY Alert switch')) updated = updated.replace(/CNY Alert switch/g, 'INR Alert switch')
+        if (updated.includes('CNY Alert threshold')) updated = updated.replace(/CNY Alert threshold/g, 'INR Alert threshold')
+        if (updated.includes('CNY')) updated = updated.replace(/\bCNY\b/g, 'INR')
+        if (/[\u00A5\uFFE5]/.test(updated)) updated = updated.replace(/[\u00A5\uFFE5]/g, '\u20B9')
+        if (updated !== text) {
+          node.nodeValue = updated
+        }
       }
-    }
 
-    const prefixes = document.querySelectorAll('.ds-input__prefix')
-    for (const prefix of prefixes) {
-      const text = prefix.textContent?.trim()
-      if (text === '¥' || text === '￥') {
-        prefix.textContent = '₹'
+      const prefixes = document.querySelectorAll('.ds-input__prefix')
+      for (const prefix of prefixes) {
+        const text = prefix.textContent?.trim()
+        if (text && /[\u00A5\uFFE5]/.test(text)) {
+          prefix.textContent = '\u20B9'
+        }
       }
-    }
 
-    const tabs = document.querySelectorAll('.ds-segmented-button, [role="tab"]')
-    for (const tab of tabs) {
-      if (tab.textContent?.trim() === 'CNY') {
-        tab.textContent = 'INR'
+      const tabs = document.querySelectorAll('.ds-segmented-button, [role="tab"]')
+      for (const tab of tabs) {
+        if (tab.textContent?.trim() === 'CNY') {
+          tab.textContent = 'INR'
+        }
       }
+    } finally {
+      isTransforming = false
     }
   }
 
@@ -95,13 +99,16 @@ function installRupeeTransformation(): void {
   function schedule(): void {
     if (scheduled) return
     scheduled = true
-    requestAnimationFrame(() => {
+    transformRupeeUI()
+    setTimeout(() => {
       scheduled = false
       transformRupeeUI()
-    })
+    }, 50)
   }
 
-  const observer = new MutationObserver(() => { schedule() })
+  const observer = new MutationObserver(() => {
+    if (!isTransforming) schedule()
+  })
   const startObserving = (): void => {
     installNetworkBridge()
     observer.observe(document.documentElement, { childList: true, subtree: true, characterData: true })
