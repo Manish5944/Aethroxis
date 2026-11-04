@@ -142,6 +142,7 @@ async function launchElectron(): Promise<void> {
 }
 
 async function main(): Promise<void> {
+  cleanupStaleInspectors()
   const { values } = parseArgs({
     options: {
       'skip-build': { type: 'boolean', default: false },
