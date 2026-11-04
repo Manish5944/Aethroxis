@@ -97,7 +97,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
       path: string
       error?: string
     }>,
-    deleteMemories: () => ipcRenderer.invoke(DESKTOP_IPC.memoriesDelete) as Promise<boolean>,
+    deleteMemories: (deletedList?: string[]) => ipcRenderer.invoke(DESKTOP_IPC.memoriesDelete, deletedList) as Promise<boolean>,
     readMemories: () => ipcRenderer.invoke(DESKTOP_IPC.memoriesRead) as Promise<string[] | null>,
     writeMemories: (memories: string[]) => ipcRenderer.invoke(DESKTOP_IPC.memoriesWrite, memories) as Promise<boolean>,
     readMemoriesTrash: () => ipcRenderer.invoke(DESKTOP_IPC.memoriesReadTrash) as Promise<string[] | null>,

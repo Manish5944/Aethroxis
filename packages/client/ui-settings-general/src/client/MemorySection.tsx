@@ -64,9 +64,9 @@ function IconArrowLeft({ size = 16, className }: { readonly size?: number | unde
 interface DesktopInstructionsBridge {
   read?: () => Promise<string>
   write?: (content: string) => Promise<{ success: boolean; path: string; error?: string }>
-  deleteMemories?: () => Promise<boolean>
+  deleteMemories?: (deletedList?: readonly string[]) => Promise<boolean>
   readMemories?: () => Promise<string[] | null>
-  writeMemories?: (memories: string[]) => Promise<boolean>
+  writeMemories?: (memories: readonly string[]) => Promise<boolean>
   readMemoriesTrash?: () => Promise<string[] | null>
 }
 
@@ -278,7 +278,7 @@ export function MemorySection({ t }: MemorySectionProps) {
     } catch {}
     if (window.__DSH_INSTRUCTIONS__?.deleteMemories) {
       try {
-        await window.__DSH_INSTRUCTIONS__.deleteMemories()
+        await window.__DSH_INSTRUCTIONS__.deleteMemories(memoriesList)
       } catch {}
     }
     setDeleteConfirmOpen(false)

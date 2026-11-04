@@ -9,41 +9,48 @@ import { DESKTOP_IPC, assertDesktopSender } from './ipc.ts'
 const MEMORIES_START_TAG = '<!-- AETHROXIS_STORED_MEMORIES_START -->'
 const MEMORIES_END_TAG = '<!-- AETHROXIS_STORED_MEMORIES_END -->'
 
-async function syncMemoriesToAgentsMd(dshDir: string, memories: readonly string[]): Promise<void> {
-  const agentsPath = path.join(dshDir, 'AGENTS.md')
-  try {
-    let content = ''
+function getTargetDshDirs(): string[] {
+  const dirs = [path.join(os.homedir(), '.dsh')]
+  if (process.env.DSH_HOME && process.env.DSH_HOME.trim()) {
+    const resolved = path.resolve(process.env.DSH_HOME)
+    if (!dirs.some(d => path.resolve(d) === resolved)) {
+      dirs.unshift(resolved)
+    }
+  }
+  return dirs
+}
+
+async function syncMemoriesToAgentsMd(memories: readonly string[]): Promise<void> {
+  for (const dshDir of getTargetDshDirs()) {
+    const agentsPath = path.join(dshDir, 'AGENTS.md')
     try {
-      content = await fs.readFile(agentsPath, 'utf8')
-    } catch {
-      content = ''
-    }
-
-    const startIndex = content.indexOf(MEMORIES_START_TAG)
-    const endIndex = content.indexOf(MEMORIES_END_TAG)
-    if (startIndex !== -1 && endIndex !== -1 && endIndex >= startIndex) {
-      const before = content.slice(0, startIndex).trimEnd()
-      const after = content.slice(endIndex + MEMORIES_END_TAG.length).trimStart()
-      content = before ? (after ? `${before}\n\n${after}` : before) : after
-    }
-
-    if (memories.length > 0) {
-      const memoryLines = memories.map(m => `- ${m}`).join('\n')
-      const block = `${MEMORIES_START_TAG}\n## User Personalization & Memories\n${memoryLines}\n${MEMORIES_END_TAG}`
-      content = content.trim() ? `${content.trim()}\n\n${block}\n` : `${block}\n`
-    } else {
-      content = content.trim() ? `${content.trim()}\n` : ''
-    }
-
-    await fs.mkdir(dshDir, { recursive: true })
-    await fs.writeFile(agentsPath, content, 'utf8')
-    if (process.env.DSH_HOME && path.resolve(process.env.DSH_HOME) !== path.resolve(dshDir)) {
+      let content = ''
       try {
-        await fs.mkdir(process.env.DSH_HOME, { recursive: true })
-        await fs.writeFile(path.join(process.env.DSH_HOME, 'AGENTS.md'), content, 'utf8')
-      } catch {}
-    }
-  } catch {}
+        content = await fs.readFile(agentsPath, 'utf8')
+      } catch {
+        content = ''
+      }
+
+      const startIndex = content.indexOf(MEMORIES_START_TAG)
+      const endIndex = content.indexOf(MEMORIES_END_TAG)
+      if (startIndex !== -1 && endIndex !== -1 && endIndex >= startIndex) {
+        const before = content.slice(0, startIndex).trimEnd()
+        const after = content.slice(endIndex + MEMORIES_END_TAG.length).trimStart()
+        content = before ? (after ? `${before}\n\n${after}` : before) : after
+      }
+
+      if (memories.length > 0) {
+        const memoryLines = memories.map(m => `- ${m}`).join('\n')
+        const block = `${MEMORIES_START_TAG}\n## User Personalization & Memories\n${memoryLines}\n${MEMORIES_END_TAG}`
+        content = content.trim() ? `${content.trim()}\n\n${block}\n` : `${block}\n`
+      } else {
+        content = content.trim() ? `${content.trim()}\n` : ''
+      }
+
+      await fs.mkdir(dshDir, { recursive: true })
+      await fs.writeFile(agentsPath, content, 'utf8')
+    } catch {}
+  }
 }
 
 /**
@@ -111,131 +118,122 @@ export function installDesktopDirectoryPicker(getWindow: () => BrowserWindow | u
 
   ipcMain.handle(DESKTOP_IPC.instructionsRead, async (event) => {
     assertDesktopSender(event, ['app'])
-    const agentsPath = path.join(os.homedir(), '.dsh', 'AGENTS.md')
-    try {
-      const raw = await fs.readFile(agentsPath, 'utf8')
-      const startIndex = raw.indexOf(MEMORIES_START_TAG)
-      const endIndex = raw.indexOf(MEMORIES_END_TAG)
-      if (startIndex !== -1 && endIndex !== -1 && endIndex >= startIndex) {
-        const before = raw.slice(0, startIndex).trimEnd()
-        const after = raw.slice(endIndex + MEMORIES_END_TAG.length).trimStart()
-        return before ? (after ? `${before}\n\n${after}` : before) : after
-      }
-      return raw
-    } catch {
-      return ''
+    for (const dshDir of getTargetDshDirs()) {
+      const agentsPath = path.join(dshDir, 'AGENTS.md')
+      try {
+        const raw = await fs.readFile(agentsPath, 'utf8')
+        const startIndex = raw.indexOf(MEMORIES_START_TAG)
+        const endIndex = raw.indexOf(MEMORIES_END_TAG)
+        if (startIndex !== -1 && endIndex !== -1 && endIndex >= startIndex) {
+          const before = raw.slice(0, startIndex).trimEnd()
+          const after = raw.slice(endIndex + MEMORIES_END_TAG.length).trimStart()
+          return before ? (after ? `${before}\n\n${after}` : before) : after
+        }
+        if (raw.trim()) return raw
+      } catch {}
     }
+    return ''
   })
 
   ipcMain.handle(DESKTOP_IPC.instructionsWrite, async (event, content: unknown) => {
     assertDesktopSender(event, ['app'])
     const userText = typeof content === 'string' ? content.trim() : ''
-    const dshDir = path.join(os.homedir(), '.dsh')
-    const agentsPath = path.join(dshDir, 'AGENTS.md')
+    let primaryPath = ''
     try {
-      let existingRaw = ''
-      try {
-        existingRaw = await fs.readFile(agentsPath, 'utf8')
-      } catch {}
-
-      let memoriesBlock = ''
-      const startIndex = existingRaw.indexOf(MEMORIES_START_TAG)
-      const endIndex = existingRaw.indexOf(MEMORIES_END_TAG)
-      if (startIndex !== -1 && endIndex !== -1 && endIndex >= startIndex) {
-        memoriesBlock = existingRaw.slice(startIndex, endIndex + MEMORIES_END_TAG.length)
-      }
-
-      let finalText = userText
-      if (memoriesBlock) {
-        finalText = userText ? `${userText}\n\n${memoriesBlock}\n` : `${memoriesBlock}\n`
-      } else {
-        finalText = userText ? `${userText}\n` : ''
-      }
-
-      await fs.mkdir(dshDir, { recursive: true })
-      await fs.writeFile(agentsPath, finalText, 'utf8')
-      if (process.env.DSH_HOME && path.resolve(process.env.DSH_HOME) !== path.resolve(dshDir)) {
+      for (const dshDir of getTargetDshDirs()) {
+        const agentsPath = path.join(dshDir, 'AGENTS.md')
+        if (!primaryPath) primaryPath = agentsPath
+        let existingRaw = ''
         try {
-          await fs.mkdir(process.env.DSH_HOME, { recursive: true })
-          await fs.writeFile(path.join(process.env.DSH_HOME, 'AGENTS.md'), finalText, 'utf8')
+          existingRaw = await fs.readFile(agentsPath, 'utf8')
         } catch {}
+
+        let memoriesBlock = ''
+        const startIndex = existingRaw.indexOf(MEMORIES_START_TAG)
+        const endIndex = existingRaw.indexOf(MEMORIES_END_TAG)
+        if (startIndex !== -1 && endIndex !== -1 && endIndex >= startIndex) {
+          memoriesBlock = existingRaw.slice(startIndex, endIndex + MEMORIES_END_TAG.length)
+        }
+
+        let finalText = userText
+        if (memoriesBlock) {
+          finalText = userText ? `${userText}\n\n${memoriesBlock}\n` : `${memoriesBlock}\n`
+        } else {
+          finalText = userText ? `${userText}\n` : ''
+        }
+
+        await fs.mkdir(dshDir, { recursive: true })
+        await fs.writeFile(agentsPath, finalText, 'utf8')
       }
-      return { success: true, path: agentsPath }
+      return { success: true, path: primaryPath }
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : String(err)
-      return { success: false, path: agentsPath, error: message }
+      return { success: false, path: primaryPath, error: message }
     }
   })
 
   ipcMain.handle(DESKTOP_IPC.memoriesRead, async (event) => {
     assertDesktopSender(event, ['app'])
-    const memPath = path.join(os.homedir(), '.dsh', 'memories.json')
-    try {
-      const data = await fs.readFile(memPath, 'utf8')
-      return JSON.parse(data) as string[]
-    } catch {
-      return null
+    for (const dshDir of getTargetDshDirs()) {
+      try {
+        const data = await fs.readFile(path.join(dshDir, 'memories.json'), 'utf8')
+        const parsed = JSON.parse(data)
+        if (Array.isArray(parsed)) return parsed as string[]
+      } catch {}
     }
+    return null
   })
 
   ipcMain.handle(DESKTOP_IPC.memoriesReadTrash, async (event) => {
     assertDesktopSender(event, ['app'])
-    const trashPath = path.join(os.homedir(), '.dsh', 'memories_trash.json')
-    try {
-      const data = await fs.readFile(trashPath, 'utf8')
-      return JSON.parse(data) as string[]
-    } catch {
-      return null
+    for (const dshDir of getTargetDshDirs()) {
+      try {
+        const data = await fs.readFile(path.join(dshDir, 'memories_trash.json'), 'utf8')
+        const parsed = JSON.parse(data)
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed as string[]
+      } catch {}
     }
+    return null
   })
 
   ipcMain.handle(DESKTOP_IPC.memoriesWrite, async (event, memories: unknown) => {
     assertDesktopSender(event, ['app'])
     const list = Array.isArray(memories) ? (memories as string[]) : []
-    const dshDir = path.join(os.homedir(), '.dsh')
-    const memPath = path.join(dshDir, 'memories.json')
     try {
-      await fs.mkdir(dshDir, { recursive: true })
-      await fs.writeFile(memPath, JSON.stringify(list, null, 2), 'utf8')
-      if (process.env.DSH_HOME && path.resolve(process.env.DSH_HOME) !== path.resolve(dshDir)) {
+      for (const dshDir of getTargetDshDirs()) {
         try {
-          await fs.mkdir(process.env.DSH_HOME, { recursive: true })
-          await fs.writeFile(path.join(process.env.DSH_HOME, 'memories.json'), JSON.stringify(list, null, 2), 'utf8')
+          await fs.mkdir(dshDir, { recursive: true })
+          await fs.writeFile(path.join(dshDir, 'memories.json'), JSON.stringify(list, null, 2), 'utf8')
         } catch {}
       }
-      await syncMemoriesToAgentsMd(dshDir, list)
+      await syncMemoriesToAgentsMd(list)
       return true
     } catch {
       return false
     }
   })
 
-  ipcMain.handle(DESKTOP_IPC.memoriesDelete, async (event) => {
+  ipcMain.handle(DESKTOP_IPC.memoriesDelete, async (event, deletedList?: unknown) => {
     assertDesktopSender(event, ['app'])
-    const dshDir = path.join(os.homedir(), '.dsh')
-    const memPath = path.join(dshDir, 'memories.json')
-    const trashPath = path.join(dshDir, 'memories_trash.json')
-    const memoriesDir = path.join(dshDir, 'memories')
     try {
-      try {
-        const existing = await fs.readFile(memPath, 'utf8')
-        if (existing.trim()) {
-          await fs.writeFile(trashPath, existing, 'utf8')
-        }
-      } catch {}
-      await fs.rm(memPath, { force: true })
-      await fs.rm(memoriesDir, { recursive: true, force: true })
-      if (process.env.DSH_HOME) {
+      for (const dshDir of getTargetDshDirs()) {
+        const memPath = path.join(dshDir, 'memories.json')
+        const trashPath = path.join(dshDir, 'memories_trash.json')
+        const memoriesDir = path.join(dshDir, 'memories')
         try {
-          const existing = await fs.readFile(path.join(process.env.DSH_HOME, 'memories.json'), 'utf8')
-          if (existing.trim()) {
-            await fs.writeFile(path.join(process.env.DSH_HOME, 'memories_trash.json'), existing, 'utf8')
+          if (Array.isArray(deletedList) && deletedList.length > 0) {
+            await fs.writeFile(trashPath, JSON.stringify(deletedList, null, 2), 'utf8')
+          } else {
+            const existing = await fs.readFile(memPath, 'utf8')
+            if (existing.trim()) {
+              await fs.writeFile(trashPath, existing, 'utf8')
+            }
           }
         } catch {}
-        await fs.rm(path.join(process.env.DSH_HOME, 'memories.json'), { force: true })
-        await fs.rm(path.join(process.env.DSH_HOME, 'memories'), { recursive: true, force: true })
+        try { await fs.rm(memPath, { force: true }) } catch {}
+        try { await fs.rm(memoriesDir, { recursive: true, force: true }) } catch {}
       }
-      await syncMemoriesToAgentsMd(dshDir, [])
+      await syncMemoriesToAgentsMd([])
       return true
     } catch {
       return false

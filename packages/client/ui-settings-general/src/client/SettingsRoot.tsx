@@ -29,6 +29,7 @@ import { IconMobilePhone } from './channels/channelIcons.tsx'
 import { StorageSection } from './StorageSection.tsx'
 import { WorktreesSection } from './WorktreesSection.tsx'
 import { MemorySection } from './MemorySection.tsx'
+import { BRAIN_CIRCUIT_D } from './memoryIconData.ts'
 
 const RECOVERY_CONFIRMATION_MS = 2_000
 
@@ -58,28 +59,18 @@ export function IconWorktrees({ size = 20, className }: { readonly size?: number
   )
 }
 
-/** Memory / Personalization AI brain with upward arrow icon matching official design */
-export function IconMemory({ size = 16, className }: { readonly size?: number | undefined; readonly className?: string | undefined }) {
+/** Exact AI Brain Circuit Network vector icon matching VectorStock 24535500 */
+export function IconMemory({ size = 20, className }: { readonly size?: number | undefined; readonly className?: string | undefined }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.35}
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      viewBox="0 0 24 24"
+      fill="currentColor"
       className={className}
       aria-hidden="true"
     >
-      {/* Left hemisphere lobes */}
-      <path d="M 6.8 2.8 C 5.2 1.4 2.2 1.8 1.6 4.6 C 1.2 6.5 2.1 7.6 2.4 8 C 2.1 8.4 1.2 9.5 1.6 11.4 C 2.2 14.2 5.2 14.6 6.8 13.2" />
-      {/* Right hemisphere lobes */}
-      <path d="M 9.2 2.8 C 10.8 1.4 13.8 1.8 14.4 4.6 C 14.8 6.5 13.9 7.6 13.6 8 C 13.9 8.4 14.8 9.5 14.4 11.4 C 13.8 14.2 10.8 14.6 9.2 13.2" />
-      {/* Center up-arrow stem and head */}
-      <path d="M 8 13.5 V 5.5" />
-      <path d="M 5.4 8.2 L 8 5.5 L 10.6 8.2" />
+      <path fillRule="evenodd" clipRule="evenodd" d={BRAIN_CIRCUIT_D} />
     </svg>
   )
 }
@@ -279,7 +270,9 @@ function SidebarSettingsNav({
  */
 export function SettingsRoot(props: SettingsRootComponentProps) {
   const {
-    wide, inSettings, onBack, onOpenSettings, onOpenChannels, channelsActive, reconnect, useConnectionState, useSections, useOnboardingSteps, useSessions, renderSlot, t,
+    wide, inSettings, onBack, onOpenSettings, onOpenChannels,
+    channelsActive, reconnect, useConnectionState, useSections,
+    useOnboardingSteps, useSessions, renderSlot, t,
     useDesktopUpdate, openDesktopUpdate, useStore, actions, useShortcuts,
   } = props
   const { open, activeId } = useStore(state => state)
