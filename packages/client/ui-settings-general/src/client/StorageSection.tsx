@@ -6,15 +6,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  IconCheckOutlineRegular,
   IconChevronDownOutlineRegular,
   IconCloseOutlineRegular,
-  IconCopyOutlineRegular,
   IconDownloadOutlineRegular,
-  IconFolderOpenOutlineRegular,
   IconRefreshOutlineRegular,
   IconTrashOutlineRegular,
-  writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SettingsRootComponentProps } from './shell-contract.ts'
@@ -40,8 +36,6 @@ export function StorageSection({ t, onNavigate, useSessions }: StorageSectionPro
   const [reviewModalOpen, setReviewModalOpen] = useState(false)
   const [clearCacheModalOpen, setClearCacheModalOpen] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const [notification, setNotification] = useState<string | null>(null)
   const [cacheCleared, setCacheCleared] = useState(() => {
     try {
       return localStorage.getItem('dsh_storage_cache_cleared') === 'true'
@@ -82,13 +76,6 @@ export function StorageSection({ t, onNavigate, useSessions }: StorageSectionPro
     document.addEventListener('pointerdown', handlePointerDown)
     return () => { document.removeEventListener('pointerdown', handlePointerDown) }
   }, [])
-
-  // Auto-clear notification after 4 seconds
-  useEffect(() => {
-    if (!notification) return
-    const timer = setTimeout(() => { setNotification(null) }, 4000)
-    return () => clearTimeout(timer)
-  }, [notification])
 
   // Read actual sessions from controller
   const sessions = useSessions ? useSessions(s => s) : undefined
@@ -168,24 +155,7 @@ export function StorageSection({ t, onNavigate, useSessions }: StorageSectionPro
     setRefreshing(true)
     setTimeout(() => {
       setRefreshing(false)
-      setNotification(`${t('storage.refresh')}: ${totalUsedStr}`)
     }, 450)
-  }
-
-  const handleCopyPath = async () => {
-    await writeClipboard(STORAGE_PATH)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-
-  const handleOpenFolder = () => {
-    // If electron IPC is available, request directory open
-    const win = window as unknown as { electron?: { ipcRenderer?: { invoke: (channel: string, ...args: unknown[]) => Promise<unknown> } } }
-    if (win.electron?.ipcRenderer) {
-      win.electron.ipcRenderer.invoke('dsh-desktop:directory-list', STORAGE_PATH).catch(() => {})
-    }
-    handleCopyPath()
-    setNotification(`${t('storage.openFolder')}: ${STORAGE_PATH}`)
   }
 
   const handleDeleteSelected = () => {
@@ -199,7 +169,6 @@ export function StorageSection({ t, onNavigate, useSessions }: StorageSectionPro
       localStorage.setItem('dsh_deleted_archived_sessions', JSON.stringify([...nextDeleted]))
     } catch {}
     setReviewModalOpen(false)
-    setNotification(t('storage.deleteSelected'))
     setSelectedChatIds(new Set())
   }
 
@@ -209,7 +178,6 @@ export function StorageSection({ t, onNavigate, useSessions }: StorageSectionPro
       localStorage.setItem('dsh_storage_cache_cleared', 'true')
     } catch {}
     setClearCacheModalOpen(false)
-    setNotification(t('storage.clearCacheSuccess'))
   }
 
   const handleExportBackup = () => {
@@ -240,10 +208,7 @@ export function StorageSection({ t, onNavigate, useSessions }: StorageSectionPro
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
-      setNotification(t('storage.backupBtn'))
-    } catch {
-      setNotification('Export failed')
-    }
+    } catch {}
   }
 
   return (
@@ -322,39 +287,6 @@ export function StorageSection({ t, onNavigate, useSessions }: StorageSectionPro
           <span className={css.legendSize}>{otherSizeStr}</span>
         </div>
       </div>
-
-      {/* Real on-disk path bar with actions */}
-      <div className={css.pathBox}>
-        <span className={css.pathText} title={STORAGE_PATH}>{STORAGE_PATH}</span>
-        <div className={css.pathActions}>
-          <button
-            type="button"
-            className={`${css.pathBtn} ${copied ? css.pathBtnCopied : ''}`}
-            onClick={handleCopyPath}
-            title={t('storage.copyPath')}
-          >
-            {copied ? <IconCheckOutlineRegular size={12} /> : <IconCopyOutlineRegular size={12} />}
-            <span>{copied ? t('storage.copied') : t('storage.copyPath')}</span>
-          </button>
-          <button
-            type="button"
-            className={css.pathBtn}
-            onClick={handleOpenFolder}
-            title={t('storage.openFolder')}
-          >
-            <IconFolderOpenOutlineRegular size={12} />
-            <span>{t('storage.openFolder')}</span>
-          </button>
-        </div>
-      </div>
-
-      {/* Feedback notice toast */}
-      {notification && (
-        <div className={css.successNotice}>
-          <IconCheckOutlineRegular size={16} />
-          <span>{notification}</span>
-        </div>
-      )}
 
       {/* Cards container */}
       <div className={css.cardsContainer}>
