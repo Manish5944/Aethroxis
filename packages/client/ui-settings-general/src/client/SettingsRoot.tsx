@@ -60,13 +60,23 @@ export function IconWorktrees({ size = 20, className }: { readonly size?: number
 }
 
 /** Exact AI Brain Circuit Network vector icon matching VectorStock 24535500 */
-export function IconMemory({ size = 20, className }: { readonly size?: number | undefined; readonly className?: string | undefined }) {
+export function IconMemory({
+  size = 20,
+  className,
+}: {
+  readonly size?: number | undefined
+  readonly className?: string | undefined
+}) {
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 24 24"
       fill="currentColor"
+      stroke="currentColor"
+      strokeWidth={0.8}
+      strokeLinejoin="round"
+      strokeLinecap="round"
       className={className}
       aria-hidden="true"
     >
