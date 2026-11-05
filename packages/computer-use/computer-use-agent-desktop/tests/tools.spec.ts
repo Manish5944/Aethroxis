@@ -29,7 +29,33 @@ describe('agent-desktop computer-use tools', () => {
     expect(bin.length).toBeGreaterThan(0)
   })
 
-  it('registers in Cordis context and unregisters cleanly on dispose', async () => {
+  it('exports valid plugin shape without default export dropping inject', () => {
+    expect(plugin.name).toBe('computer-use-agent-desktop')
+    expect(plugin.inject).toEqual(['tools', 'systemPrompt'])
+    expect(typeof plugin.apply).toBe('function')
+    expect((plugin as Record<string, unknown>).default).toBeUndefined()
+  })
+
+  it('registers tools in Cordis context without computerUse service', async () => {
+    const ctx = new Context()
+    await ctx.plugin(SystemPrompt)
+    await ctx.plugin(ToolRuntime)
+
+    const fork = ctx.plugin(plugin)
+    await Promise.resolve(fork)
+
+    expect(ctx.tools.get('desktop_snapshot')).toBeDefined()
+    expect(ctx.tools.get('desktop_click')).toBeDefined()
+    expect(ctx.tools.get('desktop_type')).toBeDefined()
+    expect(ctx.tools.get('desktop_press_key')).toBeDefined()
+
+    await fork.dispose()
+
+    expect(ctx.tools.get('desktop_snapshot')).toBeUndefined()
+    expect(ctx.tools.get('desktop_click')).toBeUndefined()
+  })
+
+  it('registers in Cordis context and binds computerUse if available', async () => {
     const ctx = new Context()
     await ctx.plugin(ComputerUseRegistry)
     await ctx.plugin(SystemPrompt)

@@ -13,7 +13,7 @@ import { createDesktopTools } from './tools.ts'
 
 export const name = 'computer-use-agent-desktop'
 
-export const inject = ['computerUse', 'tools', 'systemPrompt']
+export const inject = ['tools', 'systemPrompt']
 
 /** Configuration options for the agent-desktop computer-use plugin. */
 export interface Config {
@@ -40,17 +40,18 @@ THE OBSERVE-ACT-VERIFY LOOP:
 
 /**
  * Mount the native agent-desktop computer-use provider and register desktop tools.
- * @param ctx - Context providing computerUse, tools, and systemPrompt services.
+ * @param ctx - Context providing tools and systemPrompt services.
  * @param config - Plugin configuration options.
  */
-export async function apply(ctx: Context, config: Config = {}): Promise<void> {
+export function apply(ctx: Context, config: Config = {}): void {
   if (config.executablePath) {
     process.env.AGENT_DESKTOP_BIN = config.executablePath
   }
 
-  // Reserve the computer-use slot and register tools within an effect
+  // Reserve the computer-use slot if available and register tools within an effect
   ctx.effect(() => {
-    const unregisterComputerUse = ctx.computerUse.register(ComputerUseProviderName('agent-desktop'))
+    const computerUse = ctx.get('computerUse')
+    const unregisterComputerUse = computerUse?.register(ComputerUseProviderName('agent-desktop'))
 
     const unregisterPrompt = ctx.systemPrompt.section({
       name: 'computer-use:agent-desktop',
@@ -66,9 +67,9 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
         unregister()
       }
       unregisterPrompt()
-      await unregisterComputerUse()
+      if (unregisterComputerUse) {
+        await unregisterComputerUse()
+      }
     }
   }, 'computer-use-agent-desktop.lifecycle')
 }
-
-export default apply
