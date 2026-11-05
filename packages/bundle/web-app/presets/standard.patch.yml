@@ -118,6 +118,10 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
+          - id: computer-use
+            name: '@deepseek-ai/dsh-computer-use'
+          - id: computer-use-agent-desktop
+            name: '@deepseek-ai/dsh-computer-use-agent-desktop'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-plugin-manager
