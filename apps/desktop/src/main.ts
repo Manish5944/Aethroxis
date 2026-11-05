@@ -1387,7 +1387,7 @@ async function main(): Promise<void> {
   }
   openNewWindow = async (): Promise<BrowserWindow | undefined> => {
     if (quitting) return undefined
-    if (mainWindow === undefined || mainWindow.isDestroyed() || !enteredWorkspace) {
+    if (mainWindow === undefined || mainWindow.isDestroyed()) {
       focusPrimaryWindow()
       return mainWindow
     }
@@ -1441,6 +1441,12 @@ async function main(): Promise<void> {
         height: bounds.height,
       })
     }
+    newWindow.once('ready-to-show', () => {
+      if (!newWindow.isDestroyed()) {
+        newWindow.show()
+        newWindow.focus()
+      }
+    })
     await newWindow.loadURL(applicationUrl)
     if (!newWindow.isDestroyed()) {
       newWindow.show()
