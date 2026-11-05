@@ -1,5 +1,5 @@
 /** Product-window preference IPC and native menu interception during physical-key dispatch/recording. */
-import { ipcMain, type BrowserWindow, type IpcMainInvokeEvent, type Input, type MenuItemConstructorOptions, type WebContents } from 'electron'
+import { ipcMain, BrowserWindow, type IpcMainInvokeEvent, type Input, type MenuItemConstructorOptions, type WebContents } from 'electron'
 import { bindingKey, effectiveShortcuts, presentBinding, parseShortcutDefinitions, parseShortcutEdit } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import type { NormalizedBinding, ShortcutConfigSnapshot, ShortcutDefinition, ShortcutPlatform, ShortcutRevision } from '@deepseek-ai/dsh-client-shortcuts/protocol'
 import type { DesktopBrowserLeaseId } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
@@ -24,13 +24,15 @@ export function installDesktopShortcuts(
    * Send a native Edit action to the editor without matching user shortcuts.
    * @param keyCode - edit key.
    * @param modifiers - edit modifiers.
+   * @param target - optional explicit target window.
    */
-  sendEditingKey(keyCode: string, modifiers: Array<'control' | 'shift' | 'alt'>): void
+  sendEditingKey(keyCode: string, modifiers: Array<'control' | 'shift' | 'alt'>, target?: BrowserWindow): void
   /**
    * Send a registered product command to the renderer via shortcutsInput.
    * @param commandId - registered shortcut command ID.
+   * @param target - optional explicit target window.
    */
-  sendMenuCommand(commandId: string): void
+  sendMenuCommand(commandId: string, target?: BrowserWindow): void
   attach(window: BrowserWindow): void
   /**
    * Intercept an approved browser guest's keys until its lease ends.
@@ -76,7 +78,7 @@ export function installDesktopShortcuts(
   }
   const persistence = desktopKeybindings(userData, platform, publish)
   const assertSender = (event: IpcMainInvokeEvent): BrowserWindow => {
-    const window = getWindow()
+    const window = (typeof BrowserWindow.fromWebContents === 'function' ? BrowserWindow.fromWebContents(event.sender as WebContents) : undefined) ?? getWindow()
     if (window === undefined || window.isDestroyed() || event.sender !== window.webContents
       || event.senderFrame !== window.webContents.mainFrame) throw new Error('desktop shortcuts: rejected sender')
     assertDesktopSender(event, ['app'])
@@ -227,8 +229,8 @@ export function installDesktopShortcuts(
   }
 
   return {
-    sendEditingKey(keyCode, modifiers) {
-      const window = getWindow()
+    sendEditingKey(keyCode, modifiers, target) {
+      const window = target ?? getWindow()
       if (window === undefined || window.isDestroyed() || overlayInput(window).blocked) return
       const contents = [...guestInputs].find(([guest, owner]) => owner.window === window && !guest.isDestroyed() && guest.isFocused())?.[0]
         ?? window.webContents
@@ -244,12 +246,14 @@ export function installDesktopShortcuts(
         if (!contents.isDestroyed()) contents.setIgnoreMenuShortcuts(recording)
       }
     },
-    sendMenuCommand(commandId) {
-      const window = getWindow()
+    sendMenuCommand(commandId, target) {
+      const window = target ?? getWindow()
       if (window === undefined || window.isDestroyed() || overlayInput(window).blocked) return
-      if (revision !== undefined) {
-        window.webContents.send(DESKTOP_IPC.shortcutsInput, { kind: 'menu', commandId, revision })
-      }
+      window.webContents.send(DESKTOP_IPC.shortcutsInput, {
+        kind: 'menu',
+        commandId,
+        revision: revision ?? '' as ShortcutRevision,
+      })
     },
     fileMenu: (labels) => {
       const accelerator = closeAccelerator()

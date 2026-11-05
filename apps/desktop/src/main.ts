@@ -1054,7 +1054,7 @@ async function main(): Promise<void> {
         label,
         ...(accelerator === undefined ? {} : { accelerator }),
         click: () => {
-          shortcuts.sendEditingKey(keyCode, modifiers)
+          shortcuts.sendEditingKey(keyCode, modifiers, window)
         },
       })
       const fileItems = (): MenuItemConstructorOptions[] => [
@@ -1065,28 +1065,28 @@ async function main(): Promise<void> {
         {
           label: currentDesktopLocale().messages.newChatMenu,
           accelerator: 'Ctrl+N',
-          click: () => { shortcuts.sendMenuCommand('session.new') },
+          click: () => { shortcuts.sendMenuCommand('session.new', window) },
         },
         {
           label: currentDesktopLocale().messages.newTemporaryChatMenu,
           accelerator: 'Ctrl+Shift+N',
-          click: () => { shortcuts.sendMenuCommand('session.new') },
+          click: () => { shortcuts.sendMenuCommand('session.new', window) },
         },
         {
           label: currentDesktopLocale().messages.newProjectMenu,
-          click: () => { shortcuts.sendMenuCommand('workspace.add') },
+          click: () => { shortcuts.sendMenuCommand('workspace.add', window) },
         },
         { type: 'separator' },
         {
           label: currentDesktopLocale().messages.openFolderMenu,
           accelerator: 'Ctrl+O',
-          click: () => { shortcuts.sendMenuCommand('workspace.add') },
+          click: () => { shortcuts.sendMenuCommand('workspace.add', window) },
         },
         { type: 'separator' },
         {
           label: currentDesktopLocale().messages.closeMenu,
           accelerator: 'Ctrl+W',
-          click: () => { shortcuts.sendMenuCommand('page.close') },
+          click: () => { shortcuts.sendMenuCommand('page.close', window) },
         },
         {
           label: currentDesktopLocale().messages.reloadPageMenu,
@@ -1097,7 +1097,7 @@ async function main(): Promise<void> {
         { type: 'separator' },
         {
           label: currentDesktopLocale().messages.logOutMenu,
-          click: () => { shortcuts.sendMenuCommand('account.logout') },
+          click: () => { void welcomeBackend?.account.signOut(desktopClientMetadata(locale.id)).catch(() => undefined) },
         },
         {
           label: currentDesktopLocale().messages.quitDeepSeekMenu,
@@ -1125,7 +1125,7 @@ async function main(): Promise<void> {
                 label: currentDesktopLocale().messages.settingsMenu,
                 accelerator: 'Ctrl+,',
                 click: () => {
-                  shortcuts.sendMenuCommand('settings.open')
+                  shortcuts.sendMenuCommand('settings.open', window)
                 },
               },
             ]
@@ -1135,41 +1135,41 @@ async function main(): Promise<void> {
                   label: currentDesktopLocale().messages.toggleSidebarMenu,
                   accelerator: 'Ctrl+Shift+S',
                   click: () => {
-                    shortcuts.sendMenuCommand('sidebar.left.toggle')
+                    shortcuts.sendMenuCommand('sidebar.left.toggle', window)
                   },
                 },
                 {
                   label: currentDesktopLocale().messages.toggleBottomPanelMenu,
                   accelerator: 'Ctrl+J',
                   click: () => {
-                    shortcuts.sendMenuCommand('bottom.panel.toggle')
+                    shortcuts.sendMenuCommand('bottom.panel.toggle', window)
                   },
                 },
                 {
                   label: currentDesktopLocale().messages.togglePinnedSummaryMenu,
                   click: () => {
-                    shortcuts.sendMenuCommand('summary.pinned.toggle')
+                    shortcuts.sendMenuCommand('summary.pinned.toggle', window)
                   },
                 },
                 {
                   label: currentDesktopLocale().messages.openTerminalMenu,
                   accelerator: 'Ctrl+`',
                   click: () => {
-                    shortcuts.sendMenuCommand('terminal.new')
+                    shortcuts.sendMenuCommand('terminal.new', window)
                   },
                 },
                 {
                   label: currentDesktopLocale().messages.toggleNavigationPanelMenu,
                   accelerator: 'Ctrl+Shift+E',
                   click: () => {
-                    shortcuts.sendMenuCommand('workspace.files')
+                    shortcuts.sendMenuCommand('workspace.files', window)
                   },
                 },
                 {
                   label: currentDesktopLocale().messages.switchChatAndTabsMenu,
                   accelerator: 'Alt+Ctrl+B',
                   click: () => {
-                    shortcuts.sendMenuCommand('sidebar.right.toggle')
+                    shortcuts.sendMenuCommand('sidebar.right.toggle', window)
                   },
                 },
                 { type: 'separator' },
@@ -1179,12 +1179,12 @@ async function main(): Promise<void> {
                     {
                       label: currentDesktopLocale().messages.browserReloadMenu,
                       accelerator: 'Ctrl+R',
-                      click: () => { mainWindow?.webContents.reload() },
+                      click: () => { window.webContents.reload() },
                     },
                     {
                       label: currentDesktopLocale().messages.browserDevToolsMenu,
                       accelerator: 'Ctrl+Shift+I',
-                      click: () => { mainWindow?.webContents.toggleDevTools() },
+                      click: () => { window.webContents.toggleDevTools() },
                     },
                   ],
                 },
@@ -1192,45 +1192,45 @@ async function main(): Promise<void> {
                 {
                   label: currentDesktopLocale().messages.findMenu,
                   accelerator: 'Ctrl+F',
-                  click: () => { shortcuts.sendEditingKey('F', ['control']) },
+                  click: () => { shortcuts.sendEditingKey('F', ['control'], window) },
                 },
                 { type: 'separator' },
                 {
                   label: currentDesktopLocale().messages.backMenu,
                   accelerator: 'Ctrl+[',
                   click: () => {
-                    if (mainWindow?.webContents.canGoBack()) mainWindow.webContents.goBack()
-                    else shortcuts.sendEditingKey('[', ['control'])
+                    if (window.webContents.canGoBack()) window.webContents.goBack()
+                    else shortcuts.sendEditingKey('[', ['control'], window)
                   },
                 },
                 {
                   label: currentDesktopLocale().messages.forwardMenu,
                   click: () => {
-                    if (mainWindow?.webContents.canGoForward()) mainWindow.webContents.goForward()
-                    else shortcuts.sendEditingKey(']', ['control'])
+                    if (window.webContents.canGoForward()) window.webContents.goForward()
+                    else shortcuts.sendEditingKey(']', ['control'], window)
                   },
                 },
                 { type: 'separator' },
                 {
                   label: currentDesktopLocale().messages.previousSidebarItemMenu,
                   accelerator: 'Alt+Ctrl+[',
-                  click: () => { shortcuts.sendEditingKey('[', ['control', 'alt']) },
+                  click: () => { shortcuts.sendEditingKey('[', ['control', 'alt'], window) },
                 },
                 {
                   label: currentDesktopLocale().messages.nextSidebarItemMenu,
                   accelerator: 'Alt+Ctrl+]',
-                  click: () => { shortcuts.sendEditingKey(']', ['control', 'alt']) },
+                  click: () => { shortcuts.sendEditingKey(']', ['control', 'alt'], window) },
                 },
                 { type: 'separator' },
                 {
                   label: currentDesktopLocale().messages.previousTabMenu,
                   accelerator: 'Ctrl+Shift+[',
-                  click: () => { shortcuts.sendEditingKey('[', ['control', 'shift']) },
+                  click: () => { shortcuts.sendEditingKey('[', ['control', 'shift'], window) },
                 },
                 {
                   label: currentDesktopLocale().messages.nextTabMenu,
                   accelerator: 'Ctrl+Shift+]',
-                  click: () => { shortcuts.sendEditingKey(']', ['control', 'shift']) },
+                  click: () => { shortcuts.sendEditingKey(']', ['control', 'shift'], window) },
                 },
                 { type: 'separator' },
                 {
@@ -1263,7 +1263,7 @@ async function main(): Promise<void> {
                 {
                   label: currentDesktopLocale().messages.keyboardShortcutsMenu,
                   accelerator: 'Ctrl+/',
-                  click: () => { shortcuts.sendMenuCommand('shortcuts.open') },
+                  click: () => { shortcuts.sendMenuCommand('shortcuts.open', window) },
                 },
                 {
                   label: currentDesktopLocale().messages.whatsNewMenu,

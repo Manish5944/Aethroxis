@@ -165,3 +165,30 @@ it('checks the focused browser guest lease before dispatch and retains its embed
     off()
   }
 })
+
+it('invokes menu commands even with mismatched revision and falls back to bottom panel store', () => {
+  const registry = new ShortcutRegistry('desktop', 'windows')
+  const run = vi.fn()
+  registry.register({ id: 'session.new' as ShortcutCommandId, label: () => 'New', aliases: [],
+    defaults: {}, regions: ['page'], modals: [], resolve: () => ({ status: 'handled', run }) })
+  let deliver: (input: DesktopShortcutInput) => void = () => {}
+  const off = installNativeKeyboard(window, { subscribe: (listener) => { deliver = listener; return () => {} }, closeWindow: vi.fn() },
+    registry, () => registry.config.getSnapshot())
+  try {
+    deliver({ kind: 'menu', revision: 'stale' as never, commandId: 'session.new' as ShortcutCommandId })
+    expect(run).toHaveBeenCalledOnce()
+
+    let isOpen = false
+    const toggle = vi.fn(() => { isOpen = !isOpen })
+    ;(window as unknown as { __DSH_BOTTOM_PANEL__?: { toggle(): void; getSnapshot(): { isOpen: boolean } } }).__DSH_BOTTOM_PANEL__ = {
+      toggle,
+      getSnapshot: () => ({ isOpen }),
+    }
+    deliver({ kind: 'menu', revision: 'stale' as never, commandId: 'bottom.panel.toggle' as ShortcutCommandId })
+    expect(toggle).toHaveBeenCalledOnce()
+    expect(isOpen).toBe(true)
+  } finally {
+    delete (window as unknown as { __DSH_BOTTOM_PANEL__?: unknown }).__DSH_BOTTOM_PANEL__
+    off()
+  }
+})

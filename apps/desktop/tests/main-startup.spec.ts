@@ -1000,8 +1000,26 @@ describe('desktop main startup', () => {
       '关闭', '刷新页面', 'separator',
       '退出登录', '退出 Aethroxis',
     ])
+    const fileItems = harness.menu.buildFromTemplate.mock.lastCall![0]
+    ;(fileItems.find(item => item.label === '新建对话')!.click as () => void)()
+    expect(window.webContents.send).toHaveBeenCalledWith(DESKTOP_IPC.shortcutsInput, {
+      kind: 'menu',
+      commandId: 'session.new',
+      revision: '',
+    })
     harness.popup.mock.lastCall![0].callback!()
     await file
+    const view = handler(event, 'view', 48, 34)
+    const viewItems = harness.menu.buildFromTemplate.mock.lastCall![0]
+    const toggleBottom = viewItems.find(item => item.accelerator === 'Ctrl+J')!
+    ;(toggleBottom.click as () => void)()
+    expect(window.webContents.send).toHaveBeenCalledWith(DESKTOP_IPC.shortcutsInput, {
+      kind: 'menu',
+      commandId: 'bottom.panel.toggle',
+      revision: '',
+    })
+    harness.popup.mock.lastCall![0].callback!()
+    await view
   })
 
   it.each(['darwin', 'linux'] as const)('adds the product File menu and standard window commands only on macOS (%s)', async (platform) => {

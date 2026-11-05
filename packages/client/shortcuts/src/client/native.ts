@@ -15,7 +15,7 @@ import type { ShortcutRegistry } from './registry.ts'
 export function installNativeKeyboard(window: Window, keyboard: DesktopKeyboardApi, registry: ShortcutRegistry,
   snapshot: () => ShortcutConfigSnapshot, reset?: () => void): () => void {
   return keyboard.subscribe((input) => {
-    if (input.revision !== snapshot().revision) return
+    if (input.kind !== 'menu' && input.revision !== snapshot().revision) return
     reset?.()
     let target = window.document.activeElement
     while (target?.shadowRoot?.activeElement != null && !target.matches('webview[data-sidebar-browser-frame]')) {
@@ -25,7 +25,17 @@ export function installNativeKeyboard(window: Window, keyboard: DesktopKeyboardA
     const region = target?.closest('.xterm') ? 'terminal' as const
       : target?.matches('input, textarea, select, [contenteditable="true"], [contenteditable=""]') ? 'editable' as const : 'page' as const
     const context = { target, region, modal: top?.dataset.shortcutModal ?? (top === undefined ? null : 'other') }
-    if (input.kind === 'menu') { registry.invoke(input.commandId, context); return }
+    if (input.kind === 'menu') {
+      const bottomPanel = (window as unknown as {
+        __DSH_BOTTOM_PANEL__?: { toggle(cwd?: string): void; getSnapshot(): { isOpen: boolean } }
+      }).__DSH_BOTTOM_PANEL__
+      const beforeIsOpen = input.commandId === 'bottom.panel.toggle' ? bottomPanel?.getSnapshot().isOpen : undefined
+      registry.invoke(input.commandId, context)
+      if (input.commandId === 'bottom.panel.toggle' && bottomPanel !== undefined && bottomPanel.getSnapshot().isOpen === beforeIsOpen) {
+        bottomPanel.toggle()
+      }
+      return
+    }
     if (input.kind === 'keyboard') {
       registry.dispatch({ ...input, composing: false, defaultPrevented: false }, context, () => {})
       return
