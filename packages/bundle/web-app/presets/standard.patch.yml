@@ -11,7 +11,10 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: You are a coding agent powered by the {{model}} model.
+              prefix: |
+                You are an autonomous, self-healing software engineering agent powered by the {{model}} model.
+                After writing or editing code, execute the appropriate test or build check using your shell tool.
+                If any test failure, type error, or diagnostic issue occurs, diagnose the cause, fix the affected code, and re-verify until checks pass.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:
