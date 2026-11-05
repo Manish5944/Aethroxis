@@ -21,6 +21,7 @@ import {
   shell,
   type IpcMainInvokeEvent,
   type MenuItemConstructorOptions,
+  type WebContents,
 } from 'electron'
 import { resolveDesktopPaths } from './paths.ts'
 import { DesktopProjectManager } from './project-manager.ts'
@@ -64,6 +65,7 @@ import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
 
 let focusPrimaryWindow = (): void => {}
+let openNewWindow = async (): Promise<BrowserWindow | undefined> => undefined
 let stopForRecovery = async (): Promise<void> => {}
 let shuttingDown = false
 /**
@@ -345,6 +347,28 @@ async function main(): Promise<void> {
   let workspaceRecovery: Promise<void> | undefined
   let mainWindow: BrowserWindow | undefined
   let welcomeWindow: BrowserWindow | undefined
+  const workspaceWindows = new Set<BrowserWindow>()
+  const findWorkspaceWindow = (sender: WebContents): BrowserWindow | undefined => {
+    if (mainWindow !== undefined && !mainWindow.isDestroyed() && mainWindow.webContents === sender) return mainWindow
+    for (const win of workspaceWindows) {
+      if (!win.isDestroyed() && win.webContents === sender) return win
+    }
+    return undefined
+  }
+  const isWorkspaceWebContents = (webContentsId: number | undefined): boolean => {
+    if (webContentsId === undefined) return false
+    if (mainWindow !== undefined && !mainWindow.isDestroyed() && mainWindow.webContents.id === webContentsId) return true
+    for (const win of workspaceWindows) {
+      if (!win.isDestroyed() && win.webContents.id === webContentsId) return true
+    }
+    return false
+  }
+  const getFocusedOrMainWindow = (): BrowserWindow | undefined => {
+    if (typeof BrowserWindow.getFocusedWindow === 'function') {
+      return BrowserWindow.getFocusedWindow() ?? mainWindow
+    }
+    return mainWindow
+  }
   let enteredWorkspace = false
   // NSIS passes --updated when it launches the application after installation.
   let raiseAfterUpdate = process.platform === 'win32' && process.argv.includes('--updated')
@@ -421,8 +445,9 @@ async function main(): Promise<void> {
   let previousAccountStatus: string | undefined
   const assertProductSender = (event: IpcMainInvokeEvent): void => {
     assertDesktopSender(event, ['app'])
-    if (mainWindow === undefined || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents
-      || event.senderFrame === null || event.senderFrame !== mainWindow.webContents.mainFrame) {
+    const senderWindow = findWorkspaceWindow(event.sender)
+    if (senderWindow === undefined || senderWindow.isDestroyed()
+      || event.senderFrame === null || event.senderFrame !== senderWindow.webContents.mainFrame) {
       throw new Error('dsh desktop: rejected IPC from an unowned renderer')
     }
   }
@@ -684,8 +709,8 @@ async function main(): Promise<void> {
 
   installDesktopDirectoryPicker(() => mainWindow)
   installDesktopEmailChannel()
-  installMicrophonePermissions(session.defaultSession, () => mainWindow?.webContents)
-  const shortcuts = installDesktopShortcuts(() => mainWindow, app.getPath('userData'),
+  installMicrophonePermissions(session.defaultSession, () => getFocusedOrMainWindow()?.webContents)
+  const shortcuts = installDesktopShortcuts(() => getFocusedOrMainWindow(), app.getPath('userData'),
     process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux', () => { refreshApplicationMenu() }, window => updateOverlays.input(window))
   app.on('will-quit', () => { shortcuts.dispose() })
 
@@ -698,7 +723,8 @@ async function main(): Promise<void> {
 
   ipcMain.handle(DESKTOP_IPC.bootFailed, (event, message: unknown) => {
     assertDesktopSender(event, ['app'])
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== event.sender.mainFrame) {
+    const win = findWorkspaceWindow(event.sender)
+    if (win === undefined || event.senderFrame !== event.sender.mainFrame) {
       throw new Error('dsh desktop: rejected startup failure from a non-primary frame')
     }
     if (typeof message !== 'string') throw new Error('dsh desktop: startup failure must be text')
@@ -715,7 +741,7 @@ async function main(): Promise<void> {
   })
 
   session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ['ws://127.0.0.1/*', 'wss://127.0.0.1/*'] }, (details, callback) => {
-    if (hostUrl === undefined || hostCookie === undefined || details.webContentsId !== mainWindow?.webContents.id) {
+    if (hostUrl === undefined || hostCookie === undefined || !isWorkspaceWebContents(details.webContentsId)) {
       callback({})
       return
     }
@@ -728,7 +754,7 @@ async function main(): Promise<void> {
   })
 
   const assertMainApplication = (event: IpcMainInvokeEvent): BrowserWindow => {
-    const owner = mainWindow
+    const owner = findWorkspaceWindow(event.sender) ?? mainWindow
     if (owner === undefined || event.sender !== owner.webContents || event.senderFrame !== owner.webContents.mainFrame
       || !event.senderFrame.url.startsWith('dsh-app://app/')) throw new Error('Rejected Platform command')
     return owner
@@ -749,11 +775,12 @@ async function main(): Promise<void> {
   ipcMain.handle(PLATFORM_IPC.close, (event) => { assertMainApplication(event); platformView.close() })
   // Only the main window may synchronize its palette with the native material.
   ipcMain.on(DESKTOP_IPC.nativeThemeSet, (event, source: unknown) => {
-    if (mainWindow === undefined || event.sender !== mainWindow.webContents) return
+    if (findWorkspaceWindow(event.sender) === undefined) return
     if (source === 'light' || source === 'dark' || source === 'system') nativeTheme.themeSource = source
   })
   ipcMain.handle(DESKTOP_IPC.localeBootstrap, async (event) => {
-    if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame
+    const win = findWorkspaceWindow(event.sender)
+    if (win === undefined || event.senderFrame !== win.webContents.mainFrame
       || new URL(event.senderFrame.url).origin !== new URL(applicationUrl).origin) {
       throw new Error('desktop welcome: rejected locale request from an unowned frame')
     }
@@ -761,8 +788,8 @@ async function main(): Promise<void> {
     return { languages: systemLanguages, preference: await welcomeBackend.readLocalePreference() }
   })
   ipcMain.on(DESKTOP_IPC.localeChanged, (event, next: unknown) => {
-    const window = mainWindow
-    if (window === undefined || event.sender !== window.webContents || event.senderFrame !== window.webContents.mainFrame
+    const window = findWorkspaceWindow(event.sender)
+    if (window === undefined || event.senderFrame !== window.webContents.mainFrame
       || typeof next !== 'string') return
     const current = resolveDesktopStartupLocale(next, systemLanguages)
     if (current.id === locale.id) return
@@ -784,9 +811,8 @@ async function main(): Promise<void> {
     return (await readWelcomeState()).hasApiKey
   })
   ipcMain.on(DESKTOP_IPC.onboardingActive, (event, active: unknown) => {
-    const window = mainWindow
-    if (window === undefined || window.isDestroyed() || event.sender !== window.webContents
-      || event.senderFrame !== window.webContents.mainFrame
+    const window = findWorkspaceWindow(event.sender)
+    if (window === undefined || window.isDestroyed() || event.senderFrame !== window.webContents.mainFrame
       || !event.senderFrame.url.startsWith(`${SCHEME}://app/`) || typeof active !== 'boolean') return
     window.setMinimumSize(active ? 960 : 520, 600)
     if (active) {
@@ -1018,12 +1044,11 @@ async function main(): Promise<void> {
   if (process.platform === 'win32') {
     ipcMain.handle(DESKTOP_IPC.windowsMenu, (event, name: unknown, x: unknown, y: unknown) => {
       assertDesktopSender(event, ['app'])
-      if (mainWindow === undefined || event.sender !== mainWindow.webContents
-        || event.senderFrame !== mainWindow.webContents.mainFrame) throw new Error('desktop menu: rejected sender')
+      const window = findWorkspaceWindow(event.sender)
+      if (window === undefined || event.senderFrame !== window.webContents.mainFrame) throw new Error('desktop menu: rejected sender')
       if ((name !== 'application' && name !== 'file' && name !== 'edit' && name !== 'view' && name !== 'help')
         || typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)
         || x < 0 || y < 0 || x > 100_000 || y > 100_000) throw new Error('desktop menu: invalid popup request')
-      const window = mainWindow
       // Editor-owned history listens to key events rather than Chromium's native undo stack.
       const editItem = (label: string, keyCode: string, modifiers: Array<'control'>, accelerator?: string): MenuItemConstructorOptions => ({
         label,
@@ -1035,7 +1060,7 @@ async function main(): Promise<void> {
       const fileItems = (): MenuItemConstructorOptions[] => [
         {
           label: currentDesktopLocale().messages.newWindowMenu,
-          click: () => { focusPrimaryWindow() },
+          click: () => { void openNewWindow() },
         },
         {
           label: currentDesktopLocale().messages.newChatMenu,
@@ -1067,7 +1092,7 @@ async function main(): Promise<void> {
           label: currentDesktopLocale().messages.reloadPageMenu,
           accelerator: 'Ctrl+R',
           role: 'reload',
-          click: () => { mainWindow?.webContents.reload() },
+          click: () => { window.webContents.reload() },
         },
         { type: 'separator' },
         {
@@ -1104,186 +1129,186 @@ async function main(): Promise<void> {
                 },
               },
             ]
-          : name === 'view'
-            ? [
-              {
-                label: currentDesktopLocale().messages.toggleSidebarMenu,
-                accelerator: 'Ctrl+Shift+S',
-                click: () => {
-                  shortcuts.sendMenuCommand('sidebar.left.toggle')
-                },
-              },
-              {
-                label: currentDesktopLocale().messages.toggleBottomPanelMenu,
-                accelerator: 'Ctrl+J',
-                click: () => {
-                  shortcuts.sendMenuCommand('bottom.panel.toggle')
-                },
-              },
-              {
-                label: currentDesktopLocale().messages.togglePinnedSummaryMenu,
-                click: () => {
-                  shortcuts.sendMenuCommand('summary.pinned.toggle')
-                },
-              },
-              {
-                label: currentDesktopLocale().messages.openTerminalMenu,
-                accelerator: 'Ctrl+`',
-                click: () => {
-                  shortcuts.sendMenuCommand('terminal.new')
-                },
-              },
-              {
-                label: currentDesktopLocale().messages.toggleNavigationPanelMenu,
-                accelerator: 'Ctrl+Shift+E',
-                click: () => {
-                  shortcuts.sendMenuCommand('workspace.files')
-                },
-              },
-              {
-                label: currentDesktopLocale().messages.switchChatAndTabsMenu,
-                accelerator: 'Alt+Ctrl+B',
-                click: () => {
-                  shortcuts.sendMenuCommand('sidebar.right.toggle')
-                },
-              },
-              { type: 'separator' },
-              {
-                label: currentDesktopLocale().messages.browserMenu,
-                submenu: [
-                  {
-                    label: currentDesktopLocale().messages.browserReloadMenu,
-                    accelerator: 'Ctrl+R',
-                    click: () => { mainWindow?.webContents.reload() },
+            : name === 'view'
+              ? [
+                {
+                  label: currentDesktopLocale().messages.toggleSidebarMenu,
+                  accelerator: 'Ctrl+Shift+S',
+                  click: () => {
+                    shortcuts.sendMenuCommand('sidebar.left.toggle')
                   },
-                  {
-                    label: currentDesktopLocale().messages.browserDevToolsMenu,
-                    accelerator: 'Ctrl+Shift+I',
-                    click: () => { mainWindow?.webContents.toggleDevTools() },
+                },
+                {
+                  label: currentDesktopLocale().messages.toggleBottomPanelMenu,
+                  accelerator: 'Ctrl+J',
+                  click: () => {
+                    shortcuts.sendMenuCommand('bottom.panel.toggle')
                   },
-                ],
-              },
-              { type: 'separator' },
-              {
-                label: currentDesktopLocale().messages.findMenu,
-                accelerator: 'Ctrl+F',
-                click: () => { shortcuts.sendEditingKey('F', ['control']) },
-              },
-              { type: 'separator' },
-              {
-                label: currentDesktopLocale().messages.backMenu,
-                accelerator: 'Ctrl+[',
-                click: () => {
-                  if (mainWindow?.webContents.canGoBack()) mainWindow.webContents.goBack()
-                  else shortcuts.sendEditingKey('[', ['control'])
                 },
-              },
-              {
-                label: currentDesktopLocale().messages.forwardMenu,
-                click: () => {
-                  if (mainWindow?.webContents.canGoForward()) mainWindow.webContents.goForward()
-                  else shortcuts.sendEditingKey(']', ['control'])
+                {
+                  label: currentDesktopLocale().messages.togglePinnedSummaryMenu,
+                  click: () => {
+                    shortcuts.sendMenuCommand('summary.pinned.toggle')
+                  },
                 },
-              },
-              { type: 'separator' },
-              {
-                label: currentDesktopLocale().messages.previousSidebarItemMenu,
-                accelerator: 'Alt+Ctrl+[',
-                click: () => { shortcuts.sendEditingKey('[', ['control', 'alt']) },
-              },
-              {
-                label: currentDesktopLocale().messages.nextSidebarItemMenu,
-                accelerator: 'Alt+Ctrl+]',
-                click: () => { shortcuts.sendEditingKey(']', ['control', 'alt']) },
-              },
-              { type: 'separator' },
-              {
-                label: currentDesktopLocale().messages.previousTabMenu,
-                accelerator: 'Ctrl+Shift+[',
-                click: () => { shortcuts.sendEditingKey('[', ['control', 'shift']) },
-              },
-              {
-                label: currentDesktopLocale().messages.nextTabMenu,
-                accelerator: 'Ctrl+Shift+]',
-                click: () => { shortcuts.sendEditingKey(']', ['control', 'shift']) },
-              },
-              { type: 'separator' },
-              {
-                label: currentDesktopLocale().messages.zoomInMenu,
-                accelerator: 'Ctrl+Shift+=',
-                role: 'zoomIn',
-              },
-              {
-                label: currentDesktopLocale().messages.zoomOutMenu,
-                accelerator: 'Ctrl+-',
-                role: 'zoomOut',
-              },
-              {
-                label: currentDesktopLocale().messages.actualSizeMenu,
-                accelerator: 'Ctrl+0',
-                role: 'resetZoom',
-              },
-              { type: 'separator' },
-              {
-                label: currentDesktopLocale().messages.toggleFullScreenMenu,
-                accelerator: 'F11',
-                role: 'togglefullscreen',
-              },
-            ]
-            : [
-              {
-                label: currentDesktopLocale().messages.documentationMenu,
-                click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness#readme') },
-              },
-              {
-                label: currentDesktopLocale().messages.keyboardShortcutsMenu,
-                accelerator: 'Ctrl+/',
-                click: () => { shortcuts.sendMenuCommand('shortcuts.open') },
-              },
-              {
-                label: currentDesktopLocale().messages.whatsNewMenu,
-                click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness/releases') },
-              },
-              { type: 'separator' },
-              {
-                label: currentDesktopLocale().messages.troubleshootingMenu,
-                click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness/issues') },
-              },
-              {
-                label: currentDesktopLocale().messages.systemStatusMenu,
-                click: () => { void shell.openExternal('https://status.deepseek.com') },
-              },
-              { type: 'separator' },
-              {
-                label: currentDesktopLocale().messages.taskManagerMenu,
-                click: () => {
-                  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.openDevTools()
+                {
+                  label: currentDesktopLocale().messages.openTerminalMenu,
+                  accelerator: 'Ctrl+`',
+                  click: () => {
+                    shortcuts.sendMenuCommand('terminal.new')
+                  },
                 },
-              },
-              {
-                label: currentDesktopLocale().messages.startPerformanceTraceMenu,
-                click: () => {
-                  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.openDevTools({ mode: 'detach' })
+                {
+                  label: currentDesktopLocale().messages.toggleNavigationPanelMenu,
+                  accelerator: 'Ctrl+Shift+E',
+                  click: () => {
+                    shortcuts.sendMenuCommand('workspace.files')
+                  },
                 },
-              },
-              { type: 'separator' },
-              {
-                label: currentDesktopLocale().messages.checkUpdatesMenu,
-                click: () => { void openUpdatePrompt(true) },
-              },
-              {
-                label: currentDesktopLocale().messages.aboutMenu,
-                click: () => { void showAbout().catch((error: unknown) => { console.error(error) }) },
-              },
-            ]
-      const zoom = mainWindow.webContents.getZoomFactor()
+                {
+                  label: currentDesktopLocale().messages.switchChatAndTabsMenu,
+                  accelerator: 'Alt+Ctrl+B',
+                  click: () => {
+                    shortcuts.sendMenuCommand('sidebar.right.toggle')
+                  },
+                },
+                { type: 'separator' },
+                {
+                  label: currentDesktopLocale().messages.browserMenu,
+                  submenu: [
+                    {
+                      label: currentDesktopLocale().messages.browserReloadMenu,
+                      accelerator: 'Ctrl+R',
+                      click: () => { mainWindow?.webContents.reload() },
+                    },
+                    {
+                      label: currentDesktopLocale().messages.browserDevToolsMenu,
+                      accelerator: 'Ctrl+Shift+I',
+                      click: () => { mainWindow?.webContents.toggleDevTools() },
+                    },
+                  ],
+                },
+                { type: 'separator' },
+                {
+                  label: currentDesktopLocale().messages.findMenu,
+                  accelerator: 'Ctrl+F',
+                  click: () => { shortcuts.sendEditingKey('F', ['control']) },
+                },
+                { type: 'separator' },
+                {
+                  label: currentDesktopLocale().messages.backMenu,
+                  accelerator: 'Ctrl+[',
+                  click: () => {
+                    if (mainWindow?.webContents.canGoBack()) mainWindow.webContents.goBack()
+                    else shortcuts.sendEditingKey('[', ['control'])
+                  },
+                },
+                {
+                  label: currentDesktopLocale().messages.forwardMenu,
+                  click: () => {
+                    if (mainWindow?.webContents.canGoForward()) mainWindow.webContents.goForward()
+                    else shortcuts.sendEditingKey(']', ['control'])
+                  },
+                },
+                { type: 'separator' },
+                {
+                  label: currentDesktopLocale().messages.previousSidebarItemMenu,
+                  accelerator: 'Alt+Ctrl+[',
+                  click: () => { shortcuts.sendEditingKey('[', ['control', 'alt']) },
+                },
+                {
+                  label: currentDesktopLocale().messages.nextSidebarItemMenu,
+                  accelerator: 'Alt+Ctrl+]',
+                  click: () => { shortcuts.sendEditingKey(']', ['control', 'alt']) },
+                },
+                { type: 'separator' },
+                {
+                  label: currentDesktopLocale().messages.previousTabMenu,
+                  accelerator: 'Ctrl+Shift+[',
+                  click: () => { shortcuts.sendEditingKey('[', ['control', 'shift']) },
+                },
+                {
+                  label: currentDesktopLocale().messages.nextTabMenu,
+                  accelerator: 'Ctrl+Shift+]',
+                  click: () => { shortcuts.sendEditingKey(']', ['control', 'shift']) },
+                },
+                { type: 'separator' },
+                {
+                  label: currentDesktopLocale().messages.zoomInMenu,
+                  accelerator: 'Ctrl+Shift+=',
+                  role: 'zoomIn',
+                },
+                {
+                  label: currentDesktopLocale().messages.zoomOutMenu,
+                  accelerator: 'Ctrl+-',
+                  role: 'zoomOut',
+                },
+                {
+                  label: currentDesktopLocale().messages.actualSizeMenu,
+                  accelerator: 'Ctrl+0',
+                  role: 'resetZoom',
+                },
+                { type: 'separator' },
+                {
+                  label: currentDesktopLocale().messages.toggleFullScreenMenu,
+                  accelerator: 'F11',
+                  role: 'togglefullscreen',
+                },
+              ]
+              : [
+                {
+                  label: currentDesktopLocale().messages.documentationMenu,
+                  click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness#readme') },
+                },
+                {
+                  label: currentDesktopLocale().messages.keyboardShortcutsMenu,
+                  accelerator: 'Ctrl+/',
+                  click: () => { shortcuts.sendMenuCommand('shortcuts.open') },
+                },
+                {
+                  label: currentDesktopLocale().messages.whatsNewMenu,
+                  click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness/releases') },
+                },
+                { type: 'separator' },
+                {
+                  label: currentDesktopLocale().messages.troubleshootingMenu,
+                  click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness/issues') },
+                },
+                {
+                  label: currentDesktopLocale().messages.systemStatusMenu,
+                  click: () => { void shell.openExternal('https://status.deepseek.com') },
+                },
+                { type: 'separator' },
+                {
+                  label: currentDesktopLocale().messages.taskManagerMenu,
+                  click: () => {
+                    if (!window.isDestroyed()) window.webContents.openDevTools()
+                  },
+                },
+                {
+                  label: currentDesktopLocale().messages.startPerformanceTraceMenu,
+                  click: () => {
+                    if (!window.isDestroyed()) window.webContents.openDevTools({ mode: 'detach' })
+                  },
+                },
+                { type: 'separator' },
+                {
+                  label: currentDesktopLocale().messages.checkUpdatesMenu,
+                  click: () => { void openUpdatePrompt(true) },
+                },
+                {
+                  label: currentDesktopLocale().messages.aboutMenu,
+                  click: () => { void showAbout().catch((error: unknown) => { console.error(error) }) },
+                },
+              ]
+      const zoom = window.webContents.getZoomFactor()
       return new Promise<void>((resolve) => {
         Menu.buildFromTemplate(items).popup({ window, x: Math.round(x * zoom), y: Math.round(y * zoom), callback: resolve })
       })
     })
     ipcMain.on(DESKTOP_IPC.windowsAppearance, (event, language: unknown, color: unknown, symbolColor: unknown) => {
-      if (mainWindow === undefined || event.sender !== mainWindow.webContents
-        || event.senderFrame !== mainWindow.webContents.mainFrame) return
+      const window = findWorkspaceWindow(event.sender)
+      if (window === undefined || event.senderFrame !== window.webContents.mainFrame) return
       if (!event.senderFrame.url.startsWith(`${SCHEME}://app/`)) return
       if (typeof language === 'string' && /^[a-zA-Z]+(?:-[a-zA-Z0-9]+)*$/u.test(language)) {
         windowsLanguage = language
@@ -1291,7 +1316,7 @@ async function main(): Promise<void> {
       // Empty colors precede client stylesheet installation; only CSS color values cross IPC.
       const validColor = (value: unknown): value is string => typeof value === 'string'
         && /^(?:#[\da-f]{3,8}|rgba?\([\d.,%\s]+\))$/iu.test(value)
-      if (validColor(color) && validColor(symbolColor)) mainWindow.setTitleBarOverlay({ color, symbolColor })
+      if (validColor(color) && validColor(symbolColor)) window.setTitleBarOverlay({ color, symbolColor })
     })
   }
 
@@ -1307,12 +1332,17 @@ async function main(): Promise<void> {
   const createMainWindow = (): BrowserWindow => {
     const window = createWindow(appPreload, false, true)
     mainWindow = window
+    workspaceWindows.add(window)
     browserGuests.bind(window, (guest, name) => shortcuts.attachGuest(window, guest, name))
     shortcuts.attach(window)
     window.on('focus', automaticCheck)
     // Closing hides: the page and the Host keep running, and the next show resumes the same document.
     window.on('close', (event) => {
       if (quitting || shellInstallerOwnsQuit || sessionEnding) return
+      if (workspaceWindows.size > 1 && window !== mainWindow) {
+        workspaceWindows.delete(window)
+        return
+      }
       event.preventDefault()
       if (updateDialog.isOpen) { updateDialog.focus(); return }
       const hide = (): void => {
@@ -1331,7 +1361,10 @@ async function main(): Promise<void> {
       window.on('focus', () => { sessionEnding = false })
       window.on('show', () => { sessionEnding = false })
     }
-    window.on('closed', () => { if (mainWindow === window) mainWindow = undefined })
+    window.on('closed', () => {
+      workspaceWindows.delete(window)
+      if (mainWindow === window) mainWindow = workspaceWindows.values().next().value
+    })
     window.webContents.on('console-message', (details) => {
       if (details.level !== 'error') return
       rendererConsole.push(`${details.sourceId}:${String(details.lineNumber)} ${details.message}`)
@@ -1351,6 +1384,69 @@ async function main(): Promise<void> {
       }
     })
     return window
+  }
+  openNewWindow = async (): Promise<BrowserWindow | undefined> => {
+    if (quitting) return undefined
+    if (mainWindow === undefined || mainWindow.isDestroyed() || !enteredWorkspace) {
+      focusPrimaryWindow()
+      return mainWindow
+    }
+    const newWindow = createWindow(appPreload, false, true)
+    workspaceWindows.add(newWindow)
+    browserGuests.bind(newWindow, (guest, name) => shortcuts.attachGuest(newWindow, guest, name))
+    shortcuts.attach(newWindow)
+    newWindow.on('focus', automaticCheck)
+    newWindow.on('close', (event) => {
+      if (quitting || shellInstallerOwnsQuit || sessionEnding) return
+      if (workspaceWindows.size > 1) {
+        workspaceWindows.delete(newWindow)
+        return
+      }
+      event.preventDefault()
+      if (updateDialog.isOpen) { updateDialog.focus(); return }
+      const hide = (): void => {
+        if (!quitting && !shellInstallerOwnsQuit && !sessionEnding && !newWindow.isDestroyed()) hideMainWindow(newWindow)
+      }
+      if (backgroundNotice === undefined) hide()
+      else backgroundNotice.close(hide)
+    })
+    newWindow.on('closed', () => {
+      workspaceWindows.delete(newWindow)
+      if (mainWindow === newWindow) mainWindow = workspaceWindows.values().next().value
+    })
+    newWindow.webContents.on('console-message', (details) => {
+      if (details.level !== 'error') return
+      rendererConsole.push(`${details.sourceId}:${String(details.lineNumber)} ${details.message}`)
+    })
+    newWindow.webContents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
+      if (isMainFrame && code !== -3 && !quitting && !newWindow.isDestroyed()) {
+        reportFatal(new Error(`Desktop page failed to load: ${url} (${String(code)}: ${description})`), 'renderer')
+      }
+    })
+    newWindow.webContents.on('preload-error', (_event, _path, error) => {
+      if (!quitting && !newWindow.isDestroyed()) reportFatal(error, 'renderer')
+    })
+    newWindow.webContents.on('render-process-gone', (_event, details) => {
+      if (!quitting && !newWindow.isDestroyed() && details.reason !== 'clean-exit') {
+        reportFatal(new Error(`Desktop renderer exited: ${details.reason}`), 'renderer')
+      }
+    })
+    const currentWindow = getFocusedOrMainWindow()
+    if (currentWindow !== undefined && !currentWindow.isDestroyed()) {
+      const bounds = currentWindow.getBounds()
+      newWindow.setBounds({
+        x: bounds.x + 30,
+        y: bounds.y + 30,
+        width: bounds.width,
+        height: bounds.height,
+      })
+    }
+    await newWindow.loadURL(applicationUrl)
+    if (!newWindow.isDestroyed()) {
+      newWindow.show()
+      newWindow.focus()
+    }
+    return newWindow
   }
   const enterWorkspace = async ({ activate = true }: { activate?: boolean } = {}): Promise<void> => {
     if (quitting) return
@@ -1489,7 +1585,9 @@ async function main(): Promise<void> {
     tray?.dispose()
     stopAccount?.()
     if (welcomeWindow !== undefined && !welcomeWindow.isDestroyed()) welcomeWindow.hide()
-    if (mainWindow !== undefined && !mainWindow.isDestroyed()) mainWindow.hide()
+    for (const win of workspaceWindows) {
+      if (!win.isDestroyed()) win.hide()
+    }
     updateSchedule.dispose()
     updateDialog.dispose()
     mandatoryUI?.dispose()
