@@ -4,18 +4,79 @@ import {
   loadPlatformCredentials,
   PLATFORM_CREDENTIALS_STORAGE_KEY,
   removePlatformCredential,
+  resolvePlatformAuthSchema,
   resolvePlatformDocInfo,
   savePlatformCredential,
+  verifyPlatformConnection,
 } from '../src/client/platform-credentials-store.ts'
 import { resolvePlatformStarterPrompt, type PlatformCatalogItem } from '../src/client/platforms-catalog.ts'
 
-describe('Platform Credentials Store and Documentation Resolver', () => {
+describe('Platform Credentials Store and Activepieces-Style Authentication', () => {
   beforeEach(() => {
     localStorage.clear()
   })
 
   afterEach(() => {
     localStorage.clear()
+  })
+
+  it('resolves authentic multi-field authentication schemas modeled on Activepieces', () => {
+    const ghSchema = resolvePlatformAuthSchema('github')
+    expect(ghSchema.title).toBe('GitHub Personal Access Token')
+    expect(ghSchema.fields).toHaveLength(2)
+    expect(ghSchema.fields[0]?.key).toBe('token')
+    expect(ghSchema.fields[0]?.required).toBe(true)
+    expect(ghSchema.fields[0]?.type).toBe('password')
+
+    const pgSchema = resolvePlatformAuthSchema('postgresql')
+    expect(pgSchema.title).toBe('PostgreSQL Database Connection')
+    const keys = pgSchema.fields.map(f => f.key)
+    expect(keys).toEqual(['host', 'port', 'database', 'user', 'password', 'ssl'])
+
+    const awsSchema = resolvePlatformAuthSchema('aws')
+    expect(awsSchema.title).toBe('AWS IAM Credentials')
+    expect(awsSchema.fields.map(f => f.key)).toEqual(['accessKeyId', 'secretAccessKey', 'region'])
+
+    const dockerSchema = resolvePlatformAuthSchema('docker')
+    expect(dockerSchema.title).toBe('Docker Daemon Connection')
+    expect(dockerSchema.fields[0]?.key).toBe('host')
+
+    const k8sSchema = resolvePlatformAuthSchema('kubernetes')
+    expect(k8sSchema.title).toBe('Kubernetes Cluster Access')
+    expect(k8sSchema.fields.find(f => f.key === 'token')?.required).toBe(true)
+  })
+
+  it('validates and verifies credentials with schema checking and simulation', async () => {
+    // Missing required field
+    const invalidResult = await verifyPlatformConnection('postgresql', {
+      host: 'localhost',
+      port: '5432',
+      // missing database, user, password
+    })
+    expect(invalidResult.ok).toBe(false)
+    expect(invalidResult.error).toContain('is required')
+
+    // Invalid port
+    const badPortResult = await verifyPlatformConnection('postgresql', {
+      host: 'localhost',
+      port: '999999',
+      database: 'test',
+      user: 'admin',
+      password: 'secret_password',
+    })
+    expect(badPortResult.ok).toBe(false)
+    expect(badPortResult.error).toContain('valid port number')
+
+    // Valid postgres credentials
+    const validResult = await verifyPlatformConnection('postgresql', {
+      host: 'localhost',
+      port: '5432',
+      database: 'app_production',
+      user: 'postgres',
+      password: 'mypassword123',
+    })
+    expect(validResult.ok).toBe(true)
+    expect(validResult.error).toBeUndefined()
   })
 
   it('resolves curated documentation links and instructions for known platforms', () => {
@@ -29,51 +90,31 @@ describe('Platform Credentials Store and Documentation Resolver', () => {
     }
     const info = resolvePlatformDocInfo(githubItem)
     expect(info.docUrl).toBe('https://github.com/settings/tokens')
-    expect(info.docLabel).toBe('GitHub Personal Access Tokens')
-    expect(info.primaryLabel).toBe('Personal Access Token / API Key')
-    expect(info.hasSecondary).toBe(false)
-  })
-
-  it('resolves specialized labels and secondary fields for BaaS platforms', () => {
-    const supabaseItem: PlatformCatalogItem = {
-      id: 'supabase',
-      name: 'Supabase',
-      category: 'Backend-as-a-Service (BaaS)',
-      url: 'https://supabase.com',
-      description: 'Firebase alternative',
-      iconUri: 'data:image/svg+xml;utf8,<svg/>',
-    }
-    const info = resolvePlatformDocInfo(supabaseItem)
-    expect(info.primaryLabel).toBe('API Key / Secret Token')
+    expect(info.docLabel).toBe('GitHub Official Documentation')
+    expect(info.primaryLabel).toBe('Personal Access Token')
     expect(info.hasSecondary).toBe(true)
-    expect(info.secondaryLabel).toBe('Project URL / Instance Endpoint')
   })
 
-  it('resolves database connection string for Database Systems', () => {
-    const dbItem: PlatformCatalogItem = {
-      id: 'postgresql',
-      name: 'PostgreSQL',
-      category: 'Database Systems',
-      url: 'https://www.postgresql.org',
-      description: 'Relational DB',
-      iconUri: 'data:image/svg+xml;utf8,<svg/>',
-    }
-    const info = resolvePlatformDocInfo(dbItem)
-    expect(info.primaryLabel).toBe('Connection URI / Connection String')
-    expect(info.hasSecondary).toBe(false)
-  })
-
-  it('saves, retrieves, and deletes platform credentials in localStorage', () => {
+  it('saves, retrieves, and deletes structured multi-field platform credentials in localStorage', () => {
     expect(loadPlatformCredentials()).toEqual({})
 
-    savePlatformCredential('github', {
-      apiKey: 'ghp_secret_token_12345',
+    savePlatformCredential('postgresql', {
+      fields: {
+        host: 'db.production.internal',
+        port: '5432',
+        database: 'main',
+        user: 'service',
+        password: 'secure_password_abc',
+        ssl: 'require',
+      },
     })
 
     const loaded1 = loadPlatformCredentials()
-    expect(loaded1['github']?.apiKey).toBe('ghp_secret_token_12345')
-    expect(loaded1['github']?.secondaryKey).toBeUndefined()
-    expect(typeof loaded1['github']?.connectedAt).toBe('number')
+    expect(loaded1['postgresql']?.fields?.['host']).toBe('db.production.internal')
+    expect(loaded1['postgresql']?.fields?.['database']).toBe('main')
+    expect(loaded1['postgresql']?.fields?.['user']).toBe('service')
+    expect(loaded1['postgresql']?.apiKey).toBe('secure_password_abc')
+    expect(typeof loaded1['postgresql']?.connectedAt).toBe('number')
 
     savePlatformCredential('supabase', {
       apiKey: 'eyJhbGciOi...',
@@ -84,9 +125,9 @@ describe('Platform Credentials Store and Documentation Resolver', () => {
     expect(loaded2['supabase']?.apiKey).toBe('eyJhbGciOi...')
     expect(loaded2['supabase']?.secondaryKey).toBe('https://project.supabase.co')
 
-    removePlatformCredential('github')
+    removePlatformCredential('postgresql')
     const loaded3 = loadPlatformCredentials()
-    expect(loaded3['github']).toBeUndefined()
+    expect(loaded3['postgresql']).toBeUndefined()
     expect(loaded3['supabase']?.apiKey).toBe('eyJhbGciOi...')
   })
 
@@ -96,52 +137,52 @@ describe('Platform Credentials Store and Documentation Resolver', () => {
   })
 
   it('resolves tailored starter prompts for platforms and fallbacks', () => {
-    const outlookItem: PlatformCatalogItem = {
-      id: 'outlook',
-      name: 'Outlook Email',
-      category: 'Communication & Email',
-      url: 'https://outlook.live.com',
-      description: 'Email',
+    const dockerItem: PlatformCatalogItem = {
+      id: 'docker',
+      name: 'Docker',
+      category: 'Hosting & Infrastructure',
+      url: 'https://www.docker.com',
+      description: 'Containerization',
       iconUri: 'data:image/svg+xml;utf8,<svg/>',
     }
-    expect(resolvePlatformStarterPrompt(outlookItem)).toBe(
-      'Summarize the most recent thread with procurement and pull the exact questions they asked so I can answer cleanly',
+    expect(resolvePlatformStarterPrompt(dockerItem)).toBe(
+      'Inspect local running containers, check Dockerfile configuration, and optimize image builds',
     )
 
-    const renderItem: PlatformCatalogItem = {
-      id: 'render',
-      name: 'Render',
+    const k8sItem: PlatformCatalogItem = {
+      id: 'kubernetes',
+      name: 'Kubernetes',
+      category: 'Hosting & Infrastructure',
+      url: 'https://kubernetes.io',
+      description: 'Cluster orchestration',
+      iconUri: 'data:image/svg+xml;utf8,<svg/>',
+    }
+    expect(resolvePlatformStarterPrompt(k8sItem)).toBe(
+      'Check cluster pod statuses, inspect deployment manifests, and view container logs',
+    )
+
+    const bitbucketItem: PlatformCatalogItem = {
+      id: 'bitbucket',
+      name: 'Bitbucket',
       category: 'Developer Tools & Coding',
-      url: 'https://render.com',
-      description: 'Cloud hosting',
+      url: 'https://bitbucket.org',
+      description: 'Git repos',
       iconUri: 'data:image/svg+xml;utf8,<svg/>',
     }
-    expect(resolvePlatformStarterPrompt(renderItem)).toBe(
-      'Check service health and recent deployment logs for my web service',
+    expect(resolvePlatformStarterPrompt(bitbucketItem)).toBe(
+      'List active pull requests, check Bitbucket Pipelines build status, and review repository commits',
     )
 
-    const githubItem: PlatformCatalogItem = {
-      id: 'github',
-      name: 'GitHub',
+    const openaiItem: PlatformCatalogItem = {
+      id: 'openai',
+      name: 'OpenAI',
       category: 'Developer Tools & Coding',
-      url: 'https://github.com',
-      description: 'Code and PRs',
+      url: 'https://openai.com',
+      description: 'GPT models',
       iconUri: 'data:image/svg+xml;utf8,<svg/>',
     }
-    expect(resolvePlatformStarterPrompt(githubItem)).toBe(
-      'Review open pull requests assigned to me and inspect the latest CI run failures',
-    )
-
-    const fallbackItem: PlatformCatalogItem = {
-      id: 'unknown-db',
-      name: 'Custom DB',
-      category: 'Database Systems',
-      url: 'https://example.com',
-      description: 'A database',
-      iconUri: 'data:image/svg+xml;utf8,<svg/>',
-    }
-    expect(resolvePlatformStarterPrompt(fallbackItem)).toBe(
-      'Inspect database schema tables, monitor query performance, and verify connection health',
+    expect(resolvePlatformStarterPrompt(openaiItem)).toBe(
+      'Test prompt completion with GPT-4o and evaluate token usage and model response',
     )
   })
 })

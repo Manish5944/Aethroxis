@@ -2856,11 +2856,27 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         onSave={(cred) => {
           if (connectModalPlatform) {
             savePlatformCredential(connectModalPlatform.id, cred)
+            const resolvedApiKey = cred.apiKey ||
+              cred.fields['apiKey'] ||
+              cred.fields['token'] ||
+              cred.fields['apiToken'] ||
+              cred.fields['password'] ||
+              cred.fields['authToken'] ||
+              Object.values(cred.fields)[0] ||
+              ''
+            const resolvedSecondary = cred.secondaryKey ||
+              cred.fields['projectUrl'] ||
+              cred.fields['host'] ||
+              cred.fields['instanceUrl'] ||
+              cred.fields['baseUrl'] ||
+              undefined
+
             setPlatformCredentials(prev => ({
               ...prev,
               [connectModalPlatform.id]: {
-                apiKey: cred.apiKey,
-                ...(cred.secondaryKey ? { secondaryKey: cred.secondaryKey } : {}),
+                apiKey: resolvedApiKey,
+                ...(resolvedSecondary ? { secondaryKey: resolvedSecondary } : {}),
+                fields: cred.fields,
                 connectedAt: Date.now(),
               },
             }))

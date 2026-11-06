@@ -61,6 +61,54 @@ export const PLATFORMS_CATALOG: PlatformCatalogItem[] = [
     'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20viewBox%3D%220%200%2032%2032%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20aria-labelledby%3D%22tanukiHomeDesktop%22%3E%0A%20%20%3Cpath%20d%3D%22m31.46%2012.78-.04-.12-4.35-11.35A1.14%201.14%200%200%200%2025.94.6c-.24%200-.47.1-.66.24-.19.15-.33.36-.39.6l-2.94%209h-11.9l-2.94-9A1.14%201.14%200%200%200%206.07.58a1.15%201.15%200%200%200-1.14.72L.58%2012.68l-.05.11a8.1%208.1%200%200%200%202.68%209.34l.02.01.04.03%206.63%204.97%203.28%202.48%202%201.52a1.35%201.35%200%200%200%201.62%200l2-1.52%203.28-2.48%206.67-5h.02a8.09%208.09%200%200%200%202.7-9.36Z%22%20fill%3D%22%23E24329%22%2F%3E%0A%20%20%3Cpath%20d%3D%22m31.46%2012.78-.04-.12a14.75%2014.75%200%200%200-5.86%202.64l-9.55%207.24%206.09%204.6%206.67-5h.02a8.09%208.09%200%200%200%202.67-9.36Z%22%20fill%3D%22%23FC6D26%22%2F%3E%0A%20%20%3Cpath%20d%3D%22m9.9%2027.14%203.28%202.48%202%201.52a1.35%201.35%200%200%200%201.62%200l2-1.52%203.28-2.48-6.1-4.6-6.07%204.6Z%22%20fill%3D%22%23FCA326%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M6.44%2015.3a14.71%2014.71%200%200%200-5.86-2.63l-.05.12a8.1%208.1%200%200%200%202.68%209.34l.02.01.04.03%206.63%204.97%206.1-4.6-9.56-7.24Z%22%20fill%3D%22%23FC6D26%22%2F%3E%0A%3C%2Fsvg%3E',
   },
   {
+    'id': 'bitbucket',
+    'name': 'Bitbucket',
+    'category': 'Developer Tools & Coding',
+    'url': 'https://bitbucket.org',
+    'description': 'Manage Git repositories, review pull requests, branch permissions, and pipelines',
+    'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%230052CC%22%3E%3Cpath%20d%3D%22M.75%202.5A.75.75%200%20000%203.25L3.1%2020.89a1.5%201.5%200%20001.48%201.26h14.84a1.5%201.5%200%20001.48-1.26L24%203.25a.75.75%200%2000-.75-.75H.75zm13.79%2012.38H9.46L8.29%208.5h7.42l-1.17%206.38z%22%2F%3E%3C%2Fsvg%3E',
+  },
+  {
+    'id': 'openai',
+    'name': 'OpenAI',
+    'category': 'Developer Tools & Coding',
+    'url': 'https://openai.com',
+    'description': 'AI model inference, GPT-4o, o1 reasoning models, and vector embeddings',
+    'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%2310A37F%22%3E%3Cpath%20d%3D%22M22.282%209.821a5.985%205.985%200%2000-.516-4.91%206.046%206.046%200%2000-6.51-2.9A6.065%206.065%200%200010.826.68a6.045%206.045%200%2000-5.748%203.88%206.05%206.05%200%2000-4.084%202.97A6.05%206.05%200%20001.8%2014.2a5.985%205.985%200%2000.516%204.91%206.046%206.046%200%20006.51%202.9A6.065%206.065%200%200013.174%2023.32a6.045%206.045%200%20005.748-3.88%206.05%206.05%200%20004.084-2.97%206.05%206.05%200%2000-.724-6.649zM12%2015.5a3.5%203.5%200%20110-7%203.5%203.5%200%20010%207z%22%2F%3E%3C%2Fsvg%3E',
+  },
+  {
+    'id': 'anthropic',
+    'name': 'Anthropic',
+    'category': 'Developer Tools & Coding',
+    'url': 'https://anthropic.com',
+    'description': 'Claude 3.5 Sonnet and Haiku models for complex reasoning, code generation, and analysis',
+    'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%23D97757%22%3E%3Cpath%20d%3D%22M17.414%202.046a.75.75%200%2000-.696-.466H7.282a.75.75%200%2000-.696.466L.086%2017.546a.75.75%200%2000.696%201.034h5.536l-1.8%204.02a.75.75%200%20001.37.614l9.54-21.168zm-3.078%203.324l-4.14%209.18H4.62l4.82-10.7h3.896l1%201.52z%22%2F%3E%3C%2Fsvg%3E',
+  },
+  {
+    'id': 'sentry',
+    'name': 'Sentry',
+    'category': 'Developer Tools & Coding',
+    'url': 'https://sentry.io',
+    'description': 'Real-time application crash reporting, exception tracking, and performance monitoring',
+    'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%23362D59%22%3E%3Cpath%20d%3D%22M13.25%201.5a1.25%201.25%200%2000-2.5%200v2.062a8.5%208.5%200%2000-6.188%206.188H2.5a1.25%201.25%200%20000%202.5h2.062a8.5%208.5%200%20006.188%206.188V20.5a1.25%201.25%200%20002.5%200v-2.062a8.5%208.5%200%20006.188-6.188H21.5a1.25%201.25%200%20000-2.5h-2.062a8.5%208.5%200%2000-6.188-6.188V1.5zm-1.25%204.5a6%206%200%20110%2012%206%206%200%20010-12z%22%2F%3E%3C%2Fsvg%3E',
+  },
+  {
+    'id': 'groq',
+    'name': 'Groq',
+    'category': 'Developer Tools & Coding',
+    'url': 'https://groq.com',
+    'description': 'Ultra-fast LPU inference engine for open-source LLMs like Llama 3 and Mixtral',
+    'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%23F55036%22%3E%3Cpath%20d%3D%22M12%202a10%2010%200%201010%2010A10%2010%200%200012%202zm1%2014.5h-2v-5h2zm0-7h-2V7h2z%22%2F%3E%3C%2Fsvg%3E',
+  },
+  {
+    'id': 'together-ai',
+    'name': 'Together AI',
+    'category': 'Developer Tools & Coding',
+    'url': 'https://www.together.ai',
+    'description': 'Fast cloud platform for running and fine-tuning leading open-source foundation models',
+    'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%230F6FFF%22%3E%3Cpath%20d%3D%22M12%200L1.5%206v12L12%2024l10.5-6V6L12%200zm0%203.2l7.5%204.3v8.6L12%2020.4l-7.5-4.3V7.5L12%203.2z%22%2F%3E%3C%2Fsvg%3E',
+  },
+  {
     'id': 'supabase',
     'name': 'Supabase',
     'category': 'Developer Tools & Coding',
@@ -2461,6 +2509,38 @@ export const PLATFORMS_CATALOG: PlatformCatalogItem[] = [
     'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20width%3D%22168%22%20height%3D%22151%22%20viewBox%3D%220%200%20168%20151%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cpath%20d%3D%22M21.9021%2037.3017L43.5057%200.0132763L130.506%200.00193787L151.992%2037.6607L152.019%20112.993L130.509%20150.63L43.5359%20150.66L21.6829%20112.997L21.9021%2037.3017Z%22%20fill%3D%22%234D4D4D%22%2F%3E%0A%3Cpath%20d%3D%22M21.6867%20112.986H60.8951L39.3596%2075.0361L56.8737%2037.3093L21.9059%2037.3017L0%2075.3422%22%20fill%3D%22%23EDEDED%22%2F%3E%0A%3Cpath%20d%3D%22M72.7853%20112.986H101.445L126.787%2076.049L101.887%2037.6645H68.1744L47.8672%2074.7564L72.7853%20112.986Z%22%20fill%3D%22%23E0E0E0%22%2F%3E%0A%3Cpath%20d%3D%22M0%2075.3384L21.6867%20112.997H60.8989L39.5977%2075.4669L0%2075.3384Z%22%20fill%3D%22%23ACACAC%22%2F%3E%0A%3Cpath%20d%3D%22M48.2792%2075.346L72.7891%20112.997H101.445L126.39%2075.3611L48.2792%2075.346Z%22%20fill%3D%22%239E9E9E%22%2F%3E%0A%3Cpath%20d%3D%22M57.9849%2075.3649L50.5884%2077.5192L43.4905%2075.3611L72.4679%2025.1317L79.7169%2037.6721%22%20fill%3D%22%2300B8E3%22%2F%3E%0A%3Cpath%20d%3D%22M79.6867%20112.986L72.4755%20125.579L53.2265%20104.841L43.4755%2075.3725V75.3573H57.9811%22%20fill%3D%22%2333C6E9%22%2F%3E%0A%3Cpath%20d%3D%22M43.4943%2075.3611H43.4792V75.3725L36.2339%2087.9279L28.9584%2075.4292L36.336%2062.6318L57.9849%2025.1393H72.4754%22%20fill%3D%22%23008AAA%22%2F%3E%0A%3Cpath%20d%3D%22M123.226%20112.986H167.114L167.087%2037.6607H123.226V112.986Z%22%20fill%3D%22%23D4D4D4%22%2F%3E%0A%3Cpath%20d%3D%22M123.226%2075.4632V112.993H167.034V75.4632H123.226Z%22%20fill%3D%22%23919191%22%2F%3E%0A%3Cpath%20d%3D%22M72.483%20125.594H57.9811L36.2339%2087.9241L43.4792%2075.3762L72.483%20125.594Z%22%20fill%3D%22%2300B8E3%22%2F%3E%0A%3Cpath%20d%3D%22M130.464%2075.3611L101.479%20125.583C98.8147%20121.667%2094.2491%20112.997%2094.2491%20112.997L115.992%2075.3536L130.464%2075.3611Z%22%20fill%3D%22%23008AAA%22%2F%3E%0A%3Cpath%20d%3D%22M115.955%20125.583L101.479%20125.579L130.468%2075.3573L137.709%2062.817L144.974%2075.4405M130.464%2075.3611H115.996L94.2453%2037.6683L101.445%2025.1431L119.05%2047.5252L130.464%2075.3611Z%22%20fill%3D%22%2300B8E3%22%2F%3E%0A%3Cpath%20d%3D%22M137.709%2062.8095V62.8208L130.464%2075.3611L101.449%2025.1469L115.966%2025.1544L137.709%2062.8095Z%22%20fill%3D%22%2333C6E9%22%2F%3E%0A%3C%2Fsvg%3E',
   },
   {
+    'id': 'docker',
+    'name': 'Docker',
+    'category': 'Hosting & Infrastructure',
+    'url': 'https://www.docker.com',
+    'description': 'Containerize applications, manage images, compose services, and inspect containers',
+    'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%232496ED%22%3E%3Cpath%20d%3D%22M13.983%2011.078h2.119a.186.186%200%2000.186-.185V9.006a.186.186%200%2000-.186-.186h-2.119a.185.185%200%2000-.185.185v1.888c0%20.102.083.185.185.185m-2.954-5.43h2.118a.186.186%200%2000.186-.186V3.574a.186.186%200%2000-.186-.185h-2.118a.185.185%200%2000-.185.185v1.888c0%20.102.082.185.185.186zm0%202.716h2.118a.187.187%200%2000.186-.186V6.29a.186.186%200%2000-.186-.185h-2.118a.185.185%200%2000-.185.185v1.887c0%20.102.082.186.185.186zm-2.93%200h2.12a.186.186%200%2000.184-.186V6.29a.185.185%200%2000-.185-.185H8.1a.185.185%200%2000-.185.185v1.887c0%20.102.083.186.185.186zm-2.964%200h2.119a.186.186%200%2000.185-.186V6.29a.185.185%200%2000-.185-.185H5.136a.186.186%200%2000-.186.185v1.887c0%20.102.084.186.186.186zm5.893%202.715h2.119a.186.186%200%2000.186-.185V9.006a.186.186%200%2000-.186-.186h-2.119a.185.185%200%2000-.185.185v1.888c0%20.102.082.185.185.185m-2.93%200h2.12a.185.185%200%2000.184-.185V9.006a.185.185%200%2000-.184-.186h-2.12a.185.185%200%2000-.184.185v1.888c0%20.102.083.185.185.185m-2.964%200h2.119a.185.185%200%2000.185-.185V9.006a.185.185%200%2000-.185-.186H5.136a.186.186%200%2000-.186.185v1.888c0%20.102.084.185.186.185m-2.928%200h2.119a.185.185%200%2000.185-.185V9.006a.185.185%200%2000-.185-.186H2.208a.186.186%200%2000-.186.185v1.888c0%20.102.084.185.186.185m21.688%201.488a4.9%204.9%200%2000-2.316-1.075l-.312-.043-.224.225a3.89%203.89%200%2001-2.585%201.154H1.393a.89.89%200%2000-.89.89%208.7%208.7%200%20003.111%206.74c3.084%202.518%207.398%202.65%2011.234%201.09a12.8%2012.8%200%20006.398-6.175c.983-.02%202.378-.403%202.65-2.806z%22%2F%3E%3C%2Fsvg%3E',
+  },
+  {
+    'id': 'kubernetes',
+    'name': 'Kubernetes',
+    'category': 'Hosting & Infrastructure',
+    'url': 'https://kubernetes.io',
+    'description': 'Automate container orchestration, pods, deployments, services, and cluster scaling',
+    'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%23326CE5%22%3E%3Cpath%20d%3D%22M11.666.19a.75.75%200%2000-.666%200L1.75%205.51a.75.75%200%2000-.384.654v11.672a.75.75%200%2000.384.654l9.25%205.32a.75.75%200%2000.666%200l9.25-5.32a.75.75%200%2000.384-.654V6.164a.75.75%200%2000-.384-.654L11.666.19zM12%202.35l7.75%204.457v8.914L12%2020.18l-7.75-4.458V6.808L12%202.35zM12%207a5%205%200%20100%2010%205%205%200%20000-10zm0%202a3%203%200%20110%206%203%203%200%20010-6z%22%2F%3E%3C%2Fsvg%3E',
+  },
+  {
+    'id': 'azure',
+    'name': 'Microsoft Azure',
+    'category': 'Hosting & Infrastructure',
+    'url': 'https://azure.microsoft.com',
+    'description': 'Enterprise cloud platform for virtual machines, App Services, AKS, and Blob Storage',
+    'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22%230078D4%22%3E%3Cpath%20d%3D%22M13.005%201.5a.75.75%200%2000-.67.414L5.61%2015.34l4.5%202.44%204.81-12.75a.75.75%200%2000-.67-.991h-1.245zm-1.87%2016.94l-7.46%203.88a.75.75%200%2000.34%201.38h15.42a.75.75%200%2000.67-1.086l-4.57-8.324-4.4%204.15z%22%2F%3E%3C%2Fsvg%3E',
+  },
+  {
+    'id': 'google-cloud',
+    'name': 'Google Cloud',
+    'category': 'Hosting & Infrastructure',
+    'url': 'https://cloud.google.com',
+    'description': 'Cloud infrastructure, Cloud Run, Compute Engine, BigQuery, and Google Cloud Storage',
+    'iconUri': 'data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%234285F4%22%20d%3D%22M19.35%2010.04C18.67%206.59%2015.64%204%2012%204%209.11%204%206.6%205.64%205.35%208.04%202.34%208.36%200%2010.91%200%2014c0%203.31%202.69%206%206%206h13c2.76%200%205-2.24%205-5%200-2.64-2.05-4.78-4.65-4.96z%22%2F%3E%3C%2Fsvg%3E',
+  },
+  {
     'id': 'fly-io',
     'name': 'Fly.io',
     'category': 'Hosting & Infrastructure',
@@ -2809,7 +2889,7 @@ export function resolvePlatformStarterPrompt(platform: PlatformCatalogItem): str
     case 'stripe':
       return "Summarize today's net payments, failed charges, and dispute statuses"
     case 'docker':
-      return 'List running containers, active images, and container resource usage'
+      return 'Inspect local running containers, check Dockerfile configuration, and optimize image builds'
     case 'figma':
       return 'Inspect design components and extract CSS styles for the current layout'
     case 'canva':
@@ -2862,6 +2942,22 @@ export function resolvePlatformStarterPrompt(platform: PlatformCatalogItem): str
       return "Summarize today's order count, total sales volume, and unfulfilled shipments"
     case 'twilio':
       return 'Check recent SMS delivery logs and verify outbound call statuses'
+    case 'bitbucket':
+      return 'List active pull requests, check Bitbucket Pipelines build status, and review repository commits'
+    case 'openai':
+      return 'Test prompt completion with GPT-4o and evaluate token usage and model response'
+    case 'anthropic':
+      return 'Run a code review and architectural analysis using Claude 3.5 Sonnet'
+    case 'groq':
+      return 'Benchmark low-latency model inference on Groq using Llama-3-70B'
+    case 'together-ai':
+      return 'Test inference on open-source vision and text models using the Together API'
+    case 'kubernetes':
+      return 'Check cluster pod statuses, inspect deployment manifests, and view container logs'
+    case 'azure':
+      return 'Check running App Services, monitor Azure resource groups, and inspect recent deployment status'
+    case 'google-cloud':
+      return 'List active Cloud Run services, check Google Cloud Storage buckets, and monitor compute quotas'
   }
 
   // Category-based fallback

@@ -1,18 +1,18 @@
 /**
- * Modal dialog for configuring credentials and connecting third-party platforms via API Key.
+ * Modal dialog for configuring credentials and connecting third-party platforms with Activepieces-style schemas.
  */
 
 import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react'
 import {
   Button,
   IconCheckOutlineRegular,
-  IconRightUpOutlineRegular,
   IconShieldOutlineRegular,
   Modal,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PlatformCatalogItem } from './platforms-catalog.ts'
 import {
-  resolvePlatformDocInfo,
+  resolvePlatformAuthSchema,
+  verifyPlatformConnection,
   type PlatformCredentialRecord,
 } from './platform-credentials-store.ts'
 import type { Translate } from './presentation.ts'
@@ -29,7 +29,11 @@ export interface ConnectPlatformModalProps {
   /** Callback triggered to close the dialog. */
   readonly onClose: () => void
   /** Callback invoked when the user saves or updates credentials. */
-  readonly onSave: (credential: { apiKey: string; secondaryKey?: string | undefined }) => void
+  readonly onSave: (credential: {
+    apiKey?: string | undefined
+    secondaryKey?: string | undefined
+    fields: Record<string, string>
+  }) => void
   /** Optional callback to disconnect the platform. */
   readonly onDisconnect?: () => void
   /** Localization dictionary translate function. */
@@ -37,7 +41,7 @@ export interface ConnectPlatformModalProps {
 }
 
 /**
- * Modal dialog for connecting a platform via API key or connection token with guided documentation.
+ * Modal dialog for connecting a platform with authentic multi-field auth schemas and credential verification.
  * @param props - Dialog controls, catalog platform metadata, and save callbacks.
  * @returns Dialog element or null when inactive.
  */
@@ -51,35 +55,76 @@ export function ConnectPlatformModal({
   t,
 }: ConnectPlatformModalProps): ReactNode {
   const dialogId = useId()
-  const [apiKey, setApiKey] = useState('')
-  const [secondaryKey, setSecondaryKey] = useState('')
-  const [showSecret, setShowSecret] = useState(false)
+  const [formValues, setFormValues] = useState<Record<string, string>>({})
+  const [showMask, setShowMask] = useState<Record<string, boolean>>({})
+  const [isConnecting, setIsConnecting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (open && platform) {
-      setApiKey(existingCredential?.apiKey ?? '')
-      setSecondaryKey(existingCredential?.secondaryKey ?? '')
-      setShowSecret(false)
+      const schema = resolvePlatformAuthSchema(platform.id, platform.category)
+      const initial: Record<string, string> = {}
+
+      // Seed with existing fields if saved
+      if (existingCredential?.fields) {
+        for (const [k, v] of Object.entries(existingCredential.fields)) {
+          initial[k] = v
+        }
+      } else if (existingCredential) {
+        // Fallback migration from legacy apiKey/secondaryKey
+        const primaryField = schema.fields.find(f => f.type === 'password') ?? schema.fields[0]
+        const secondaryField = schema.fields.find(f => f !== primaryField)
+        if (primaryField && existingCredential.apiKey) {
+          initial[primaryField.key] = existingCredential.apiKey
+        }
+        if (secondaryField && existingCredential.secondaryKey) {
+          initial[secondaryField.key] = existingCredential.secondaryKey
+        }
+      }
+
+      // Apply schema default values for unspecified fields
+      for (const field of schema.fields) {
+        if (initial[field.key] === undefined && field.defaultValue !== undefined) {
+          initial[field.key] = field.defaultValue
+        }
+      }
+
+      setFormValues(initial)
+      setShowMask({})
       setError(null)
+      setIsConnecting(false)
     }
   }, [open, platform, existingCredential])
 
   if (!open || !platform) return null
 
-  const docInfo = resolvePlatformDocInfo(platform)
+  const schema = resolvePlatformAuthSchema(platform.id, platform.category)
   const isConnected = existingCredential !== null && existingCredential !== undefined
 
-  const handleSubmit = (e: FormEvent): void => {
+  const handleFieldChange = (key: string, value: string): void => {
+    setFormValues(prev => ({ ...prev, [key]: value }))
+    if (error) setError(null)
+  }
+
+  const toggleFieldMask = (key: string): void => {
+    setShowMask(prev => ({ ...prev, [key]: !prev[key] }))
+  }
+
+  const handleSubmit = async (e: FormEvent): Promise<void> => {
     e.preventDefault()
-    if (!apiKey.trim()) {
-      setError(t('platformRequiredKeyError'))
+    setIsConnecting(true)
+    setError(null)
+
+    const verification = await verifyPlatformConnection(platform.id, formValues)
+    if (!verification.ok) {
+      setError(verification.error ?? t('platformRequiredKeyError'))
+      setIsConnecting(false)
       return
     }
-    setError(null)
+
+    setIsConnecting(false)
     onSave({
-      apiKey: apiKey.trim(),
-      ...(secondaryKey.trim() ? { secondaryKey: secondaryKey.trim() } : {}),
+      fields: formValues,
     })
   }
 
@@ -110,7 +155,7 @@ export function ConnectPlatformModal({
         </div>
       </div>
 
-      <form className={css.form} onSubmit={handleSubmit}>
+      <form className={css.form} onSubmit={(e) => { void handleSubmit(e) }}>
         {isConnected && (
           <div className={css.connectedBanner}>
             <IconCheckOutlineRegular size={14} aria-hidden="true" />
@@ -118,75 +163,62 @@ export function ConnectPlatformModal({
           </div>
         )}
 
-        <div className={css.docsBox}>
-          <div className={css.docsHeader}>
-            <IconShieldOutlineRegular size={14} aria-hidden="true" />
-            <span>{t('platformDocsHelp')}</span>
-          </div>
-          <p className={css.docsHelpText}>{docInfo.primaryHelp}</p>
-          <a
-            href={docInfo.docUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={css.docsLinkButton}
-          >
-            <span>{docInfo.docLabel}</span>
-            <IconRightUpOutlineRegular size={12} aria-hidden="true" />
-          </a>
-        </div>
+        {schema.fields.map((field) => {
+          const fieldId = `${dialogId}-${field.key}`
+          const currentValue = formValues[field.key] ?? ''
+          const isMasked = field.type === 'password' && !showMask[field.key]
 
-        <div className={css.field}>
-          <label className={css.label} htmlFor={`${dialogId}-api-key`}>
-            <span>{docInfo.primaryLabel}</span>
-            <span className={css.requiredStar}>*</span>
-          </label>
-          <div className={css.inputWrap}>
-            <input
-              id={`${dialogId}-api-key`}
-              data-modal-autofocus
-              type={showSecret ? 'text' : 'password'}
-              className={`${css.textInput} ${css.textInputWithToggle} ${error ? css.textInputError : ''}`}
-              placeholder={docInfo.primaryPlaceholder}
-              value={apiKey}
-              onChange={(e) => {
-                setApiKey(e.target.value)
-                if (error) setError(null)
-              }}
-              autoComplete="off"
-              spellCheck={false}
-            />
-            <button
-              type="button"
-              className={css.toggleMaskBtn}
-              onClick={() => { setShowSecret(prev => !prev) }}
-              title={showSecret ? 'Hide value' : 'Show value'}
-            >
-              {showSecret ? 'Hide' : 'Show'}
-            </button>
-          </div>
-          {error && <span className={css.errorText}>{error}</span>}
-        </div>
+          return (
+            <div key={field.key} className={css.field}>
+              <label className={css.label} htmlFor={fieldId}>
+                <span>{field.label}</span>
+                {field.required && <span className={css.requiredStar}>*</span>}
+              </label>
 
-        {docInfo.hasSecondary && (
-          <div className={css.field}>
-            <label className={css.label} htmlFor={`${dialogId}-secondary-key`}>
-              <span>{docInfo.secondaryLabel ?? t('platformSecondaryKey')}</span>
-            </label>
-            <input
-              id={`${dialogId}-secondary-key`}
-              type="text"
-              className={css.textInput}
-              placeholder={docInfo.secondaryPlaceholder ?? t('platformSecondaryPlaceholder')}
-              value={secondaryKey}
-              onChange={(e) => { setSecondaryKey(e.target.value) }}
-              autoComplete="off"
-              spellCheck={false}
-            />
-            {docInfo.secondaryHelp && (
-              <p className={css.helpText}>{docInfo.secondaryHelp}</p>
-            )}
-          </div>
-        )}
+              {field.type === 'dropdown' ? (
+                <select
+                  id={fieldId}
+                  className={css.selectInput}
+                  value={currentValue}
+                  onChange={(e) => { handleFieldChange(field.key, e.target.value) }}
+                >
+                  {field.options?.map(opt => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className={css.inputWrap}>
+                  <input
+                    id={fieldId}
+                    type={isMasked ? 'password' : 'text'}
+                    className={`${css.textInput} ${field.type === 'password' ? css.textInputWithToggle : ''}`}
+                    placeholder={field.placeholder ?? ''}
+                    value={currentValue}
+                    onChange={(e) => { handleFieldChange(field.key, e.target.value) }}
+                    autoComplete="off"
+                    spellCheck={false}
+                  />
+                  {field.type === 'password' && (
+                    <button
+                      type="button"
+                      className={css.toggleMaskBtn}
+                      onClick={() => { toggleFieldMask(field.key) }}
+                      title={showMask[field.key] ? 'Hide value' : 'Show value'}
+                    >
+                      {showMask[field.key] ? 'Hide' : 'Show'}
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {field.help && <p className={css.fieldHelp}>{field.help}</p>}
+            </div>
+          )
+        })}
+
+        {error && <span className={css.errorText}>{error}</span>}
 
         <div className={css.securityNote}>
           <IconShieldOutlineRegular size={13} aria-hidden="true" />
@@ -199,18 +231,28 @@ export function ConnectPlatformModal({
               <Button
                 variant="outline"
                 type="button"
-                className={css.disconnectBtn}
+                className={`${css.actionBtn} ${css.disconnectBtn}`}
                 onClick={handleDisconnect}
               >
                 {t('platformDisconnectBtn')}
               </Button>
             </div>
           )}
-          <Button variant="outline" type="button" onClick={onClose}>
+          <Button
+            variant="outline"
+            type="button"
+            className={css.actionBtn}
+            onClick={onClose}
+          >
             {t('cancel')}
           </Button>
-          <Button variant="primary" type="submit">
-            {isConnected ? t('platformConfigureCredentials') : t('platformConnectBtn')}
+          <Button
+            variant="primary"
+            type="submit"
+            className={css.actionBtn}
+            disabled={isConnecting}
+          >
+            {isConnecting ? t('platformConnecting') : t('platformConnectBtn')}
           </Button>
         </div>
       </form>
