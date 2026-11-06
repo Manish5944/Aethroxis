@@ -1860,7 +1860,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     const starterPrompt = resolvePlatformStarterPrompt(item)
     const refContent = {
       source: 'platform',
-      ref: `@${item.id}`,
+      ref: `@${item.name}`,
       label: item.name,
       appearance: 'platform' as const,
       iconUri: item.iconUri,
@@ -1877,20 +1877,17 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     const draft = { text, references }
 
     try {
-      sessionStorage.setItem('dsh_pending_platform_try', JSON.stringify({ platform: item, draft }))
+      sessionStorage.setItem('dsh_pending_platform_try', JSON.stringify({
+        platform: item,
+        draft,
+        timestamp: Date.now(),
+      }))
+      setTimeout(() => {
+        try {
+          sessionStorage.removeItem('dsh_pending_platform_try')
+        } catch {}
+      }, 3000)
     } catch {}
-
-    try {
-      const currentRaw = localStorage.getItem('dsh.sessions.current')
-      if (currentRaw) {
-        const parsed = JSON.parse(currentRaw) as { sessionId?: string }
-        if (parsed.sessionId) {
-          localStorage.setItem(`dsh.conversation.${parsed.sessionId}`, JSON.stringify({ draft }))
-        }
-      }
-    } catch {}
-
-    window.dispatchEvent(new CustomEvent('dsh:try-platform', { detail: { platform: item, draft } }))
 
     const anyProps = props as { selectPanel?: ((id: string | null) => void) | undefined }
     if (typeof anyProps.selectPanel === 'function') {
@@ -1902,10 +1899,17 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       newChatBtn.click()
     }
 
+    const emitTry = (): void => {
+      window.dispatchEvent(new CustomEvent('dsh:try-platform', { detail: { platform: item, draft } }))
+    }
+
+    setTimeout(emitTry, 30)
+    setTimeout(emitTry, 100)
+    setTimeout(emitTry, 250)
     setTimeout(() => {
       const composer = document.querySelector<HTMLElement>('[data-composer-input]')
       composer?.focus()
-    }, 50)
+    }, 150)
   }
 
   const renderPlatformCard = (item: PlatformCatalogItem): ReactNode => {

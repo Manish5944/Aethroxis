@@ -346,6 +346,9 @@ export class InputTriggerController {
   serializeReference(source: string, ref: string, signal: AbortSignal): Promise<string> {
     const owner = this.deps.roster.all().find(s => s.name === source)
     if (owner?.codec === undefined) {
+      if (source === 'platform') {
+        return Promise.resolve(ref)
+      }
       return Promise.reject(new Error(`slash: no serializer for reference source "${source}"`))
     }
     return owner.codec.serialize(ref, signal)

@@ -749,7 +749,10 @@ export class SessionInputShell implements SessionInput {
     }
     const inputTriggers = this.deps.inputTriggers?.()
     void Promise.all(occurrences.map(async (o) => {
-      if (inputTriggers === undefined) throw new Error(`no serializer for reference source "${o.source}"`)
+      if (inputTriggers === undefined) {
+        if (o.source === 'platform') return { offset: o.offset, length: o.length, text: o.ref }
+        throw new Error(`no serializer for reference source "${o.source}"`)
+      }
       return {
         offset: o.offset,
         length: o.length,

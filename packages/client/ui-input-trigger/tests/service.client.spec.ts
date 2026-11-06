@@ -1335,4 +1335,14 @@ describe('reference activation', () => {
     controller.dispose()
     expect(controller.openReference('skill', { ref: '/review' })).toBe(false)
   })
+
+  it('serializes platform references directly without throwing when no custom codec is registered', async () => {
+    const { controller } = controllerBench([])
+    const signal = new AbortController().signal
+    await expect(controller.serializeReference('platform', '@Replit', signal)).resolves.toBe('@Replit')
+    await expect(controller.serializeReference('unknown', '@something', signal)).rejects.toThrow(
+      'slash: no serializer for reference source "unknown"',
+    )
+    controller.dispose()
+  })
 })

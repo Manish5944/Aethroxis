@@ -60,7 +60,7 @@ function PanelRow({ id, label, wide, usePanelInfo, selectPanel, renderSlot }: Pa
         onClick={() => { selectPanel(id) }}
       >
         <span className={css.panelGlyph} aria-hidden="true">
-          {renderSlot('sidebar.panellist', { size: wide ? 20 : 20, active }, { only: id })}
+          {renderSlot('sidebar.panellist', { size: 20, active }, { only: id })}
         </span>
         {wide && (
           <span className={clsx(css.panelTitle, css.wide)}>
@@ -163,10 +163,10 @@ export function SidebarRoot({
   const newShortcut = useShortcuts(rows => rows.find(row => row.id === 'session.new'))
   const toggleLabel = collapsed ? t('toggle.open') : t('toggle.collapse')
 
-type NavHistoryEntry = {
-  readonly panelId: MainPanelId | null
-  readonly sessionId?: string | undefined
-}
+  type NavHistoryEntry = {
+    readonly panelId: MainPanelId | null
+    readonly sessionId?: string | undefined
+  }
 
   // History navigation stack for Back and Forward buttons
   const [historyStack, setHistoryStack] = useState<readonly NavHistoryEntry[]>(() => [
@@ -191,7 +191,7 @@ type NavHistoryEntry = {
     }
 
     lastStateRef.current = { panelId: activePanelId, sessionId: currentSession }
-    setHistoryStack(prev => {
+    setHistoryStack((prev) => {
       const nextStack = [...prev.slice(0, historyIndex + 1), { panelId: activePanelId, sessionId: currentSession }]
       return nextStack
     })
@@ -208,7 +208,7 @@ type NavHistoryEntry = {
           return
         }
         lastStateRef.current = { panelId: null, sessionId: currentSession }
-        setHistoryStack(prev => {
+        setHistoryStack((prev) => {
           const nextStack = [...prev.slice(0, historyIndex + 1), { panelId: null, sessionId: currentSession }]
           return nextStack
         })
@@ -420,8 +420,8 @@ type NavHistoryEntry = {
             aria-label={t('session.new.label')}
             aria-keyshortcuts={newShortcut?.aria}
             onClick={() => {
-              if (isSettings) {
-                selectPanel(null as never)
+              if (activePanelId !== null) {
+                selectPanel(null)
               }
               startSession()
             }}

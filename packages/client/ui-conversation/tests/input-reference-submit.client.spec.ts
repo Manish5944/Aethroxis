@@ -402,3 +402,29 @@ it('retains occurrence time and Session facts across arbitration and independent
     clock.mockRestore()
   }
 })
+
+it('serializes platform references without throwing even when triggers are omitted', async () => {
+  const sink = vi.fn(() => Promise.resolve<SubmitOutcome>({ kind: 'success' }))
+  const shell = new SessionInputShell({
+    actx: {} as Context,
+    defaultSink: sink,
+    commandAttachments,
+  })
+  shell.setDraft('@Replit')
+  expect(shell.insertReference({
+    source: 'platform',
+    ref: '@Replit',
+    label: 'Replit',
+    appearance: 'platform',
+    clipboardText: '@Replit',
+  }, {
+    start: 0,
+    end: 7,
+    draftRev: shell.snapshot.draftRev,
+  })).toBe(true)
+  shell.actions.insertText(' Check repl status', shell.actions.captureInsertion())
+  shell.submit()
+  await vi.waitFor(() => {
+    expect(sink).toHaveBeenCalledWith('@Replit Check repl status', [], 'queue', expect.any(AbortSignal))
+  })
+})

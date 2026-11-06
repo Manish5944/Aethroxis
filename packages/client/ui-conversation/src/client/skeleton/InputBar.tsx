@@ -198,6 +198,11 @@ export const InputBar = memo(function InputBar({
   useEffect(() => {
     const applyDraft = (incoming: DraftInput): void => {
       inputActions?.setDraft(incoming)
+      if (sessionId) {
+        try {
+          localStorage.setItem(`dsh.conversation.${sessionId}`, JSON.stringify({ draft: incoming }))
+        } catch {}
+      }
       if (editor !== null) {
         focusDraftEditor(editor, revealSelection)
       } else {
@@ -206,29 +211,42 @@ export const InputBar = memo(function InputBar({
       }
     }
 
-    try {
-      const stored = sessionStorage.getItem('dsh_pending_platform_try')
-      if (stored !== null) {
-        sessionStorage.removeItem('dsh_pending_platform_try')
-        const parsed = JSON.parse(stored) as { draft?: DraftInput }
-        if (parsed?.draft !== undefined) {
-          applyDraft(parsed.draft)
+    const checkPendingStorage = (): void => {
+      try {
+        const stored = sessionStorage.getItem('dsh_pending_platform_try')
+        if (stored !== null) {
+          const parsed = JSON.parse(stored) as { draft?: DraftInput; timestamp?: number } | null
+          if (parsed !== null && parsed.draft !== undefined) {
+            if (typeof parsed.timestamp !== 'number' || Date.now() - parsed.timestamp < 5000) {
+              applyDraft(parsed.draft)
+            } else {
+              sessionStorage.removeItem('dsh_pending_platform_try')
+            }
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
+
+    checkPendingStorage()
+    const t1 = window.setTimeout(checkPendingStorage, 50)
+    const t2 = window.setTimeout(checkPendingStorage, 150)
+    const t3 = window.setTimeout(checkPendingStorage, 350)
 
     const onTry = (event: Event): void => {
       const customEvent = event as CustomEvent<{ draft?: DraftInput }>
-      if (customEvent.detail?.draft !== undefined) {
+      if (customEvent.detail.draft !== undefined) {
         applyDraft(customEvent.detail.draft)
       }
     }
 
     window.addEventListener('dsh:try-platform', onTry)
     return () => {
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+      window.clearTimeout(t3)
       window.removeEventListener('dsh:try-platform', onTry)
     }
-  }, [inputActions, editor, revealSelection])
+  }, [sessionId, inputActions, editor, revealSelection])
 
   // Wheel chaining on the draft scrollport, one lifetime (it is never
   // unmounted — the inert state renders the same element disabled). While the
