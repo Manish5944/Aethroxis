@@ -2141,6 +2141,12 @@ label.registryOption {
   transform: translateX(2px);
 }
 
+.settingsEmptyRow {
+  padding: 36px 16px;
+  text-align: center;
+  list-style: none;
+}
+
 /* Platforms & Tools Catalog Showcase (matching Image 1 & Image 2) */
 
 .platformsCatalogWrapper {

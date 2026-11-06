@@ -30,7 +30,15 @@ import {
   type InstallInputError, type InstallState, type InstallSubject, type PackageRow, type PackageView,
   type PluginManagerFace, type RegistryChoice,
 } from './manager-store.ts'
-import { managementText, noticeText, packageText, registryText, restartText, rowText, shortName, type Translate } from './presentation.ts'
+import {
+  managementText,
+  noticeText,
+  packageText,
+  registryText,
+  restartText,
+  rowText,
+  type Translate,
+} from './presentation.ts'
 import type { PluginPackageRef, PluginRowRef, PluginsSubject } from './slot-contract.ts'
 import type { ConfigPageForm } from './slot-contract.ts'
 import css from './PluginManagerPage.module.css'
@@ -41,10 +49,12 @@ import voiceInputPreviewZh from './assets/voice-input-preview.zh.svg'
 import {
   PLATFORMS_CATALOG,
   PLATFORM_CATEGORIES,
+  isPluginCategory,
   type PlatformCatalogItem,
 } from './platforms-catalog.ts'
 import { CustomMcpModal } from './CustomMcpModal.tsx'
 import { ConnectPlatformModal } from './ConnectPlatformModal.tsx'
+import { PlatformDetail } from './PlatformDetail.tsx'
 import {
   loadPlatformCredentials,
   removePlatformCredential,
@@ -293,114 +303,6 @@ const BUILTIN_PLATFORMS: readonly OfficialItem[] = [
   { id: 'subagent', label: 'Subagents' },
   { id: 'web-search', label: 'Web search' },
 ]
-
-/** Artwork icon for an experimental package based on manifest icon or category keywords. */
-function packageIcon(pkg: PackageView, size = 24): ReactNode {
-  if (pkg.meta?.icon) {
-    return <PackageArtwork src={pkg.meta.icon} size={size} />
-  }
-  const name = pkg.name.toLowerCase()
-  if (name.includes('voice')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <rect x="9" y="3" width="6" height="11" rx="3" fill="#60A5FA" />
-        <path d="M5 10a7 7 0 0 0 14 0M12 17v4m-3 0h6" stroke="#3B82F6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    )
-  }
-  if (name.includes('worktree')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <circle cx="6" cy="6" r="2.5" fill="#34D399" />
-        <circle cx="6" cy="18" r="2.5" fill="#10B981" />
-        <circle cx="18" cy="12" r="2.5" fill="#059669" />
-        <path d="M6 8.5v7M8.5 6h3a4 4 0 0 1 4 4v0a2 2 0 0 0 2 2" stroke="#10B981" strokeWidth="2" strokeLinecap="round" />
-      </svg>
-    )
-  }
-  if (name.includes('translation') || name.includes('cot')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <path d="M4 5h8M8 3v2m1 14l3.5-9 3.5 9m-6-3h5M5 13a10 10 0 0 0 6.5-6M7.5 16A9.9 9.9 0 0 1 4 10.5" stroke="#A855F7" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    )
-  }
-  if (name.includes('titles') || name.includes('title')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <rect x="3" y="4" width="18" height="16" rx="3" fill="#E0F2FE" />
-        <path d="M8 8h8M12 8v8M7 16h10" stroke="#0284C7" strokeWidth="2" strokeLinecap="round" />
-      </svg>
-    )
-  }
-  if (name.includes('badge')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="9" r="6" fill="#FEF3C7" stroke="#F59E0B" strokeWidth="2" />
-        <path d="M8.5 14l-2 7 5.5-3 5.5 3-2-7" stroke="#D97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <polygon points="12,6 13,8.5 15.5,8.5 13.5,10 14.5,12.5 12,11 9.5,12.5 10.5,10 8.5,8.5 11,8.5" fill="#F59E0B" />
-      </svg>
-    )
-  }
-  if (name.includes('ralph')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <rect x="4" y="6" width="16" height="13" rx="3" fill="#FFEDD5" stroke="#F97316" strokeWidth="2" />
-        <circle cx="8.5" cy="11.5" r="1.5" fill="#EA580C" />
-        <circle cx="15.5" cy="11.5" r="1.5" fill="#EA580C" />
-        <path d="M9 15c1 1 2 1 3 1s2 0 3-1M12 3v3M2 11h2M20 11h2" stroke="#F97316" strokeWidth="2" strokeLinecap="round" />
-      </svg>
-    )
-  }
-  if (name.includes('market')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <path d="M3 9l2-5h14l2 5M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0M3 9v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9" stroke="#EC4899" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M9 21v-6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v6" stroke="#F43F5E" strokeWidth="2" />
-      </svg>
-    )
-  }
-  if (name.includes('codex')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <circle cx="12" cy="12" r="9" stroke="#10A37F" strokeWidth="2" />
-        <path d="M8 10l-2 2 2 2M16 10l2 2-2 2M13 8l-2 8" stroke="#10A37F" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    )
-  }
-  if (name.includes('claude')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <path d="M12 2l2.5 6.5L21 11l-6.5 2.5L12 20l-2.5-6.5L3 11l6.5-2.5L12 2z" fill="#FDE68A" stroke="#D97706" strokeWidth="2" strokeLinejoin="round" />
-      </svg>
-    )
-  }
-  if (name.includes('inspector')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <circle cx="11" cy="11" r="7" stroke="#0D9488" strokeWidth="2" />
-        <path d="M21 21l-4.35-4.35M8 11h6M11 8v6" stroke="#14B8A6" strokeWidth="2" strokeLinecap="round" />
-      </svg>
-    )
-  }
-  if (name.includes('review') || name.includes('auto')) {
-    return (
-      <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="#D1FAE5" stroke="#10B981" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M9 12l2 2 4-4" stroke="#059669" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    )
-  }
-  if (name.includes('terminal')) return <PluginArtworkTerminal size={size} />
-  if (name.includes('session-search') || name.includes('search')) return <PluginArtworkSearch size={size} />
-  if (name.includes('agent-team') || name.includes('subagent')) {
-    return <PluginArtworkSubagent size={size} />
-  }
-  if (name.includes('loop')) {
-    return <PluginArtworkLoop size={size} />
-  }
-  return <PluginArtworkDefault size={size} />
-}
 
 
 /** Manifest images remain isolated from the page DOM; a failed decode keeps the position's default artwork. */
@@ -1724,8 +1626,9 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const openPkg = view.kind === 'package' || view.kind === 'row' ? (listed.find(pkg => pkg.name === view.name) ?? allBundles.find(pkg => pkg.name === view.name)) : undefined
   const openItem = view.kind === 'item' ? (ledger.items.find(item => item.id === view.id) ?? BUILTIN_PLATFORMS.find(item => item.id === view.id)) : undefined
   const openRow = view.kind === 'row' && openPkg !== undefined ? openPkg.rows.find(row => row.rowId === view.rowId) : undefined
+  const openPlatform = view.kind === 'platform' ? PLATFORMS_CATALOG.find(p => p.id === view.id) : undefined
   const onInstalled = tab === INSTALLED_TAB
-  const showsCards = !onInstalled || (openPkg === undefined && openItem === undefined)
+  const showsCards = !onInstalled || (openPkg === undefined && openItem === undefined && openPlatform === undefined)
   const detailFromMore = (view.kind === 'package' || view.kind === 'row')
     && (view.from === 'more' || (MORE_BUNDLES.includes(view.name) && !pinned.has(view.name)))
   const [inSettingsView, setInSettingsView] = useState(props.initialSettingsView ?? false)
@@ -1791,20 +1694,46 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     try {
       const saved = typeof window !== 'undefined' ? localStorage.getItem('dsh_installed_platform_ids') : null
       if (saved) {
-        const parsed = JSON.parse(saved)
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed
+        const parsed: unknown = JSON.parse(saved)
+        if (Array.isArray(parsed)) {
+          return parsed.filter((x): x is string => typeof x === 'string')
+        }
       }
     } catch { /* ignore */ }
-    return [
-      'github', 'gitlab', 'supabase', 'vercel', 'railway', 'render',
-      'netlify', 'replit', 'neon', 'convex', 'digitalocean', 'aws',
-      'firebase', 'mongodb-atlas', 'hugging-face', 'postman', 'cloudflare', 'upstash',
-    ]
+    const creds = loadPlatformCredentials()
+    return Object.keys(creds)
   })
 
   const [platformCredentials, setPlatformCredentials] = useState<Record<string, PlatformCredentialRecord>>(() => {
     return loadPlatformCredentials()
   })
+
+  const [disabledPlatformIds, setDisabledPlatformIds] = useState<string[]>(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem('dsh_disabled_platform_ids') : null
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved)
+        if (Array.isArray(parsed)) {
+          return parsed.filter((x): x is string => typeof x === 'string')
+        }
+      }
+    } catch { /* ignore */ }
+    return []
+  })
+
+  const togglePlatformEnabled = (platformId: string, enabled?: boolean): void => {
+    setDisabledPlatformIds((prev) => {
+      const isCurrentlyDisabled = prev.includes(platformId)
+      const shouldBeDisabled = enabled !== undefined ? !enabled : !isCurrentlyDisabled
+      const next = shouldBeDisabled
+        ? (isCurrentlyDisabled ? prev : [...prev, platformId])
+        : prev.filter(id => id !== platformId)
+      try {
+        localStorage.setItem('dsh_disabled_platform_ids', JSON.stringify(next))
+      } catch { /* ignore */ }
+      return next
+    })
+  }
 
   const [connectModalPlatform, setConnectModalPlatform] = useState<PlatformCatalogItem | null>(null)
 
@@ -1934,14 +1863,22 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         key={item.id}
         className={css.platformCard}
         onClick={() => {
-          window.open(item.url, '_blank', 'noopener,noreferrer')
+          if (isInstalled) {
+            setView({ kind: 'platform', id: item.id, from: 'public' })
+          } else {
+            setConnectModalPlatform(item)
+          }
         }}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            window.open(item.url, '_blank', 'noopener,noreferrer')
+            if (isInstalled) {
+              setView({ kind: 'platform', id: item.id, from: 'public' })
+            } else {
+              setConnectModalPlatform(item)
+            }
           }
         }}
         title={item.name}
@@ -1995,33 +1932,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                     className={css.contextMenuItem}
                     role="menuitem"
                     onClick={() => {
-                      setConnectModalPlatform(item)
-                      setOpenMenuId(null)
-                    }}
-                  >
-                    <IconSettingsOutlineRegular size={16} className={css.contextMenuIcon} />
-                    <span>{t('platformConfigureCredentials')}</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={css.contextMenuItem}
-                    role="menuitem"
-                    onClick={() => {
-                      window.open(item.url, '_blank', 'noopener,noreferrer')
-                      setOpenMenuId(null)
-                    }}
-                  >
-                    <IconNewChatOutlineRegular size={16} className={css.contextMenuIcon} />
-                    <span>Try now</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={css.contextMenuItem}
-                    role="menuitem"
-                    onClick={() => {
-                      openSettings()
+                      setView({ kind: 'platform', id: item.id, from: 'public' })
                       setOpenMenuId(null)
                     }}
                   >
@@ -2086,12 +1997,13 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const visibleMore = more.filter(packageMatches)
 
   const [subTab, setSubTab] = useState<'public' | 'personal'>('personal')
-  const platformItems = ledger.items.length > 0
-    ? [
-      ...ledger.items,
-      ...BUILTIN_PLATFORMS.filter(bp => !ledger.items.some(li => li.id === bp.id)),
-    ]
-    : BUILTIN_PLATFORMS
+
+  const connectedPlatforms = installedPlatformIds
+    .map(id => PLATFORMS_CATALOG.find(p => p.id === id))
+    .filter((p): p is PlatformCatalogItem => p !== undefined)
+
+  const connectedPluginsList = connectedPlatforms.filter(p => isPluginCategory(p.category))
+  const connectedAppsList = connectedPlatforms.filter(p => !isPluginCategory(p.category))
 
   const basicCards = ledger.items.filter(itemMatches).map(item => (
     <ItemCard
@@ -2104,18 +2016,21 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   ))
 
   const settingsQuery = settingsSearchQuery.trim().toLowerCase()
-  const filteredSettingsBundles = allBundles.filter((pkg) => {
+  const filteredConnectedPlugins = connectedPluginsList.filter((item) => {
     if (!settingsQuery) return true
-    const meta = packageText(pkg, resolveText)
     return (
-      pkg.name.toLowerCase().includes(settingsQuery) ||
-      meta.title.toLowerCase().includes(settingsQuery) ||
-      (meta.description?.toLowerCase().includes(settingsQuery) ?? false)
+      item.name.toLowerCase().includes(settingsQuery) ||
+      item.category.toLowerCase().includes(settingsQuery) ||
+      item.description.toLowerCase().includes(settingsQuery)
     )
   })
-  const filteredSettingsApps = platformItems.filter((item) => {
+  const filteredConnectedApps = connectedAppsList.filter((item) => {
     if (!settingsQuery) return true
-    return item.id.toLowerCase().includes(settingsQuery) || item.label.toLowerCase().includes(settingsQuery)
+    return (
+      item.name.toLowerCase().includes(settingsQuery) ||
+      item.category.toLowerCase().includes(settingsQuery) ||
+      item.description.toLowerCase().includes(settingsQuery)
+    )
   })
 
   const renderGroup = (id: 'basic' | 'extensions' | 'bundles', heading: string, cards: readonly ReactNode[]): ReactNode => {
@@ -2312,6 +2227,46 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       {onInstalled && loaded && openItem !== undefined
         ? <ItemDetail form={formFor(openItem.id)} item={openItem} t={t} renderSlot={renderSlot} onBack={() => { setView({ kind: 'list' }) }} />
         : null}
+      {onInstalled && loaded && openPlatform !== undefined
+        ? (
+          <PlatformDetail
+            platform={openPlatform}
+            credential={platformCredentials[openPlatform.id] ?? null}
+            isEnabled={!disabledPlatformIds.includes(openPlatform.id)}
+            t={t}
+            onBack={() => {
+              if ('from' in view && view.from === 'settings') {
+                setInSettingsView(true)
+              }
+              setView({ kind: 'list' })
+            }}
+            onToggleEnabled={(enabled) => {
+              togglePlatformEnabled(openPlatform.id, enabled)
+            }}
+            onReconfigureCredentials={() => {
+              setConnectModalPlatform(openPlatform)
+            }}
+            onUninstall={() => {
+              removePlatformCredential(openPlatform.id)
+              setPlatformCredentials((prev) => {
+                const { [openPlatform.id]: _, ...remaining } = prev
+                return remaining
+              })
+              setInstalledPlatformIds((prev) => {
+                const next = prev.filter(id => id !== openPlatform.id)
+                try {
+                  localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(next))
+                } catch { /* ignore */ }
+                return next
+              })
+              if ('from' in view && view.from === 'settings') {
+                setInSettingsView(true)
+              }
+              setView({ kind: 'list' })
+            }}
+          />
+        )
+        : null}
       {showsSettingsView ? (
         <div className={css.settingsView}>
           <header className={css.settingsHead}>
@@ -2363,14 +2318,14 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                 className={`${css.settingsPill} ${settingsPillTab === 'plugins' ? css.settingsPillActive : ''}`}
                 onClick={() => { setSettingsPillTab('plugins') }}
               >
-                Plugins <span style={{ opacity: 0.7 }}>{allBundles.length}</span>
+                Plugins <span style={{ opacity: 0.7 }}>{connectedPluginsList.length}</span>
               </button>
               <button
                 type="button"
                 className={`${css.settingsPill} ${settingsPillTab === 'apps' ? css.settingsPillActive : ''}`}
                 onClick={() => { setSettingsPillTab('apps') }}
               >
-                Apps <span style={{ opacity: 0.7 }}>{platformItems.length}</span>
+                Apps <span style={{ opacity: 0.7 }}>{connectedAppsList.length}</span>
               </button>
               <button
                 type="button"
@@ -2399,70 +2354,61 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           <div className={css.settingsCard}>
             <ul className={css.settingsCardList}>
               {settingsPillTab === 'plugins' && (
-                !loaded ? (
-                  [0, 1, 2, 3, 4].map(idx => (
-                    <li key={`skeleton:${idx}`} className={css.settingsRow} aria-hidden="true" style={{ opacity: 0.5, pointerEvents: 'none' }}>
-                      <div className={css.settingsRowMain}>
-                        <div className={css.settingsRowIcon} style={{ background: 'var(--dsw-alias-bg-skeleton, #e5e7eb)', borderRadius: '6px', width: 26, height: 26 }} />
-                        <div className={css.settingsRowContent}>
-                          <div style={{ width: 120, height: 14, background: 'var(--dsw-alias-bg-skeleton, #e5e7eb)', borderRadius: 4, marginBottom: 6 }} />
-                          <div style={{ width: 260, height: 11, background: 'var(--dsw-alias-bg-skeleton, #e5e7eb)', borderRadius: 4 }} />
-                        </div>
-                      </div>
-                    </li>
-                  ))
+                filteredConnectedPlugins.length === 0 ? (
+                  <li className={css.settingsEmptyRow}>
+                    <p className={css.empty}>
+                      {settingsQuery
+                        ? t('partsFilterEmpty')
+                        : 'No plugin platforms connected yet. Connect platforms from the Public directory.'}
+                    </p>
+                  </li>
                 ) : (
-                  filteredSettingsBundles.map((pkg) => {
-                    const meta = packageText(pkg, resolveText)
-                    const busy = packageBusy(pkg)
-                    const badgeText = pkg.availability === 'missing' && !pkg.installed
-                      ? 'Unavailable in this context'
-                      : pkg.readOnlyReason !== undefined
-                        ? managementText({ code: pkg.readOnlyReason }, t)
-                        : null
-
+                  filteredConnectedPlugins.map((item) => {
+                    const isEnabled = !disabledPlatformIds.includes(item.id)
                     return (
-                      <li key={pkg.name} className={css.settingsRow}>
+                      <li key={`plugin:${item.id}`} className={css.settingsRow}>
                         <button
                           type="button"
                           className={css.settingsRowMain}
                           onClick={() => {
-                            setActivation(null)
-                            setView({ kind: 'package', name: pkg.name, from: 'settings' })
+                            setInSettingsView(false)
+                            setView({ kind: 'platform', id: item.id, from: 'settings' })
                           }}
                         >
                           <div className={css.settingsRowIcon}>
-                            {packageIcon(pkg, 26)}
+                            <img
+                              src={item.iconUri}
+                              alt=""
+                              style={{ width: 26, height: 26, objectFit: 'contain' }}
+                            />
                           </div>
                           <div className={css.settingsRowContent}>
                             <div className={css.settingsRowTitleWrap}>
-                              <span className={css.settingsRowTitleText}>{meta.title}</span>
-                              {badgeText ? <span className={css.settingsRowBadgeText}>{badgeText}</span> : null}
+                              <span className={css.settingsRowTitleText}>{item.name}</span>
+                              <Tag tone="neutral" className={css.settingsCategoryBadge}>{item.category}</Tag>
                             </div>
                             <span className={css.settingsRowDescText}>
-                              {meta.description ?? shortName(pkg.name)}
+                              {item.description}
                             </span>
                           </div>
                         </button>
 
                         <div className={css.settingsRowEnd}>
                           <Switch
-                            checked={pkg.enabled}
-                            disabled={busy || pkg.readOnlyReason !== undefined}
-                            label={t('enableToggle', { name: meta.title })}
+                            checked={isEnabled}
+                            label={item.name}
                             onChange={(enabled) => {
-                              setActivation(enabled ? pkg.name : null)
-                              props.setEnabled(pkg.name, enabled)
+                              togglePlatformEnabled(item.id, enabled)
                             }}
                           />
                           <button
                             type="button"
                             className={css.settingsRowChevron}
                             onClick={() => {
-                              setActivation(null)
-                              setView({ kind: 'package', name: pkg.name, from: 'settings' })
+                              setInSettingsView(false)
+                              setView({ kind: 'platform', id: item.id, from: 'settings' })
                             }}
-                            aria-label={t('openDetail', { name: meta.title })}
+                            aria-label={item.name}
                           >
                             <IconChevronRightOutlineRegular size={16} />
                           </button>
@@ -2470,47 +2416,73 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                       </li>
                     )
                   })
-                ))}
+                )
+              )}
 
               {settingsPillTab === 'apps' && (
-                filteredSettingsApps.map(item => (
-                  <li key={`app:${item.id}`} className={css.settingsRow}>
-                    <button
-                      type="button"
-                      className={css.settingsRowMain}
-                      onClick={() => { setView({ kind: 'item', id: item.id }) }}
-                    >
-                      <div className={css.settingsRowIcon}>
-                        {itemArtwork(item.id, 26)}
-                      </div>
-                      <div className={css.settingsRowContent}>
-                        <div className={css.settingsRowTitleWrap}>
-                          <span className={css.settingsRowTitleText}>{item.label}</span>
-                        </div>
-                        <span className={css.settingsRowDescText}>
-                          Built-in core harness capability
-                        </span>
-                      </div>
-                    </button>
-
-                    <div className={css.settingsRowEnd}>
-                      <Switch
-                        checked={true}
-                        disabled={true}
-                        label={item.label}
-                        onChange={() => {}}
-                      />
-                      <button
-                        type="button"
-                        className={css.settingsRowChevron}
-                        onClick={() => { setView({ kind: 'item', id: item.id }) }}
-                        aria-label={item.label}
-                      >
-                        <IconChevronRightOutlineRegular size={16} />
-                      </button>
-                    </div>
+                filteredConnectedApps.length === 0 ? (
+                  <li className={css.settingsEmptyRow}>
+                    <p className={css.empty}>
+                      {settingsQuery
+                        ? t('partsFilterEmpty')
+                        : 'No app platforms connected yet. Connect platforms from the Public directory.'}
+                    </p>
                   </li>
-                ))
+                ) : (
+                  filteredConnectedApps.map((item) => {
+                    const isEnabled = !disabledPlatformIds.includes(item.id)
+                    return (
+                      <li key={`app:${item.id}`} className={css.settingsRow}>
+                        <button
+                          type="button"
+                          className={css.settingsRowMain}
+                          onClick={() => {
+                            setInSettingsView(false)
+                            setView({ kind: 'platform', id: item.id, from: 'settings' })
+                          }}
+                        >
+                          <div className={css.settingsRowIcon}>
+                            <img
+                              src={item.iconUri}
+                              alt=""
+                              style={{ width: 26, height: 26, objectFit: 'contain' }}
+                            />
+                          </div>
+                          <div className={css.settingsRowContent}>
+                            <div className={css.settingsRowTitleWrap}>
+                              <span className={css.settingsRowTitleText}>{item.name}</span>
+                              <Tag tone="neutral" className={css.settingsCategoryBadge}>{item.category}</Tag>
+                            </div>
+                            <span className={css.settingsRowDescText}>
+                              {item.description}
+                            </span>
+                          </div>
+                        </button>
+
+                        <div className={css.settingsRowEnd}>
+                          <Switch
+                            checked={isEnabled}
+                            label={item.name}
+                            onChange={(enabled) => {
+                              togglePlatformEnabled(item.id, enabled)
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className={css.settingsRowChevron}
+                            onClick={() => {
+                              setInSettingsView(false)
+                              setView({ kind: 'platform', id: item.id, from: 'settings' })
+                            }}
+                            aria-label={item.name}
+                          >
+                            <IconChevronRightOutlineRegular size={16} />
+                          </button>
+                        </div>
+                      </li>
+                    )
+                  })
+                )
               )}
 
               {settingsPillTab === 'mcps' && (
@@ -2613,7 +2585,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                               type="button"
                               className={css.platformIconTile}
                               onClick={() => {
-                                window.open(platform.url, '_blank', 'noopener,noreferrer')
+                                setView({ kind: 'platform', id: platform.id, from: 'public' })
                               }}
                               aria-label={platform.name}
                             >
