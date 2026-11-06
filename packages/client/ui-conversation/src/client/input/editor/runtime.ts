@@ -356,6 +356,7 @@ export class DraftEditorRuntime {
           ref: occurrence.ref,
           label: occurrence.label,
           ...(occurrence.appearance === undefined ? {} : { appearance: occurrence.appearance }),
+          ...(occurrence.iconUri === undefined ? {} : { iconUri: occurrence.iconUri }),
           clipboardText: occurrence.clipboardText,
         }, occurrence.invalid === true))
         cursor = occurrence.offset + occurrence.length

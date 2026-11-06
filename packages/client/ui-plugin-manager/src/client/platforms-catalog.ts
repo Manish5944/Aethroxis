@@ -2749,3 +2749,146 @@ export const PLATFORMS_CATALOG: PlatformCatalogItem[] = [
     iconUri: 'data:image/svg+xml;utf8,%3Csvg%20width%3D%22512%22%20height%3D%22512%22%20viewBox%3D%220%200%20512%20512%22%20fill%3D%22none%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%3E%0A%3Cg%20clip-path%3D%22url(%23clip0_2059_25)%22%3E%0A%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%2292%22%20fill%3D%22%23D1FE17%22%2F%3E%0A%3Cpath%20d%3D%22M419.055%20253.911L418.753%20250.505C415.893%20217.823%20395.28%20156.334%20338.099%20156.334C295.668%20156.334%20263.614%20199.548%20235.326%20237.647C212.754%20268.158%20193.196%20294.333%20171.676%20294.333C165.956%20293.715%20158.585%20290.771%20154.073%20284.112C150.009%20278.069%20148.957%20270.326%20151.062%20261.032C154.37%20246.318%20173.332%20232.688%20193.343%20218.129C204.325%20210.386%20215.613%20202.176%20223.438%20194.278C246.011%20171.82%20257.446%20155.557%20257.446%20129.383C257.446%20103.21%20243.453%2090.1964%20231.716%2084.6198C208.242%2073.471%20173.785%2079.9756%20151.817%2099.4937C148.508%20102.593%20145.195%20105.532%20142.185%20108.32C120.065%20128.611%20105.17%20142.397%2071.0117%20131.861V174.298C116.304%20194.899%20154.375%20155.557%20168.821%20137.437C179.954%20125.512%20191.691%20118.541%20200.421%20118.541H200.874C204.787%20118.696%20208.095%20120.246%20210.506%20123.034C214.419%20127.683%20215.924%20133.104%20215.169%20139.142C213.513%20151.845%20200.723%20166.71%20177.249%20182.974C149.712%20202.025%20103.669%20233.931%20100.055%20274.046C97.3457%20302.857%20111.792%20331.664%20134.364%20342.813C187.028%20368.523%20219.082%20324.227%20253.085%20277.452C279.117%20241.364%20303.795%20207.136%20338.103%20207.136C368.949%20207.136%20380.385%20233.465%20380.385%20250.039V253.294L377.375%20253.911C302.591%20267.542%20261.812%20339.718%20261.812%20373.016C261.812%20406.317%20289.198%20434.817%20322.903%20434.817C362.328%20434.817%20411.079%20400.122%20418.905%20302.546L419.207%20298.986H450.354V253.915L419.055%20253.911ZM378.276%20303.936C372.259%20362.326%20343.215%20389.588%20325.611%20389.588C317.636%20389.588%20306.504%20382.771%20306.504%20370.073C306.504%20355.826%20327.117%20312.612%20373.462%20299.758L378.879%20298.364L378.276%20303.936Z%22%20fill%3D%22black%22%2F%3E%0A%3C%2Fg%3E%0A%3Cdefs%3E%0A%3CclipPath%20id%3D%22clip0_2059_25%22%3E%0A%3Crect%20width%3D%22512%22%20height%3D%22512%22%20fill%3D%22white%22%2F%3E%0A%3C%2FclipPath%3E%0A%3C%2Fdefs%3E%0A%3C%2Fsvg%3E',
   },
 ]
+
+/**
+ * Resolves a high-quality, domain-tailored starter prompt for a given platform.
+ * @param platform - catalog platform definition.
+ * @returns realistic starter prompt prose.
+ */
+export function resolvePlatformStarterPrompt(platform: PlatformCatalogItem): string {
+  const id = platform.id.toLowerCase()
+  switch (id) {
+    case 'github':
+      return 'Review open pull requests assigned to me and inspect the latest CI run failures'
+    case 'gitlab':
+      return 'List active merge requests, inspect pipeline statuses, and check repository issues'
+    case 'supabase':
+      return 'Inspect schema tables and run a query to check recent active users'
+    case 'railway':
+      return 'List active services, deployment statuses, and check latest environment metrics'
+    case 'render':
+      return 'Check service health and recent deployment logs for my web service'
+    case 'replit':
+      return 'Check the current repl workspace status and run unit tests'
+    case 'vercel':
+      return 'List production deployments, inspect build logs, and check domain SSL status'
+    case 'netlify':
+      return 'Check recent site builds, deployment status, and form submission activity'
+    case 'neon':
+      return 'List project branches, database compute endpoints, and check query activity'
+    case 'convex':
+      return 'Query backend mutations and verify schema functions for the active project'
+    case 'digitalocean':
+      return 'List active droplets, app platform apps, and monitor bandwidth usage'
+    case 'aws':
+      return 'Check running EC2 instances, S3 storage buckets, and recent CloudWatch alarms'
+    case 'firebase':
+      return 'Check Firestore collections and review recent authentication events'
+    case 'mongodb':
+      return 'Check cluster health, connection metrics, and list collections in the primary database'
+    case 'huggingface':
+      return 'Search popular model checkpoints and test inference on the latest text model'
+    case 'postman':
+      return 'List available API collections and run tests on the primary endpoint'
+    case 'jira':
+      return 'List high-priority issues assigned to me in the active sprint and check blockers'
+    case 'slack':
+      return 'Catch me up on unread messages in the main project channels and highlight action items'
+    case 'discord':
+      return 'Check recent announcements and unread messages in developer channels'
+    case 'linear':
+      return 'Summarize my assigned issues in the current cycle and their statuses'
+    case 'notion':
+      return 'Search documentation and recent meeting notes for project roadmap updates'
+    case 'asana':
+      return 'List overdue and upcoming tasks across my active team projects'
+    case 'trello':
+      return 'Review cards on the current sprint board and move finished tasks'
+    case 'clickup':
+      return 'List my assigned tasks and summarize priority milestones for this week'
+    case 'stripe':
+      return "Summarize today's net payments, failed charges, and dispute statuses"
+    case 'docker':
+      return 'List running containers, active images, and container resource usage'
+    case 'figma':
+      return 'Inspect design components and extract CSS styles for the current layout'
+    case 'canva':
+      return 'List recent design assets, brand templates, and media exports'
+    case 'google-drive':
+    case 'gdrive':
+      return 'Find recently modified documents and spreadsheets shared with my team'
+    case 'google-sheets':
+    case 'gsheets':
+      return 'Read data from the active worksheet and generate a summary breakdown'
+    case 'google-docs':
+    case 'gdocs':
+      return 'Draft a project update document based on recent milestones'
+    case 'google-calendar':
+    case 'gcal':
+      return 'List my upcoming meetings today and highlight scheduling conflicts'
+    case 'outlook':
+      return 'Summarize the most recent thread with procurement and pull the exact questions they asked so I can answer cleanly'
+    case 'gmail':
+      return 'Summarize unread emails received today and flag urgent requests'
+    case 'hubspot':
+      return 'List recently created deals and check upcoming follow-ups with leads'
+    case 'salesforce':
+      return 'List open opportunities and summarize active customer pipeline stages'
+    case 'zendesk':
+      return 'List open urgent support tickets and summarize customer sentiment'
+    case 'intercom':
+      return 'Check recent incoming customer conversations and draft replies for pending queries'
+    case 'mailchimp':
+      return 'Review performance metrics and open rates for the latest email campaign'
+    case 'airtable':
+      return 'Query the primary base and summarize records updated in the last 24 hours'
+    case 'snowflake':
+      return 'Check query warehouse load and list active database schemas'
+    case 'databricks':
+      return 'List running clusters, active jobs, and check recent workflow executions'
+    case 'bigquery':
+      return 'Analyze query job history and inspect recent table storage partitions'
+    case 'datadog':
+      return 'Check infrastructure alerts, host metrics, and recent error traces'
+    case 'sentry':
+      return 'List unresolved high-impact exceptions and error frequency in production'
+    case 'auth0':
+      return 'Audit recent login attempts, failed authentications, and user sign-ups'
+    case 'clerk':
+      return 'List active user sessions and check recent organization membership changes'
+    case 'cloudflare':
+      return 'Check DNS records, edge cache hit ratio, and recent firewall threat events'
+    case 'shopify':
+      return "Summarize today's order count, total sales volume, and unfulfilled shipments"
+    case 'twilio':
+      return 'Check recent SMS delivery logs and verify outbound call statuses'
+  }
+
+  // Category-based fallback
+  switch (platform.category) {
+    case 'Developer Tools & Coding':
+      return 'Explore repository resources, inspect active workflows, and check recent build artifacts'
+    case 'Database Systems':
+      return 'Inspect database schema tables, monitor query performance, and verify connection health'
+    case 'Backend-as-a-Service (BaaS)':
+      return 'Check service endpoints, database collections, and inspect recent backend error logs'
+    case 'Auth & Identity':
+      return 'Audit recent authentication events, verify user directories, and check security policies'
+    case 'Hosting & Infrastructure':
+      return 'Check server status, inspect resource metrics, and view recent deployment logs'
+    case 'Productivity & Collaboration':
+      return 'Summarize recent project updates, pending action items, and task priorities'
+    case 'Communication & Email':
+      return 'Check recent unread communications and summarize important action points'
+    case 'Business, CRM & Marketing':
+      return 'Review recent customer leads, pipeline deals, and performance metrics'
+    case 'Data, Analytics & SEO':
+      return 'Analyze recent traffic metrics, event conversions, and performance trends'
+    case 'Design, Creative & Media':
+      return 'Inspect design assets, review creative guidelines, and organize media files'
+    case 'Search, Research & Knowledge':
+      return 'Search indexed resources and synthesize key takeaways on the requested topic'
+    default:
+      return `Connect with ${platform.name} and explore available integration actions and workflows`
+  }
+}

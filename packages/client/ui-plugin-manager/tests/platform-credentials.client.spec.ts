@@ -7,7 +7,7 @@ import {
   resolvePlatformDocInfo,
   savePlatformCredential,
 } from '../src/client/platform-credentials-store.ts'
-import type { PlatformCatalogItem } from '../src/client/platforms-catalog.ts'
+import { resolvePlatformStarterPrompt, type PlatformCatalogItem } from '../src/client/platforms-catalog.ts'
 
 describe('Platform Credentials Store and Documentation Resolver', () => {
   beforeEach(() => {
@@ -93,5 +93,55 @@ describe('Platform Credentials Store and Documentation Resolver', () => {
   it('handles corrupted localStorage data without throwing', () => {
     localStorage.setItem(PLATFORM_CREDENTIALS_STORAGE_KEY, 'invalid-json-content{')
     expect(loadPlatformCredentials()).toEqual({})
+  })
+
+  it('resolves tailored starter prompts for platforms and fallbacks', () => {
+    const outlookItem: PlatformCatalogItem = {
+      id: 'outlook',
+      name: 'Outlook Email',
+      category: 'Communication & Email',
+      url: 'https://outlook.live.com',
+      description: 'Email',
+      iconUri: 'data:image/svg+xml;utf8,<svg/>',
+    }
+    expect(resolvePlatformStarterPrompt(outlookItem)).toBe(
+      'Summarize the most recent thread with procurement and pull the exact questions they asked so I can answer cleanly',
+    )
+
+    const renderItem: PlatformCatalogItem = {
+      id: 'render',
+      name: 'Render',
+      category: 'Developer Tools & Coding',
+      url: 'https://render.com',
+      description: 'Cloud hosting',
+      iconUri: 'data:image/svg+xml;utf8,<svg/>',
+    }
+    expect(resolvePlatformStarterPrompt(renderItem)).toBe(
+      'Check service health and recent deployment logs for my web service',
+    )
+
+    const githubItem: PlatformCatalogItem = {
+      id: 'github',
+      name: 'GitHub',
+      category: 'Developer Tools & Coding',
+      url: 'https://github.com',
+      description: 'Code and PRs',
+      iconUri: 'data:image/svg+xml;utf8,<svg/>',
+    }
+    expect(resolvePlatformStarterPrompt(githubItem)).toBe(
+      'Review open pull requests assigned to me and inspect the latest CI run failures',
+    )
+
+    const fallbackItem: PlatformCatalogItem = {
+      id: 'unknown-db',
+      name: 'Custom DB',
+      category: 'Database Systems',
+      url: 'https://example.com',
+      description: 'A database',
+      iconUri: 'data:image/svg+xml;utf8,<svg/>',
+    }
+    expect(resolvePlatformStarterPrompt(fallbackItem)).toBe(
+      'Inspect database schema tables, monitor query performance, and verify connection health',
+    )
   })
 })

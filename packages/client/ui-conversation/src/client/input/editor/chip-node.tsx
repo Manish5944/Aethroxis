@@ -20,7 +20,8 @@ export type SerializedReferenceChipNode = Spread<{
   source: string
   ref: string
   label: string
-  appearance?: ReferenceInsert['appearance']
+  appearance?: ReferenceInsert['appearance'] | undefined
+  iconUri?: string | undefined
   clipboardText: string
   invalid: boolean
 }, SerializedLexicalNode>
@@ -34,7 +35,9 @@ export class ReferenceChipNode extends DecoratorNode<JSX.Element> {
   /** Inline display label (insert-time cache). */
   __label: string
   /** Optional domain glyph (insert-time cache). */
-  __appearance: ReferenceInsert['appearance']
+  __appearance: ReferenceInsert['appearance'] | undefined
+  /** Optional custom icon URI. */
+  __iconUri?: string | undefined
   /** Clipboard / persistence projection, e.g. `/name` (never the model form). */
   __clipboardText: string
   /** Owner-resolution failure flag: chip renders invalid; serialization must fail. */
@@ -57,6 +60,7 @@ export class ReferenceChipNode extends DecoratorNode<JSX.Element> {
         ref: node.__ref,
         label: node.__label,
         appearance: node.__appearance,
+        iconUri: node.__iconUri,
         clipboardText: node.__clipboardText,
       },
       node.__invalid,
@@ -76,6 +80,7 @@ export class ReferenceChipNode extends DecoratorNode<JSX.Element> {
         ref: json.ref,
         label: json.label,
         appearance: json.appearance,
+        iconUri: json.iconUri,
         clipboardText: json.clipboardText,
       },
       json.invalid,
@@ -87,12 +92,20 @@ export class ReferenceChipNode extends DecoratorNode<JSX.Element> {
    * @param invalid - owner-resolution failure bit (defaults valid).
    * @param key - Lexical clone-path key; absent for fresh nodes.
    */
-  constructor(insert: Omit<ReferenceInsert, 'appearance'> & { appearance?: ReferenceInsert['appearance'] }, invalid = false, key?: NodeKey) {
+  constructor(
+    insert: Omit<ReferenceInsert, 'appearance'> & {
+      appearance?: ReferenceInsert['appearance'] | undefined
+      iconUri?: string | undefined
+    },
+    invalid = false,
+    key?: NodeKey,
+  ) {
     super(key)
     this.__source = insert.source
     this.__ref = insert.ref
     this.__label = insert.label
     this.__appearance = insert.appearance
+    this.__iconUri = insert.iconUri
     this.__clipboardText = insert.clipboardText
     this.__invalid = invalid
   }
@@ -107,6 +120,7 @@ export class ReferenceChipNode extends DecoratorNode<JSX.Element> {
       ref: this.__ref,
       label: this.__label,
       ...(this.__appearance === undefined ? {} : { appearance: this.__appearance }),
+      ...(this.__iconUri === undefined ? {} : { iconUri: this.__iconUri }),
       clipboardText: this.__clipboardText,
       invalid: this.__invalid,
     }
@@ -179,8 +193,13 @@ export class ReferenceChipNode extends DecoratorNode<JSX.Element> {
   }
 
   /** Optional domain glyph. */
-  getAppearance(): ReferenceInsert['appearance'] {
+  getAppearance(): ReferenceInsert['appearance'] | undefined {
     return this.getLatest().__appearance
+  }
+
+  /** Optional custom icon URI. */
+  getIconUri(): string | undefined {
+    return this.getLatest().__iconUri
   }
 
   /** React face rendered into the host element by the decorator portal. */
@@ -189,6 +208,7 @@ export class ReferenceChipNode extends DecoratorNode<JSX.Element> {
       <ReferenceChip
         label={this.__label}
         appearance={this.__appearance}
+        iconUri={this.__iconUri}
         invalid={this.__invalid}
       />
     )

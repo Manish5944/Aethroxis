@@ -758,4 +758,27 @@ describe('plain-text reference catalogs', () => {
       { start: 0, end: 14, trigger: '@' },
     ])
   })
+
+  it('restores platform references with authentic iconUri and starter prompt text', () => {
+    const shell = makeShell()
+    const platformRef: ReferenceContent = {
+      source: 'platform',
+      ref: '@outlook',
+      label: 'Outlook Email',
+      appearance: 'platform',
+      iconUri: 'data:image/svg+xml;utf8,<svg/>',
+      clipboardText: '@Outlook Email',
+    }
+    const starterPrompt = 'Summarize the most recent thread with procurement'
+    const draft = documentOf(platformRef, ' ', starterPrompt)
+
+    shell.setDraft(draft)
+    expect(shell.snapshot.draft).toBe('@Outlook Email Summarize the most recent thread with procurement')
+    expect(shell.snapshot.occurrences).toHaveLength(1)
+    expect(shell.snapshot.occurrences[0]?.label).toBe('Outlook Email')
+    expect(shell.snapshot.occurrences[0]?.appearance).toBe('platform')
+    expect(shell.snapshot.occurrences[0]?.iconUri).toBe('data:image/svg+xml;utf8,<svg/>')
+    expect(shell.snapshot.occurrences[0]?.offset).toBe(0)
+    expect(shell.snapshot.occurrences[0]?.length).toBe('@Outlook Email'.length)
+  })
 })

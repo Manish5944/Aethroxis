@@ -118,7 +118,7 @@ export function apply(ctx: ClientContext): void {
       key: PANEL_ID,
       locale: NS,
       store,
-      inject: () => face,
+      inject: () => ({ ...face, selectPanel: (id: MainPanelId | null) => { ctx.layout.selectPanel(id) } }),
       children: {
         'plugins.add.actions': { kind: 'list', scope: 'root' },
         'plugins.tab': { kind: 'list', scope: 'root' },
@@ -151,56 +151,59 @@ export function apply(ctx: ClientContext): void {
     locale: NS,
   }, PluginsPanelIcon))
 
-interface AddActionsWrapperProps {
-  slots: ClientContext['slots']
-  locale: ClientContext['locale']
-  onDismiss: () => void
-  closeSettings?: () => void
-}
+  interface AddActionsWrapperProps {
+    slots: ClientContext['slots']
+    locale: ClientContext['locale']
+    onDismiss: () => void
+    closeSettings?: () => void
+  }
 
-function AddActionsWrapper({
-  slots,
-  locale,
-  onDismiss,
-  closeSettings,
-}: AddActionsWrapperProps): ReactNode {
-  useSyncExternalStore(
-    fn => slots.subscribe('plugins.add.actions', fn),
-    () => slots.getVersion('plugins.add.actions'),
-  )
-  const entries = slots.entries('plugins.add.actions')
-  return h(
-    Fragment,
-    null,
-    entries.map(entry => {
-      const injected = typeof entry.inject === 'function' ? (entry.inject as () => Record<string, unknown>)() : entry.inject ?? {}
-      const t = entry.locale ? locale.bind(entry.locale as never) : (k: string) => k
-      const hookProps: Record<string, unknown> = {}
-      if (injected.hooks && typeof injected.hooks === 'object') {
-        for (const [name, store] of Object.entries(injected.hooks as Record<string, { subscribe: (fn: () => void) => () => void; getSnapshot: () => unknown }>)) {
-          const hookName = `use${name.charAt(0).toUpperCase()}${name.slice(1)}`
-          hookProps[hookName] = (selector: (s: unknown) => unknown = (s: unknown) => s) => useSyncExternalStore(
-            listener => store.subscribe(listener),
-            () => selector(store.getSnapshot()),
-            () => selector(store.getSnapshot()),
-          )
+  function AddActionsWrapper({
+    slots,
+    locale,
+    onDismiss,
+    closeSettings,
+  }: AddActionsWrapperProps): ReactNode {
+    useSyncExternalStore(
+      fn => slots.subscribe('plugins.add.actions', fn),
+      () => slots.getVersion('plugins.add.actions'),
+    )
+    const entries = slots.entries('plugins.add.actions')
+    return h(
+      Fragment,
+      null,
+      entries.map((entry) => {
+        const rawInject = typeof entry.inject === 'function' ? entry.inject() : entry.inject
+        const injected = rawInject ?? {}
+        const t = entry.locale ? locale.bind(entry.locale as never) : (k: string) => k
+        const hookProps: Record<string, unknown> = {}
+        if (injected.hooks && typeof injected.hooks === 'object') {
+          type StoreWithSub = { subscribe: (fn: () => void) => () => void; getSnapshot: () => unknown }
+          const hookEntries = Object.entries(injected.hooks as Record<string, StoreWithSub>)
+          for (const [name, store] of hookEntries) {
+            const hookName = `use${name.charAt(0).toUpperCase()}${name.slice(1)}`
+            hookProps[hookName] = (selector: (s: unknown) => unknown = (s: unknown) => s) => useSyncExternalStore(
+              listener => store.subscribe(listener),
+              () => selector(store.getSnapshot()),
+              () => selector(store.getSnapshot()),
+            )
+          }
         }
-      }
-      const Component = entry.component as (props: Record<string, unknown>) => ReactNode
-      const handleDismiss = (): void => {
-        onDismiss()
-        closeSettings?.()
-      }
-      return h(Component, {
-        key: entry.options?.id ?? entry.options?.key ?? 'create-plugin',
-        t,
-        onDismiss: handleDismiss,
-        ...injected,
-        ...hookProps,
-      })
-    }),
-  )
-}
+        const Component = entry.component as (props: Record<string, unknown>) => ReactNode
+        const handleDismiss = (): void => {
+          onDismiss()
+          closeSettings?.()
+        }
+        return h(Component, {
+          key: entry.options.id ?? entry.options.key ?? 'create-plugin',
+          t,
+          onDismiss: handleDismiss,
+          ...injected,
+          ...hookProps,
+        })
+      }),
+    )
+  }
 
   ctx.slots.inject('settings.section', () => {
     const handle = createNavigationStore()

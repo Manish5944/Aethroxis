@@ -50,6 +50,7 @@ import {
   PLATFORMS_CATALOG,
   PLATFORM_CATEGORIES,
   isPluginCategory,
+  resolvePlatformStarterPrompt,
   type PlatformCatalogItem,
 } from './platforms-catalog.ts'
 import { CustomMcpModal } from './CustomMcpModal.tsx'
@@ -1855,6 +1856,58 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     }
   }, [openMenuId])
 
+  const handleTryPlatform = (item: PlatformCatalogItem): void => {
+    const starterPrompt = resolvePlatformStarterPrompt(item)
+    const refContent = {
+      source: 'platform',
+      ref: `@${item.id}`,
+      label: item.name,
+      appearance: 'platform' as const,
+      iconUri: item.iconUri,
+      clipboardText: `@${item.name}`,
+    }
+    const text = `${refContent.clipboardText} ${starterPrompt}`
+    const references = [
+      {
+        ...refContent,
+        offset: 0,
+        length: refContent.clipboardText.length,
+      },
+    ]
+    const draft = { text, references }
+
+    try {
+      sessionStorage.setItem('dsh_pending_platform_try', JSON.stringify({ platform: item, draft }))
+    } catch {}
+
+    try {
+      const currentRaw = localStorage.getItem('dsh.sessions.current')
+      if (currentRaw) {
+        const parsed = JSON.parse(currentRaw) as { sessionId?: string }
+        if (parsed.sessionId) {
+          localStorage.setItem(`dsh.conversation.${parsed.sessionId}`, JSON.stringify({ draft }))
+        }
+      }
+    } catch {}
+
+    window.dispatchEvent(new CustomEvent('dsh:try-platform', { detail: { platform: item, draft } }))
+
+    const anyProps = props as { selectPanel?: ((id: string | null) => void) | undefined }
+    if (typeof anyProps.selectPanel === 'function') {
+      anyProps.selectPanel(null)
+    }
+
+    const newChatBtn = document.querySelector<HTMLButtonElement>('[aria-label="New task"]')
+    if (newChatBtn) {
+      newChatBtn.click()
+    }
+
+    setTimeout(() => {
+      const composer = document.querySelector<HTMLElement>('[data-composer-input]')
+      composer?.focus()
+    }, 50)
+  }
+
   const renderPlatformCard = (item: PlatformCatalogItem): ReactNode => {
     const isInstalled = installedPlatformIds.includes(item.id)
     const isConnected = platformCredentials[item.id] !== undefined
@@ -1927,6 +1980,19 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                   role="menu"
                   onClick={(e) => { e.stopPropagation() }}
                 >
+                  <button
+                    type="button"
+                    className={css.contextMenuItem}
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      handleTryPlatform(item)
+                    }}
+                  >
+                    <IconNewChatOutlineRegular size={16} className={css.contextMenuIcon} />
+                    <span>Try now</span>
+                  </button>
+
                   <button
                     type="button"
                     className={css.contextMenuItem}

@@ -28,6 +28,7 @@ import type {} from '@deepseek-ai/dsh-goal/client'
 // wire types: apiproxy's sessions contract declares it, and client-runtime's
 // api-remotes import already places it in every client program.
 import type { Translate } from '@deepseek-ai/dsh-client-ui-slots'
+import type { DraftInput } from '../contract/draft-editor.ts'
 import type { ComposerBarProps } from '../contract/slots.ts'
 import { DraftEditor } from '../input/editor/DraftEditor.tsx'
 import {
@@ -192,6 +193,42 @@ export const InputBar = memo(function InputBar({
     if (locked || draft === '') return
     revealSelection()
   }, [draft !== ''])
+
+  // Adopt platform starter draft and focus the composer on "Try now" actions.
+  useEffect(() => {
+    const applyDraft = (incoming: DraftInput): void => {
+      inputActions?.setDraft(incoming)
+      if (editor !== null) {
+        focusDraftEditor(editor, revealSelection)
+      } else {
+        const composer = document.querySelector<HTMLElement>('[data-composer-input]')
+        composer?.focus()
+      }
+    }
+
+    try {
+      const stored = sessionStorage.getItem('dsh_pending_platform_try')
+      if (stored !== null) {
+        sessionStorage.removeItem('dsh_pending_platform_try')
+        const parsed = JSON.parse(stored) as { draft?: DraftInput }
+        if (parsed?.draft !== undefined) {
+          applyDraft(parsed.draft)
+        }
+      }
+    } catch {}
+
+    const onTry = (event: Event): void => {
+      const customEvent = event as CustomEvent<{ draft?: DraftInput }>
+      if (customEvent.detail?.draft !== undefined) {
+        applyDraft(customEvent.detail.draft)
+      }
+    }
+
+    window.addEventListener('dsh:try-platform', onTry)
+    return () => {
+      window.removeEventListener('dsh:try-platform', onTry)
+    }
+  }, [inputActions, editor, revealSelection])
 
   // Wheel chaining on the draft scrollport, one lifetime (it is never
   // unmounted — the inert state renders the same element disabled). While the

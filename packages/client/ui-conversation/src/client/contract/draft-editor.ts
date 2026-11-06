@@ -15,7 +15,8 @@ export interface ReferenceInsert {
   readonly source: string
   readonly ref: string
   readonly label: string
-  readonly appearance?: 'session' | 'file' | 'folder'
+  readonly appearance?: 'session' | 'file' | 'folder' | 'platform' | undefined
+  readonly iconUri?: string | undefined
   readonly clipboardText: string
 }
 
@@ -124,7 +125,9 @@ export interface Occurrence {
   /** Inline display label (insert-time cache). */
   readonly label: string
   /** Optional domain glyph (insert-time cache). */
-  readonly appearance?: ReferenceInsert['appearance']
+  readonly appearance?: ReferenceInsert['appearance'] | undefined
+  /** Optional custom icon URI for platform chips. */
+  readonly iconUri?: string | undefined
   /** Clipboard / persistence projection, e.g. `/name` (insert-time cache, never the model form). */
   readonly clipboardText: string
   /** Owner-resolution failure flag: the chip renders the failure treatment. */
