@@ -1910,7 +1910,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
 
   const renderPlatformCard = (item: PlatformCatalogItem): ReactNode => {
     const isInstalled = installedPlatformIds.includes(item.id)
-    const isConnected = platformCredentials[item.id] !== undefined
     return (
       <div
         key={item.id}
@@ -1947,12 +1946,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           <div className={css.platformCardMeta}>
             <div className={css.platformNameRow}>
               <span className={css.platformName}>{item.name}</span>
-              {isConnected && (
-                <span className={css.platformConnectedBadge}>
-                  <span className={css.platformConnectedDot} />
-                  {t('platformConnected')}
-                </span>
-              )}
             </div>
             <span className={css.platformDesc}>{item.description}</span>
           </div>
