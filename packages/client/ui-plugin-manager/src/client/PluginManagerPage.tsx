@@ -1876,40 +1876,15 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     ]
     const draft = { text, references }
 
-    try {
-      sessionStorage.setItem('dsh_pending_platform_try', JSON.stringify({
-        platform: item,
-        draft,
-        timestamp: Date.now(),
-      }))
-      setTimeout(() => {
-        try {
-          sessionStorage.removeItem('dsh_pending_platform_try')
-        } catch {}
-      }, 3000)
-    } catch {}
+    if (props.startSession) {
+      props.startSession({ prompt: draft, clearPreviousDraft: true })
+      return
+    }
 
     const anyProps = props as { selectPanel?: ((id: string | null) => void) | undefined }
     if (typeof anyProps.selectPanel === 'function') {
       anyProps.selectPanel(null)
     }
-
-    const newChatBtn = document.querySelector<HTMLButtonElement>('[aria-label="New task"]')
-    if (newChatBtn) {
-      newChatBtn.click()
-    }
-
-    const emitTry = (): void => {
-      window.dispatchEvent(new CustomEvent('dsh:try-platform', { detail: { platform: item, draft } }))
-    }
-
-    setTimeout(emitTry, 30)
-    setTimeout(emitTry, 100)
-    setTimeout(emitTry, 250)
-    setTimeout(() => {
-      const composer = document.querySelector<HTMLElement>('[data-composer-input]')
-      composer?.focus()
-    }, 150)
   }
 
   const renderPlatformCard = (item: PlatformCatalogItem): ReactNode => {

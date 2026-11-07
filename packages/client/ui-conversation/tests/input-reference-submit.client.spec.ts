@@ -422,7 +422,7 @@ it('serializes platform references without throwing even when triggers are omitt
     end: 7,
     draftRev: shell.snapshot.draftRev,
   })).toBe(true)
-  shell.actions.insertText(' Check repl status', shell.actions.captureInsertion())
+  shell.actions.insertText('Check repl status', shell.actions.captureInsertion())
   shell.submit()
   await vi.waitFor(() => {
     expect(sink).toHaveBeenCalledWith('@Replit Check repl status', [], 'queue', expect.any(AbortSignal))

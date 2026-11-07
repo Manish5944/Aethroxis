@@ -118,7 +118,20 @@ export function apply(ctx: ClientContext): void {
       key: PANEL_ID,
       locale: NS,
       store,
-      inject: () => ({ ...face, selectPanel: (id: MainPanelId | null) => { ctx.layout.selectPanel(id) } }),
+      inject: () => ({
+        ...face,
+        selectPanel: (id: MainPanelId | null) => { ctx.layout.selectPanel(id) },
+        startSession: (options?: { prompt?: unknown; clearPreviousDraft?: boolean }) => {
+          const uiWorkspace = ctx.get('uiWorkspace') as {
+            startSession?: (workspaceId?: string, opts?: unknown) => void
+          } | undefined
+          if (uiWorkspace?.startSession) {
+            uiWorkspace.startSession(undefined, options)
+          } else {
+            ctx.layout.selectPanel(null)
+          }
+        },
+      }),
       children: {
         'plugins.add.actions': { kind: 'list', scope: 'root' },
         'plugins.tab': { kind: 'list', scope: 'root' },

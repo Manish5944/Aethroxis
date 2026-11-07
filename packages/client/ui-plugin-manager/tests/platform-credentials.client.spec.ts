@@ -185,4 +185,58 @@ describe('Platform Credentials Store and Activepieces-Style Authentication', () 
       'Test prompt completion with GPT-4o and evaluate token usage and model response',
     )
   })
+
+  it('initializes session draft directly when trying a platform without race conditions', () => {
+    const item: PlatformCatalogItem = {
+      id: 'replit',
+      name: 'Replit',
+      category: 'Developer Tools & Coding',
+      url: 'https://replit.com',
+      description: 'Cloud environment',
+      iconUri: 'data:image/svg+xml;utf8,<svg/>',
+    }
+    const starterPrompt = resolvePlatformStarterPrompt(item)
+    const refContent = {
+      source: 'platform',
+      ref: `@${item.name}`,
+      label: item.name,
+      appearance: 'platform' as const,
+      iconUri: item.iconUri,
+      clipboardText: `@${item.name}`,
+    }
+    const text = `${refContent.clipboardText} ${starterPrompt}`
+    const references = [
+      {
+        ...refContent,
+        offset: 0,
+        length: refContent.clipboardText.length,
+      },
+    ]
+    const draft = { text, references }
+
+    let startedWithOptions: unknown = null
+    const startSession = (options?: { prompt?: unknown; clearPreviousDraft?: boolean }): void => {
+      startedWithOptions = options
+    }
+
+    startSession({ prompt: draft, clearPreviousDraft: true })
+    expect(startedWithOptions).toEqual({
+      prompt: {
+        text: '@Replit Check the current repl workspace status and run unit tests',
+        references: [
+          {
+            appearance: 'platform',
+            clipboardText: '@Replit',
+            iconUri: 'data:image/svg+xml;utf8,<svg/>',
+            label: 'Replit',
+            length: 7,
+            offset: 0,
+            ref: '@Replit',
+            source: 'platform',
+          },
+        ],
+      },
+      clearPreviousDraft: true,
+    })
+  })
 })

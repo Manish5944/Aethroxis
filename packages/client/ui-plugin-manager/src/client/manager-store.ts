@@ -325,6 +325,11 @@ export interface PluginManagerState {
 export interface PluginManagerFace {
   /** Navigate out of or into panels. */
   selectPanel?: ((id: MainPanelId | null) => void) | undefined
+  /**
+   * Start a new session in the current or recent workspace and open it.
+   * @param options - session content and draft initialization options.
+   */
+  startSession?: ((options?: { prompt?: unknown; clearPreviousDraft?: boolean }) => void) | undefined
   /** Resolve local package text in the current Client locale at render time. */
   resolveText: (text: LocalizedText) => string
   /** Resolve a configuration form by the Host entry id. */

@@ -28,7 +28,6 @@ import type {} from '@deepseek-ai/dsh-goal/client'
 // wire types: apiproxy's sessions contract declares it, and client-runtime's
 // api-remotes import already places it in every client program.
 import type { Translate } from '@deepseek-ai/dsh-client-ui-slots'
-import type { DraftInput } from '../contract/draft-editor.ts'
 import type { ComposerBarProps } from '../contract/slots.ts'
 import { DraftEditor } from '../input/editor/DraftEditor.tsx'
 import {
@@ -193,60 +192,6 @@ export const InputBar = memo(function InputBar({
     if (locked || draft === '') return
     revealSelection()
   }, [draft !== ''])
-
-  // Adopt platform starter draft and focus the composer on "Try now" actions.
-  useEffect(() => {
-    const applyDraft = (incoming: DraftInput): void => {
-      inputActions?.setDraft(incoming)
-      if (sessionId) {
-        try {
-          localStorage.setItem(`dsh.conversation.${sessionId}`, JSON.stringify({ draft: incoming }))
-        } catch {}
-      }
-      if (editor !== null) {
-        focusDraftEditor(editor, revealSelection)
-      } else {
-        const composer = document.querySelector<HTMLElement>('[data-composer-input]')
-        composer?.focus()
-      }
-    }
-
-    const checkPendingStorage = (): void => {
-      try {
-        const stored = sessionStorage.getItem('dsh_pending_platform_try')
-        if (stored !== null) {
-          const parsed = JSON.parse(stored) as { draft?: DraftInput; timestamp?: number } | null
-          if (parsed !== null && parsed.draft !== undefined) {
-            if (typeof parsed.timestamp !== 'number' || Date.now() - parsed.timestamp < 5000) {
-              applyDraft(parsed.draft)
-            } else {
-              sessionStorage.removeItem('dsh_pending_platform_try')
-            }
-          }
-        }
-      } catch {}
-    }
-
-    checkPendingStorage()
-    const t1 = window.setTimeout(checkPendingStorage, 50)
-    const t2 = window.setTimeout(checkPendingStorage, 150)
-    const t3 = window.setTimeout(checkPendingStorage, 350)
-
-    const onTry = (event: Event): void => {
-      const customEvent = event as CustomEvent<{ draft?: DraftInput }>
-      if (customEvent.detail.draft !== undefined) {
-        applyDraft(customEvent.detail.draft)
-      }
-    }
-
-    window.addEventListener('dsh:try-platform', onTry)
-    return () => {
-      window.clearTimeout(t1)
-      window.clearTimeout(t2)
-      window.clearTimeout(t3)
-      window.removeEventListener('dsh:try-platform', onTry)
-    }
-  }, [sessionId, inputActions, editor, revealSelection])
 
   // Wheel chaining on the draft scrollport, one lifetime (it is never
   // unmounted — the inert state renders the same element disabled). While the

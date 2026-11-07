@@ -231,7 +231,7 @@ export interface SessionInputResolver {
 
 /** Initial text for a target Session; attachments remain under their existing owner. */
 export interface DraftInitializationOptions {
-  readonly prompt?: string
+  readonly prompt?: string | DraftInput
   readonly clearPreviousDraft?: boolean
 }
 
