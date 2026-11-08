@@ -9,6 +9,8 @@ export const zh = {
   'panels.label': '全局面板',
   'nav.back': '后退',
   'nav.forward': '前进',
+  'nav.previousSidebarItem': '上一个侧边栏项目',
+  'nav.nextSidebarItem': '下一个侧边栏项目',
 } satisfies Record<string, string>
 
 /** The sidebar namespace key union. */
@@ -23,4 +25,6 @@ export const en = {
   'panels.label': 'Global panels',
   'nav.back': 'Back',
   'nav.forward': 'Forward',
+  'nav.previousSidebarItem': 'Previous Sidebar Item',
+  'nav.nextSidebarItem': 'Next Sidebar Item',
 } satisfies Record<SidebarKey, string>

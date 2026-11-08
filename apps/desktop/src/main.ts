@@ -1050,10 +1050,19 @@ async function main(): Promise<void> {
         || typeof x !== 'number' || typeof y !== 'number' || !Number.isFinite(x) || !Number.isFinite(y)
         || x < 0 || y < 0 || x > 100_000 || y > 100_000) throw new Error('desktop menu: invalid popup request')
       // Editor-owned history listens to key events rather than Chromium's native undo stack.
-      const editItem = (label: string, keyCode: string, modifiers: Array<'control'>, accelerator?: string): MenuItemConstructorOptions => ({
+      const editItem = (
+        label: string,
+        keyCode: string,
+        modifiers: Array<'control'>,
+        accelerator?: string,
+        nativeAction?: (contents: WebContents) => void,
+      ): MenuItemConstructorOptions => ({
         label,
         ...(accelerator === undefined ? {} : { accelerator }),
         click: () => {
+          if (nativeAction !== undefined && !window.isDestroyed()) {
+            nativeAction(window.webContents)
+          }
           shortcuts.sendEditingKey(keyCode, modifiers, window)
         },
       })
@@ -1111,15 +1120,15 @@ async function main(): Promise<void> {
           ? applicationItems()
           : name === 'edit'
             ? [
-              editItem(currentDesktopLocale().messages.undo, 'Z', ['control'], 'Ctrl+Z'),
-              editItem(currentDesktopLocale().messages.redo, 'Y', ['control'], 'Ctrl+Y'),
+              editItem(currentDesktopLocale().messages.undo, 'Z', ['control'], 'Ctrl+Z', (c) => { c.undo() }),
+              editItem(currentDesktopLocale().messages.redo, 'Y', ['control'], 'Ctrl+Y', (c) => { c.redo() }),
               { type: 'separator' },
-              editItem(currentDesktopLocale().messages.cut, 'X', ['control'], 'Ctrl+X'),
-              editItem(currentDesktopLocale().messages.copy, 'C', ['control'], 'Ctrl+C'),
-              editItem(currentDesktopLocale().messages.paste, 'V', ['control'], 'Ctrl+V'),
-              editItem(currentDesktopLocale().messages.delete, 'Delete', []),
+              editItem(currentDesktopLocale().messages.cut, 'X', ['control'], 'Ctrl+X', (c) => { c.cut() }),
+              editItem(currentDesktopLocale().messages.copy, 'C', ['control'], 'Ctrl+C', (c) => { c.copy() }),
+              editItem(currentDesktopLocale().messages.paste, 'V', ['control'], 'Ctrl+V', (c) => { c.paste() }),
+              editItem(currentDesktopLocale().messages.delete, 'Delete', [], undefined, (c) => { c.delete() }),
               { type: 'separator' },
-              editItem(currentDesktopLocale().messages.selectAll, 'A', ['control'], 'Ctrl+A'),
+              editItem(currentDesktopLocale().messages.selectAll, 'A', ['control'], 'Ctrl+A', (c) => { c.selectAll() }),
               { type: 'separator' },
               {
                 label: currentDesktopLocale().messages.settingsMenu,
@@ -1192,7 +1201,7 @@ async function main(): Promise<void> {
                 {
                   label: currentDesktopLocale().messages.findMenu,
                   accelerator: 'Ctrl+F',
-                  click: () => { shortcuts.sendEditingKey('F', ['control'], window) },
+                  click: () => { shortcuts.sendMenuCommand('session.search', window) },
                 },
                 { type: 'separator' },
                 {
@@ -1200,37 +1209,38 @@ async function main(): Promise<void> {
                   accelerator: 'Ctrl+[',
                   click: () => {
                     if (window.webContents.canGoBack()) window.webContents.goBack()
-                    else shortcuts.sendEditingKey('[', ['control'], window)
+                    else shortcuts.sendMenuCommand('navigation.back', window)
                   },
                 },
                 {
                   label: currentDesktopLocale().messages.forwardMenu,
+                  accelerator: 'Ctrl+]',
                   click: () => {
                     if (window.webContents.canGoForward()) window.webContents.goForward()
-                    else shortcuts.sendEditingKey(']', ['control'], window)
+                    else shortcuts.sendMenuCommand('navigation.forward', window)
                   },
                 },
                 { type: 'separator' },
                 {
                   label: currentDesktopLocale().messages.previousSidebarItemMenu,
                   accelerator: 'Alt+Ctrl+[',
-                  click: () => { shortcuts.sendEditingKey('[', ['control', 'alt'], window) },
+                  click: () => { shortcuts.sendMenuCommand('sidebar.previous', window) },
                 },
                 {
                   label: currentDesktopLocale().messages.nextSidebarItemMenu,
                   accelerator: 'Alt+Ctrl+]',
-                  click: () => { shortcuts.sendEditingKey(']', ['control', 'alt'], window) },
+                  click: () => { shortcuts.sendMenuCommand('sidebar.next', window) },
                 },
                 { type: 'separator' },
                 {
                   label: currentDesktopLocale().messages.previousTabMenu,
                   accelerator: 'Ctrl+Shift+[',
-                  click: () => { shortcuts.sendEditingKey('[', ['control', 'shift'], window) },
+                  click: () => { shortcuts.sendMenuCommand('tab.previous', window) },
                 },
                 {
                   label: currentDesktopLocale().messages.nextTabMenu,
                   accelerator: 'Ctrl+Shift+]',
-                  click: () => { shortcuts.sendEditingKey(']', ['control', 'shift'], window) },
+                  click: () => { shortcuts.sendMenuCommand('tab.next', window) },
                 },
                 { type: 'separator' },
                 {

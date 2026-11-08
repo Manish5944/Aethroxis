@@ -272,6 +272,17 @@ export function SidebarRoot({
     }
   }
 
+  useEffect(() => {
+    const onBack = () => { handleBack() }
+    const onForward = () => { handleForward() }
+    window.addEventListener('dsh:navigate-back', onBack)
+    window.addEventListener('dsh:navigate-forward', onForward)
+    return () => {
+      window.removeEventListener('dsh:navigate-back', onBack)
+      window.removeEventListener('dsh:navigate-forward', onForward)
+    }
+  }, [handleBack, handleForward])
+
   // Wide content stays mounted while the collapse animates (fading via
   // .collapsed .wide), unmounts at settle, and remounts right away on expand.
   const [settled, setSettled] = useState(collapsed)

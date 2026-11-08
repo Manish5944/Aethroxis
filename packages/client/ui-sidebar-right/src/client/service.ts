@@ -670,6 +670,44 @@ export class SidebarRightController implements ISidebarRight {
   }
 
   /**
+   * Switch focus to the next tab in the active docked pane.
+   */
+  nextTab(): void {
+    const screen = this.screen()
+    if (screen === undefined) return
+    const layout = screen.surface.layout
+    const paneId = activeDockPaneId(layout)
+    const node = layout.nodes[paneId]
+    if (node === undefined || node.kind !== 'pane' || node.tabs.length === 0) return
+    const currentIndex = node.activeTabId !== undefined ? node.tabs.indexOf(node.activeTabId) : -1
+    const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % node.tabs.length : 0
+    const nextTabId = node.tabs[nextIndex]
+    if (nextTabId !== undefined) {
+      this.focus(nextTabId)
+      if (!layout.expanded) this.toggleExpanded()
+    }
+  }
+
+  /**
+   * Switch focus to the previous tab in the active docked pane.
+   */
+  previousTab(): void {
+    const screen = this.screen()
+    if (screen === undefined) return
+    const layout = screen.surface.layout
+    const paneId = activeDockPaneId(layout)
+    const node = layout.nodes[paneId]
+    if (node === undefined || node.kind !== 'pane' || node.tabs.length === 0) return
+    const currentIndex = node.activeTabId !== undefined ? node.tabs.indexOf(node.activeTabId) : 0
+    const prevIndex = (currentIndex - 1 + node.tabs.length) % node.tabs.length
+    const prevTabId = node.tabs[prevIndex]
+    if (prevTabId !== undefined) {
+      this.focus(prevTabId)
+      if (!layout.expanded) this.toggleExpanded()
+    }
+  }
+
+  /**
    * Step the on-screen Session's surface back one intent.
    *
    * @internal Not part of the product: the sequence is an architectural fact

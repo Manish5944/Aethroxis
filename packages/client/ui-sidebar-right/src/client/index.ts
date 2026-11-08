@@ -20,7 +20,7 @@
  * guide registers through those stages unmodified, exactly as a type shipped
  * from another package does — `ui-sidebar-documentpreview` is the live proof.
  */
-import type {} from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
 import { observeSidebarFocus } from './focus.ts'
 import { registerSidebarShortcuts } from './shortcuts.ts'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
@@ -163,6 +163,30 @@ export function apply(ctx: ClientContext): void {
   ctx.effect(() => registerSidebarShortcuts(ctx.shortcuts, controller, t, () => {
     void ctx.shortcuts.closeWindow().catch((error: unknown) => { console.error('Window close failed', error) })
   }), 'ui-sidebar-right: shortcuts')
+  for (const direction of ['previous', 'next'] as const) {
+    const code = direction === 'previous' ? 'BracketLeft' : 'BracketRight'
+    ctx.effect(() => ctx.shortcuts.register({
+      id: `tab.${direction}` as ShortcutCommandId,
+      label: () => t(direction === 'previous' ? 'command.previousTab' : 'command.nextTab'),
+      aliases: [direction === 'previous' ? 'previous tab' : 'next tab', 'switch tab'],
+      defaults: {
+        'desktop:macos': { code, modifiers: ['primary', 'shift'] },
+        'desktop:windows': { code, modifiers: ['primary', 'shift'] },
+        'desktop:linux': { code, modifiers: ['primary', 'shift'] },
+        'web:macos': { code, modifiers: ['primary', 'shift'] },
+        'web:windows': { code, modifiers: ['primary', 'shift'] },
+      },
+      regions: ['page', 'editable', 'terminal'],
+      modals: [],
+      resolve: () => ({
+        status: 'handled',
+        run: () => {
+          if (direction === 'previous') controller.previousTab()
+          else controller.nextTab()
+        },
+      }),
+    }), `ui-sidebar-right: tab.${direction}`)
+  }
   if (typeof document !== 'undefined') ctx.effect(() => observeSidebarFocus(document), 'ui-sidebar-right: focus')
 
   ctx.effect(() => {
