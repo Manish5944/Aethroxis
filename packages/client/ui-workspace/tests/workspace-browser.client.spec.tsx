@@ -2655,4 +2655,31 @@ describe('Workspace tree grouping', () => {
     expect(b.props.insertWorkspaceBefore).toHaveBeenCalledOnce()
     expect(b.props.insertWorkspaceBefore).toHaveBeenCalledWith(wid('alpha'), wid('gamma'))
   })
+
+  it('toggles the workspaces section collapse state and hides/shows workspace folders', () => {
+    localStorage.clear()
+    mount({
+      useWorkspaces: hook(workspaceState([workspace('alpha', ['s1']), workspace('beta', ['s2'])])),
+      useSessions: hook(sessionState([summary('s1', 1), summary('s2', 2)])),
+    })
+    expect(screen.getByText('alpha')).toBeTruthy()
+    expect(screen.getByText('beta')).toBeTruthy()
+
+    const toggleButton = screen.getByRole('button', { name: '工作区' })
+    expect(toggleButton.getAttribute('aria-expanded')).toBe('true')
+
+    // Click to collapse
+    fireEvent.click(toggleButton)
+    expect(toggleButton.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByText('alpha')).toBeNull()
+    expect(screen.queryByText('beta')).toBeNull()
+    expect(localStorage.getItem('dsh.sidebar.workspaces.collapsed')).toBe('true')
+
+    // Click to expand
+    fireEvent.click(toggleButton)
+    expect(toggleButton.getAttribute('aria-expanded')).toBe('true')
+    expect(screen.getByText('alpha')).toBeTruthy()
+    expect(screen.getByText('beta')).toBeTruthy()
+    expect(localStorage.getItem('dsh.sidebar.workspaces.collapsed')).toBe('false')
+  })
 })

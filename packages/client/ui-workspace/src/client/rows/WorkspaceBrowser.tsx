@@ -18,7 +18,7 @@ import { type CSSProperties, type ReactNode, useEffect, useMemo, useRef, useStat
 import clsx from 'clsx'
 import {
   Button, HoverCardGroup, IconArchiveCheckOutlineRegular, IconArchiveOffOutlineRegular, IconArchiveOutlineRegular,
-  IconChevronsUpDownOutlineRegular, IconClockOutlineRegular,
+  IconChevronRightOutlineRegular, IconChevronsUpDownOutlineRegular, IconClockOutlineRegular,
   IconFlatListOutlineRegular, IconFolderCloseRegular, IconProjectAddOutlineRegular,
   IconQueueOutlineRegular, IconSlidersTwoOutlineRegular,
   IconWorkspaceTreeOutlineRegular, Menu, Modal, Tooltip,
@@ -50,6 +50,17 @@ const SEARCH_QUERY_MAX_CODE_UNITS = 500
 const SESSION_WATERMARK_BASE = 5
 /** Highest watermark that attention-bearing Sessions raise automatically; Show more and search reveals may exceed it. */
 const SESSION_WATERMARK_AUTO_MAX = 50
+/** Storage key tracking whether the workspaces sidebar section is collapsed. */
+const WORKSPACES_SECTION_COLLAPSED_KEY = 'dsh.sidebar.workspaces.collapsed'
+
+function readWorkspacesSectionCollapsed(): boolean {
+  if (typeof localStorage === 'undefined') return false
+  try {
+    return localStorage.getItem(WORKSPACES_SECTION_COLLAPSED_KEY) === 'true'
+  } catch {
+    return false
+  }
+}
 
 /** Show the blank row plus the first `watermark` non-blank rows, in list order. */
 function watermarkRows(sessions: readonly SessionNode[], watermark: number): {
@@ -290,6 +301,8 @@ type SessionTreeProps = Pick<
   revealSessionId?: SessionId | undefined
   /** Acknowledge that the chosen Session row has been revealed. */
   onSessionRevealed: (sessionId: SessionId) => void
+  /** Whether the workspaces section is collapsed. */
+  isSectionCollapsed?: boolean | undefined
 }
 
 /** The list-empty placeholder — a glyph over the text; the archived-only view names its filter and offers the way back. */
@@ -319,6 +332,7 @@ function SessionTree({
   nestWorkspaces, groupExpansion, setGroupExpanded,
   setSessionOrder, home, t,
   revealSessionId, onSessionRevealed, shortcuts,
+  isSectionCollapsed = false,
 }: SessionTreeProps) {
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
@@ -661,7 +675,10 @@ function SessionTree({
     )
   }
 
-  const groupRows = rootGroups.map(group => renderGroup(group, 0))
+  const visibleRootGroups = isSectionCollapsed
+    ? rootGroups.filter(group => group.workspaceId === undefined)
+    : rootGroups
+  const groupRows = visibleRootGroups.map(group => renderGroup(group, 0))
   return (
     <HoverCardGroup className={clsx(css.treeBody, css.wide)}>
       {workspaceDropAtListStart && <span className={css.listTopDropIndicator} aria-hidden="true" />}
@@ -672,7 +689,7 @@ function SessionTree({
         ready={list.phase === 'ready' && workspaceReady && !nativeDragActive}
         resetKey={JSON.stringify([animationResetKey, watermarkMotionKey])}
       >
-        {groups.length === 0 && (
+        {groups.length === 0 && !isSectionCollapsed && (
           <EmptySessions rowState={rowState} onLeaveArchivedOnly={onLeaveArchivedOnly} t={t} />
         )}
         {groupRows}
@@ -687,6 +704,7 @@ function FlatList({
   list, sessionIds, rowState, onLeaveArchivedOnly, useSessionStatus, open, onSessionRenameRequest,
   usePanelInfo, setSessionOrder, workspaceReady, animationResetKey,
   revealSessionId, onSessionRevealed, renderSlot, t,
+  isSectionCollapsed = false,
 }: Pick<
   SessionTreeProps,
   | 'useSessionStatus'
@@ -705,7 +723,9 @@ function FlatList({
 > & {
   list: SessionListState
   sessionIds: readonly SessionId[]
+  isSectionCollapsed?: boolean | undefined
 }) {
+  if (isSectionCollapsed) return null
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
   const rows = useMemo(
@@ -1075,6 +1095,26 @@ export function WorkspaceBrowser({
     items: [],
     hasMore: false,
   })
+  const [isSectionCollapsed, setIsSectionCollapsed] = useState<boolean>(readWorkspacesSectionCollapsed)
+
+  const toggleSectionCollapse = (): void => {
+    setIsSectionCollapsed((prev) => {
+      const next = !prev
+      try {
+        localStorage.setItem(WORKSPACES_SECTION_COLLAPSED_KEY, String(next))
+      } catch {}
+      return next
+    })
+  }
+
+  useEffect(() => {
+    if (revealSessionId !== undefined && isSectionCollapsed) {
+      setIsSectionCollapsed(false)
+      try {
+        localStorage.setItem(WORKSPACES_SECTION_COLLAPSED_KEY, 'false')
+      } catch {}
+    }
+  }, [revealSessionId, isSectionCollapsed])
   // Section-header ＋ opens the picker menu (same popover in wide and rail
   // states; the menu anchors on this button).
   const wsPickerOpen = shortcutState.addRequested
@@ -1215,9 +1255,20 @@ export function WorkspaceBrowser({
     <div className={clsx(css.root, !wide && css.rail)}>
       <div className={css.sectionHeader}>
         {wide && (
-          <span className={clsx(css.sectionLabel, css.wide)}>
-            {groupBy === 'flat' ? t('section.sessions') : t('section.workspaces')}
-          </span>
+          <button
+            type="button"
+            className={css.sectionToggle}
+            onClick={toggleSectionCollapse}
+            aria-expanded={!isSectionCollapsed}
+            aria-label={groupBy === 'flat' ? t('section.sessions') : t('section.workspaces')}
+          >
+            <span className={clsx(css.sectionLabel, css.wide)}>
+              {groupBy === 'flat' ? t('section.sessions') : t('section.workspaces')}
+            </span>
+            <span className={clsx(css.sectionChevron, !isSectionCollapsed && css.sectionChevronOpen)}>
+              <IconChevronRightOutlineRegular size={14} />
+            </span>
+          </button>
         )}
         <div className={clsx(css.headerActions)}>
           {wide && (
@@ -1265,6 +1316,10 @@ export function WorkspaceBrowser({
           side="right"
           onPick={(workspaceId) => {
             closeAddWorkspace()
+            setIsSectionCollapsed(false)
+            try {
+              localStorage.setItem(WORKSPACES_SECTION_COLLAPSED_KEY, 'false')
+            } catch {}
             startSession(workspaceId, { clearPreviousDraft: false })
           }}
           onClose={() => { closeAddWorkspace() }}
@@ -1309,6 +1364,7 @@ export function WorkspaceBrowser({
                 revealSessionId={revealSessionId}
                 onSessionRevealed={acknowledgeSessionReveal}
                 t={t}
+                isSectionCollapsed={isSectionCollapsed}
               />
             )
             : (
@@ -1336,6 +1392,7 @@ export function WorkspaceBrowser({
                 onSessionRevealed={acknowledgeSessionReveal}
                 home={home}
                 t={t}
+                isSectionCollapsed={isSectionCollapsed}
                 onRenameRequest={(workspaceId, displayTitle) => {
                   setRenameTarget({
                     workspaceId,

@@ -69,6 +69,55 @@
   margin-right: -4px;
 }
 
+.sectionToggle {
+  flex: 0 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  border-radius: var(--dsw-radius-sm);
+  cursor: pointer;
+  color: var(--dsw-alias-label-tertiary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 20px;
+  text-align: left;
+  user-select: none;
+  transition: color 150ms var(--ds-ease-in-out), background-color 150ms var(--ds-ease-in-out);
+}
+
+.sectionToggle:hover {
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.sectionToggle:hover .sectionChevron {
+  color: var(--dsw-alias-label-primary);
+}
+
+.sectionToggle:focus-visible {
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: -1px;
+}
+
+.sectionChevron {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-secondary);
+  transition: transform 150ms var(--ds-ease-in-out);
+}
+
+.sectionChevronOpen {
+  transform: rotate(90deg);
+}
+
 .sectionLabel {
   flex: 1;
   min-width: 0;
