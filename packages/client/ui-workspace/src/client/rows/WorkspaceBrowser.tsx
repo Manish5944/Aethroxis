@@ -725,7 +725,6 @@ function FlatList({
   sessionIds: readonly SessionId[]
   isSectionCollapsed?: boolean | undefined
 }) {
-  if (isSectionCollapsed) return null
   const panelActive = usePanelInfo(info => info.activePanelId !== null)
   const statuses = useSessionStatus(s => s)
   const rows = useMemo(
@@ -746,6 +745,7 @@ function FlatList({
     if (nextOrder !== undefined) setSessionOrder(FLAT_SESSION_ORDER_KEY, nextOrder)
   }
   const now = Date.now()
+  if (isSectionCollapsed) return null
   return (
     <HoverCardGroup className={clsx(css.treeBody, css.wide)}>
       <AnimatedRows

@@ -13,8 +13,8 @@
  * trigger instead of a parallel tree.
  */
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent, KeyboardEvent, MouseEvent } from 'react'
+import { Component, memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { ChangeEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import clsx from 'clsx'
 import {
   IconPlusOutlineMedium, IconWarningOutlineRegular, Toast, Tooltip,
@@ -42,6 +42,21 @@ import { observeControlRow } from './control-row-layout.ts'
 import css from './InputBar.module.css'
 
 export type InputBarProps = ComposerBarProps
+
+/** Guard child slot trees so an unexpected slot crash cannot abdicate the composer bar. */
+class BarSlotBoundary extends Component<{ slotKey: string; children: ReactNode }, { hasError: boolean }> {
+  override state = { hasError: false }
+  static getDerivedStateFromError(): { hasError: boolean } {
+    return { hasError: true }
+  }
+  override componentDidCatch(error: unknown): void {
+    console.warn(`[InputBar] suppressed error in child slot '${this.props.slotKey}':`, error)
+  }
+  override render(): ReactNode {
+    if (this.state.hasError) return null
+    return this.props.children
+  }
+}
 
 export const InputBar = memo(function InputBar({
   useSession, useInput, inputActions, keyboard, addFiles, removeAttachment, resolveDraftAttachments,
@@ -400,22 +415,28 @@ export const InputBar = memo(function InputBar({
         onPointerDown={workspaceTrigger ? (e) => { e.stopPropagation() } : undefined}
         onMouseDown={onCardMouseDown}
       >
-        {sessionId !== undefined && (
-          <div className={css.overlayAnchor} data-composer-overlay>{renderSlot('conversation.input.overlay', {})}</div>
+        {sessionId !== undefined && live && (
+          <div className={css.overlayAnchor} data-composer-overlay>
+            <BarSlotBoundary slotKey="conversation.input.overlay">
+              {renderSlot('conversation.input.overlay', {})}
+            </BarSlotBoundary>
+          </div>
         )}
         {accessory !== undefined && <div className={css.accessory}>{accessory}</div>}
-        {renderSlot('conversation.input.attachments', {
-          attachments,
-          canAcceptDrop,
-          onAddFiles: intakeFiles,
-          onRemoveAttachment: (id) => { removeAttachment?.(id) },
-          uploads,
-          onRetryFile: (id) => { retryFileUpload?.(id) },
-          dropLimits: imageLimits === undefined ? undefined : {
-            count: imageLimits.maxImagesPerMessage,
-            size: imageSizeText(imageLimits.maxImageBytes),
-          },
-        })}
+        <BarSlotBoundary slotKey="conversation.input.attachments">
+          {renderSlot('conversation.input.attachments', {
+            attachments,
+            canAcceptDrop,
+            onAddFiles: intakeFiles,
+            onRemoveAttachment: (id) => { removeAttachment?.(id) },
+            uploads,
+            onRetryFile: (id) => { retryFileUpload?.(id) },
+            dropLimits: imageLimits === undefined ? undefined : {
+              count: imageLimits.maxImagesPerMessage,
+              size: imageSizeText(imageLimits.maxImageBytes),
+            },
+          })}
+        </BarSlotBoundary>
         {/* One scrollport, one text surface: the contenteditable grows with
             its content and .scroll — capped at 14 lines in CSS — is the only
             thing that scrolls. Chips are decorator portals inside the same
@@ -461,23 +482,43 @@ export const InputBar = memo(function InputBar({
               onChange={onPickFiles}
             />
             <div className={css.modes}>
-              {sessionId === undefined ? null : renderSlot('conversation.input.permission', { locked })}
-              {sessionId === undefined ? null : renderSlot('conversation.input.plan', { locked })}
+              {sessionId === undefined || !live ? null : (
+                <BarSlotBoundary slotKey="conversation.input.permission">
+                  {renderSlot('conversation.input.permission', { locked })}
+                </BarSlotBoundary>
+              )}
+              {sessionId === undefined || !live ? null : (
+                <BarSlotBoundary slotKey="conversation.input.plan">
+                  {renderSlot('conversation.input.plan', { locked })}
+                </BarSlotBoundary>
+              )}
             </div>
-            {input === undefined || sessionId === undefined
-              ? null
-              : renderSlot('conversation.input.left', {})}
+            {input === undefined || sessionId === undefined || !live ? null : (
+              <BarSlotBoundary slotKey="conversation.input.left">
+                {renderSlot('conversation.input.left', {})}
+              </BarSlotBoundary>
+            )}
           </div>
           <div className={clsx(css.trailing, activity && css.trailingActive)}>
             <div className={css.standardControls} hidden={activity}>
-              {input === undefined || sessionId === undefined
-                ? null
-                : renderSlot('conversation.input.right', {})}
-              {sessionId === undefined ? null : renderSlot('conversation.input.model', { locked: modelSeatLocked })}
+              {input === undefined || sessionId === undefined || !live ? null : (
+                <BarSlotBoundary slotKey="conversation.input.right">
+                  {renderSlot('conversation.input.right', {})}
+                </BarSlotBoundary>
+              )}
+              {sessionId === undefined || !live ? null : (
+                <BarSlotBoundary slotKey="conversation.input.model">
+                  {renderSlot('conversation.input.model', { locked: modelSeatLocked })}
+                </BarSlotBoundary>
+              )}
             </div>
-            {input === undefined || sessionId === undefined ? null : <div className={activity ? css.activityExpanded : css.activity}>
-              {renderSlot('conversation.input.activity', { locked, onActiveChange: setActivity })}
-            </div>}
+            {input === undefined || sessionId === undefined || !live ? null : (
+              <div className={activity ? css.activityExpanded : css.activity}>
+                <BarSlotBoundary slotKey="conversation.input.activity">
+                  {renderSlot('conversation.input.activity', { locked, onActiveChange: setActivity })}
+                </BarSlotBoundary>
+              </div>
+            )}
             {interruptible && (
               <Tooltip label={t('input.stop')} shortcutKeys={stopKeys} side="top" delayMs={500} disabled={stop === undefined}>
                 <button
@@ -518,9 +559,11 @@ export const InputBar = memo(function InputBar({
         </div>
       </div>
       <div className={css.dock} data-composer-dock>
-        {variant === 'composer' && input !== undefined && sessionId !== undefined
-          ? renderSlot('conversation.composer.dock', {})
-          : null}
+        {variant === 'composer' && input !== undefined && sessionId !== undefined && live ? (
+          <BarSlotBoundary slotKey="conversation.composer.dock">
+            {renderSlot('conversation.composer.dock', {})}
+          </BarSlotBoundary>
+        ) : null}
         {activity ? null : <ContextMeter useProjection={useProjection} t={t} />}
       </div>
     </div>

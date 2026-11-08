@@ -1913,3 +1913,21 @@ it('places context usage below the composer and hides it until the activity clos
   expect(view.getByRole('dialog', { name: '上下文已用' })).toBeTruthy()
   expect(view.getByRole('button', { name: '发送消息' })).toBeTruthy()
 })
+
+it('suppresses child slot crashes so the primary composer card remains intact', () => {
+  const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const CrashingModel = (): ReactNode => {
+    throw new Error('simulated child slot crash')
+  }
+  try {
+    const { view } = bench({ modelEntry: <CrashingModel /> })
+    expect(view.getByRole('textbox')).toBeTruthy()
+    expect(view.getByRole('button', { name: '发送消息' })).toBeTruthy()
+    expect(consoleWarn).toHaveBeenCalledWith(
+      expect.stringContaining("[InputBar] suppressed error in child slot 'conversation.input.model'"),
+      expect.any(Error),
+    )
+  } finally {
+    consoleWarn.mockRestore()
+  }
+})
