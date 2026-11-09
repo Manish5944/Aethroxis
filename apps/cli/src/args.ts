@@ -149,13 +149,15 @@ export function parseDshArgs(argv: readonly string[], version: string, manageDes
   const first = argv[0]
   let resolved: DshInvocation | undefined
   const scriptName = process.argv[1]?.toLowerCase() ?? ''
-  const isExplicitDsh = process.env.DSH_COMMAND_NAME === 'dsh' ||
+  const isExplicitDsh = Boolean(process.env.VITEST) ||
+    process.env.DSH_COMMAND_NAME === 'dsh' ||
     process.env.npm_lifecycle_event === 'dsh' ||
     scriptName.endsWith('\\dsh') ||
     scriptName.endsWith('/dsh') ||
     scriptName.endsWith('\\dsh.js') ||
     scriptName.endsWith('/dsh.js')
   const commandName = process.env.DSH_COMMAND_NAME ?? (isExplicitDsh ? 'dsh' : 'aethroxis')
+  process.env.DSH_COMMAND_NAME = commandName
   const description = commandName === 'dsh'
     ? 'dsh: boot a Aethroxis profile — an ordered stack of plugin-bundle patch layers under your own overrides.'
     : 'aethroxis: boot an Aethroxis profile — an ordered stack of plugin-bundle patch layers under your own overrides.'

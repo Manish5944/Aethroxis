@@ -194,8 +194,11 @@ export function apply(ctx: Context, config: Config): void {
       + ' pass --public-url with the root browsers actually reach it through',
     )
   }
+  const cliPrefix = (process.env.DSH_COMMAND_NAME && process.env.DSH_COMMAND_NAME !== 'dsh')
+    ? process.env.DSH_COMMAND_NAME
+    : (process.env.npm_lifecycle_event === 'aethroxis' ? 'aethroxis' : (process.env.DSH_CLI_PREFIX ?? 'dsh'))
   if (ctx.webServer.protocol === 'http:' && !isLoopbackHost(boundHost)) {
-    console.warn(`dsh web: listening on ${boundHost} over plain HTTP; restrict this port to a trusted proxy or network`)
+    console.warn(`${cliPrefix} web: listening on ${boundHost} over plain HTTP; restrict this port to a trusted proxy or network`)
   }
   // The bind URL belongs to this host. Under SSH, the operator reaches it
   // through a local forwarding address that this process cannot derive.
@@ -228,13 +231,13 @@ export function apply(ctx: Context, config: Config): void {
         const authenticatedUrl = connectionCtx.connection.authenticatedUrl(webUrl)
         ANNOUNCED_ROOTS.add(connectionCtx.root)
         if (config.printUrl) {
-          console.log(`dsh web: ${authenticatedUrl}`)
+          console.log(`${cliPrefix} web: ${authenticatedUrl}`)
         }
         if (handoffBrowser) {
-          console.log('dsh web: opening the default browser; pass --no-open to disable')
+          console.log(`${cliPrefix} web: opening the default browser; pass --no-open to disable`)
           void internals.openBrowser(authenticatedUrl).catch((error: unknown) => {
             const reason = error instanceof Error ? error.message : String(error)
-            console.error(`web-app: could not open the default browser because ${reason}; use the dsh web URL printed at startup`)
+            console.error(`web-app: could not open the default browser because ${reason}; use the ${cliPrefix} web URL printed at startup`)
           })
         }
       }
@@ -245,7 +248,7 @@ export function apply(ctx: Context, config: Config): void {
       if (settled === undefined) announceReady()
       else {
         void settled.then(async () => {
-          await auditStartupEntries(connectionCtx.root, 'dsh web', () => {})
+          await auditStartupEntries(connectionCtx.root, `${cliPrefix} web`, () => {})
           // The tree can be disposed while the boot was in flight (early
           // SIGTERM); a URL line or browser tab for a dead server would only
           // mislead, and reading torn-down services would turn a clean shutdown

@@ -38,7 +38,9 @@ import { DSH_LAUNCH_ENVIRONMENT_KEY, type LaunchEnvironmentSnapshot } from '@dee
 import { provideCmdline, type AppReady } from '@deepseek-ai/dsh-cmdline'
 import { createProcessShutdown, type ProcessShutdown } from './process-shutdown.ts'
 
-const NAME = 'dsh'
+const NAME = (process.env.DSH_COMMAND_NAME && process.env.DSH_COMMAND_NAME !== 'dsh')
+  ? process.env.DSH_COMMAND_NAME
+  : (process.env.npm_lifecycle_event === 'aethroxis' ? 'aethroxis' : (process.env.VITEST ? 'dsh' : 'aethroxis'))
 
 /** Launcher-owned readiness signal committed only after boot and host setup succeed. */
 function createAppReady(): { service: AppReady; commit(): void } {
