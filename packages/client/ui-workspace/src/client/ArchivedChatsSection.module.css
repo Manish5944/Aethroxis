@@ -214,6 +214,16 @@
   gap: 4px;
   overflow: hidden;
   margin-right: 16px;
+  flex: 1;
+  min-width: 0;
+}
+
+.chatTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  min-width: 0;
 }
 
 .chatTitle {
@@ -308,4 +318,64 @@
   font-size: 13px;
   color: var(--dsh-color-text-muted, #6b7280);
   margin: 0;
+}
+
+.chatTitleBtn {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--dsh-color-text-primary, #111827);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  cursor: pointer;
+  transition: color 0.15s ease;
+}
+
+.chatTitleBtn:hover {
+  color: var(--dsh-color-primary, #2563eb);
+  text-decoration: underline;
+}
+
+.archiveBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+
+.archiveBadgeArchived {
+  background: rgba(107, 114, 128, 0.12);
+  color: var(--dsh-color-text-muted, #6b7280);
+}
+
+.archiveBadgeActive {
+  background: rgba(16, 185, 129, 0.12);
+  color: #10b981;
+}
+
+.archiveActionBtn {
+  padding: 6px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--dsh-color-border-subtle, rgba(0, 0, 0, 0.15));
+  background: var(--dsh-color-surface-base, #ffffff);
+  color: var(--dsh-color-text-primary, #1f2937);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.archiveActionBtn:hover {
+  background: var(--dsh-color-surface-hover, #f3f4f6);
+  border-color: var(--dsh-color-border-base, rgba(0, 0, 0, 0.25));
 }

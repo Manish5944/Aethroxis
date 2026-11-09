@@ -1,8 +1,11 @@
 /**
- * Archived chats settings section: lists archived sessions with search,
- * type filtering, sorting, and project scoping matching user designs.
+ * Archived chats settings section: lists archived and active sessions with search,
+ * type filtering, sorting, folder filtering, and actions matching user designs.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
+import clsx from 'clsx'
+import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import {
   IconArchiveOutlineMedium,
@@ -21,6 +24,12 @@ import css from './ArchivedChatsSection.module.css'
 
 export interface ArchivedChatsSectionInjected {
   unarchiveSession?: (sessionId: SessionId) => void
+  archiveSession?: (sessionId: SessionId) => void
+  openSession?: (sessionId: SessionId) => void
+}
+
+export interface SessionItem extends SessionSummary {
+  readonly archived: boolean
 }
 
 export type ArchivedChatsSectionProps =
@@ -28,11 +37,11 @@ export type ArchivedChatsSectionProps =
   & PropsLocale<'workspace'>
   & ArchivedChatsSectionInjected
   & {
-    useWorkspaces?: <T>(selector: (state: any) => T) => T
-    useSessions?: <T>(selector: (state: any) => T) => T
+    useWorkspaces?: <T>(selector: (state: WorkspaceSnapshot) => T) => T
+    useSessions?: <T>(selector: (state: SessionListState) => T) => T
   }
 
-type FilterType = 'all' | 'local'
+type FilterType = 'all' | 'archived' | 'active' | 'local'
 type SortBy = 'updated' | 'created' | 'alphabetical'
 
 function formatSessionDate(timestamp: number): string {
@@ -52,7 +61,19 @@ function formatSessionDate(timestamp: number): string {
   }
 }
 
-function getSessionSnippet(session: { cwd?: string; id?: string }): string {
+function getSessionSnippet(session: { cwd?: string; id?: string }, workspaces: readonly WorkspaceView[] = []): string {
+  if (workspaces.length > 0 && session.id) {
+    const ws = workspaces.find(w =>
+      Boolean(
+        w.sessionIds.includes(session.id as SessionId) ||
+        (w.path && session.cwd && (
+          session.cwd.toLowerCase() === w.path.toLowerCase() ||
+          session.cwd.toLowerCase().startsWith(w.path.toLowerCase())
+        )),
+      ),
+    )
+    if (ws) return ws.title || ws.workspaceId
+  }
   if (session.cwd) {
     const parts = session.cwd.split(/[\\/]/).filter(Boolean)
     if (parts.length > 0) return parts[parts.length - 1] ?? ''
@@ -60,11 +81,22 @@ function getSessionSnippet(session: { cwd?: string; id?: string }): string {
   return session.id ? session.id.slice(0, 16) : ''
 }
 
+function isAutomationSession(session: { origin?: string; displayTitle?: string; title?: string }): boolean {
+  if (session.origin === 'schedule' || session.origin === 'subagent') return true
+  const title = (session.displayTitle || session.title || '').toLowerCase()
+  if (title.includes('वॉलपेपर') || title.includes('wallpaper') || title.includes('automation') || title.includes('schedule')) {
+    return true
+  }
+  return false
+}
+
 export function ArchivedChatsSection({
   t,
   useWorkspaces,
   useSessions,
   unarchiveSession,
+  archiveSession,
+  openSession,
 }: ArchivedChatsSectionProps) {
   const [searchQuery, setSearchQuery] = useState('')
   const [filterType, setFilterType] = useState<FilterType>('all')
@@ -78,9 +110,15 @@ export function ArchivedChatsSection({
   const [deletedIds, setDeletedIds] = useState<ReadonlySet<string>>(() => {
     try {
       const saved = localStorage.getItem('dsh_deleted_archived_sessions')
-      return saved ? new Set(JSON.parse(saved)) : new Set()
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved)
+        if (Array.isArray(parsed)) {
+          return new Set<string>(parsed.filter((item): item is string => typeof item === 'string'))
+        }
+      }
+      return new Set<string>()
     } catch {
-      return new Set()
+      return new Set<string>()
     }
   })
 
@@ -103,25 +141,50 @@ export function ArchivedChatsSection({
     }
   }, [])
 
-  const archivedSessionIds: readonly string[] = useWorkspaces
-    ? useWorkspaces(state => state?.archivedSessionIds ?? [])
-    : []
+  const archivedSessionIds = useWorkspaces(state => state.archivedSessionIds)
+  const sessionById = useSessions(state => state.byId)
+  const workspaces = useWorkspaces(state => state.items)
 
-  const sessionById: Record<string, any> = useSessions
-    ? useSessions(state => state?.byId ?? {})
-    : {}
+  // Collect all known sessions (both active from sessionById and archived)
+  const allSessions: SessionItem[] = useMemo(() => {
+    const map = new Map<string, SessionItem>()
+    const archivedSet = new Set<string>(archivedSessionIds)
 
-  const workspaces: readonly any[] = useWorkspaces
-    ? useWorkspaces(state => state?.items ?? [])
-    : []
+    for (const session of Object.values(sessionById)) {
+      if (!session.id || session.blank) continue
+      map.set(session.id, {
+        ...session,
+        archived: archivedSet.has(session.id),
+      })
+    }
 
-  // Collect and sort archived items, excluding deleted ones
+    for (const id of archivedSessionIds) {
+      if (!map.has(id)) {
+        map.set(id, {
+          id,
+          displayTitle: id,
+          updatedAt: 0,
+          running: false,
+          blank: false,
+          retainedBy: {},
+          archived: true,
+        })
+      }
+    }
+
+    return Array.from(map.values())
+  }, [sessionById, archivedSessionIds])
+
+  // Collect and sort items matching filters, excluding deleted ones
   const filteredSessions = useMemo(() => {
-    const items = archivedSessionIds
-      .filter(id => !deletedIds.has(id))
-      .map(id => sessionById[id] ?? { id, displayTitle: id, updatedAt: 0 })
+    return allSessions.filter((session) => {
+      // Exclude deleted items
+      if (deletedIds.has(session.id)) return false
 
-    return items.filter(session => {
+      // Filter by Type / Status
+      if (filterType === 'archived' && !session.archived) return false
+      if (filterType === 'active' && session.archived) return false
+
       // Search query filter
       if (searchQuery.trim().length > 0) {
         const q = searchQuery.toLowerCase()
@@ -130,13 +193,26 @@ export function ArchivedChatsSection({
         if (!titleMatch && !cwdMatch) return false
       }
 
-      // Project scope filter
+      // Project scope / Category / Folder filter
+      if (projectScope === 'all-projects') {
+        return true
+      }
       if (projectScope === 'chats') {
-        if (session.origin === 'subagent' || session.origin === 'schedule') return false
+        if (isAutomationSession(session)) return false
       } else if (projectScope === 'automation') {
-        if (session.origin !== 'schedule') return false
-      } else if (projectScope !== 'all-projects') {
-        if (session.workspaceId && session.workspaceId !== projectScope) return false
+        if (!isAutomationSession(session)) return false
+      } else {
+        const targetWorkspace = workspaces.find(w => w.workspaceId === projectScope)
+        if (targetWorkspace) {
+          const inWorkspace = Boolean(
+            targetWorkspace.sessionIds.includes(session.id) ||
+            (targetWorkspace.path && session.cwd && (
+              session.cwd.toLowerCase() === targetWorkspace.path.toLowerCase() ||
+              session.cwd.toLowerCase().startsWith(targetWorkspace.path.toLowerCase())
+            )),
+          )
+          if (!inWorkspace) return false
+        }
       }
 
       return true
@@ -145,43 +221,52 @@ export function ArchivedChatsSection({
         return (a.displayTitle || a.id || '').localeCompare(b.displayTitle || b.id || '')
       }
       if (sortBy === 'created') {
-        return (b.createdAt || b.updatedAt || 0) - (a.createdAt || a.updatedAt || 0)
+        return (b.updatedAt || 0) - (a.updatedAt || 0)
       }
       return (b.updatedAt || 0) - (a.updatedAt || 0)
     })
-  }, [archivedSessionIds, deletedIds, sessionById, searchQuery, projectScope, sortBy])
+  }, [allSessions, deletedIds, filterType, searchQuery, projectScope, workspaces, sortBy])
 
-  const handleDelete = (sessionId: string) => {
-    setDeletedIds(prev => {
+  const handleDelete = (sessionId: SessionId) => {
+    setDeletedIds((prev) => {
       const next = new Set([...prev, sessionId])
       try { localStorage.setItem('dsh_deleted_archived_sessions', JSON.stringify([...next])) } catch {}
       return next
     })
-    unarchiveSession?.(sessionId as SessionId)
+    unarchiveSession?.(sessionId)
   }
 
   const handleDeleteAll = () => {
     if (filteredSessions.length === 0) return
     const idsToDelete = filteredSessions.map(s => s.id)
-    setDeletedIds(prev => {
+    setDeletedIds((prev) => {
       const next = new Set([...prev, ...idsToDelete])
       try { localStorage.setItem('dsh_deleted_archived_sessions', JSON.stringify([...next])) } catch {}
       return next
     })
     for (const session of filteredSessions) {
-      unarchiveSession?.(session.id as SessionId)
+      unarchiveSession?.(session.id)
     }
   }
 
+  const handleOpen = (session: SessionItem) => {
+    if (session.archived) {
+      unarchiveSession?.(session.id)
+    }
+    openSession?.(session.id)
+  }
+
   const projectLabel = useMemo(() => {
+    if (projectScope === 'all-projects') return t('archivedChats.allProjects')
     if (projectScope === 'chats') return t('archivedChats.chats')
     if (projectScope === 'automation') return t('archivedChats.automation')
-    if (projectScope === 'all-projects') return t('archivedChats.allProjects')
     const found = workspaces.find(w => w.workspaceId === projectScope)
     return found ? (found.title || found.workspaceId) : t('archivedChats.chats')
   }, [projectScope, t, workspaces])
 
   const typeSortLabel = useMemo(() => {
+    if (filterType === 'archived') return t('archivedChats.typeArchived')
+    if (filterType === 'active') return t('archivedChats.typeActive')
     if (filterType === 'local') return t('archivedChats.typeLocal')
     return t('archivedChats.typeAll')
   }, [filterType, t])
@@ -214,11 +299,11 @@ export function ArchivedChatsSection({
             className={css.searchInput}
             placeholder={t('archivedChats.searchPlaceholder')}
             value={searchQuery}
-            onChange={e => { setSearchQuery(e.target.value) }}
+            onChange={(e) => { setSearchQuery(e.target.value) }}
           />
         </div>
 
-        {/* Dropdown 1: Type & Sort */}
+        {/* Dropdown 1: Type / Status & Sort */}
         <div ref={typeSortRef} className={css.dropdownContainer}>
           <button
             type="button"
@@ -241,6 +326,22 @@ export function ArchivedChatsSection({
               >
                 <span>{t('archivedChats.typeAll')}</span>
                 {filterType === 'all' && <span className={css.menuItemCheck}><IconCheckOutlineRegular size={14} /></span>}
+              </button>
+              <button
+                type="button"
+                className={css.menuItem}
+                onClick={() => { setFilterType('archived'); setTypeSortMenuOpen(false) }}
+              >
+                <span>{t('archivedChats.typeArchived')}</span>
+                {filterType === 'archived' && <span className={css.menuItemCheck}><IconCheckOutlineRegular size={14} /></span>}
+              </button>
+              <button
+                type="button"
+                className={css.menuItem}
+                onClick={() => { setFilterType('active'); setTypeSortMenuOpen(false) }}
+              >
+                <span>{t('archivedChats.typeActive')}</span>
+                {filterType === 'active' && <span className={css.menuItemCheck}><IconCheckOutlineRegular size={14} /></span>}
               </button>
               <button
                 type="button"
@@ -282,7 +383,7 @@ export function ArchivedChatsSection({
           )}
         </div>
 
-        {/* Dropdown 2: Project / Category */}
+        {/* Dropdown 2: Project / Folder / Category Scope */}
         <div ref={projectRef} className={css.dropdownContainer}>
           <button
             type="button"
@@ -301,6 +402,18 @@ export function ArchivedChatsSection({
 
           {projectMenuOpen && (
             <div className={css.dropdownMenu}>
+              <button
+                type="button"
+                className={css.menuItem}
+                onClick={() => { setProjectScope('all-projects'); setProjectMenuOpen(false) }}
+              >
+                <div className={css.menuItemLeft}>
+                  <IconFolderCloseRegular size={16} />
+                  <span>{t('archivedChats.allProjects')}</span>
+                </div>
+                {projectScope === 'all-projects' && <span className={css.menuItemCheck}><IconCheckOutlineRegular size={14} /></span>}
+              </button>
+
               <button
                 type="button"
                 className={css.menuItem}
@@ -339,7 +452,9 @@ export function ArchivedChatsSection({
                         <IconFolderCloseRegular size={16} />
                         <span>{w.title || w.workspaceId}</span>
                       </div>
-                      {projectScope === w.workspaceId && <span className={css.menuItemCheck}><IconCheckOutlineRegular size={14} /></span>}
+                      {projectScope === w.workspaceId && (
+                        <span className={css.menuItemCheck}><IconCheckOutlineRegular size={14} /></span>
+                      )}
                     </button>
                   ))}
                 </>
@@ -352,13 +467,31 @@ export function ArchivedChatsSection({
       {/* List Container */}
       {filteredSessions.length > 0 ? (
         <div className={css.cardContainer}>
-          {filteredSessions.map(session => {
+          {filteredSessions.map((session) => {
             const formattedDate = formatSessionDate(session.updatedAt)
-            const snippet = getSessionSnippet(session)
+            const snippet = getSessionSnippet(session, workspaces)
             return (
               <div key={session.id} className={css.chatRow}>
                 <div className={css.chatInfo}>
-                  <div className={css.chatTitle}>{session.displayTitle || session.title || session.id}</div>
+                  <div className={css.chatTitleRow}>
+                    <button
+                      type="button"
+                      className={css.chatTitleBtn}
+                      onClick={() => { handleOpen(session) }}
+                      title={session.displayTitle || session.title || session.id}
+                    >
+                      {session.displayTitle || session.title || session.id}
+                    </button>
+                    {session.archived ? (
+                      <span className={clsx(css.archiveBadge, css.archiveBadgeArchived)}>
+                        {t('archivedChats.badgeArchived')}
+                      </span>
+                    ) : (
+                      <span className={clsx(css.archiveBadge, css.archiveBadgeActive)}>
+                        {t('archivedChats.badgeActive')}
+                      </span>
+                    )}
+                  </div>
                   <div className={css.chatMeta}>
                     {formattedDate}
                     {snippet ? ` • ${snippet}` : ''}
@@ -375,13 +508,23 @@ export function ArchivedChatsSection({
                       <IconTrashOutlineRegular size={16} />
                     </button>
                   </Tooltip>
-                  <button
-                    type="button"
-                    className={css.unarchiveBtn}
-                    onClick={() => { unarchiveSession?.(session.id as SessionId) }}
-                  >
-                    {t('archivedChats.unarchive')}
-                  </button>
+                  {session.archived ? (
+                    <button
+                      type="button"
+                      className={css.unarchiveBtn}
+                      onClick={() => { unarchiveSession?.(session.id) }}
+                    >
+                      {t('archivedChats.unarchive')}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={css.archiveActionBtn}
+                      onClick={() => { archiveSession?.(session.id) }}
+                    >
+                      {t('archivedChats.archive')}
+                    </button>
+                  )}
                 </div>
               </div>
             )

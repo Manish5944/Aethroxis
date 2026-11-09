@@ -19,6 +19,7 @@ import type {} from '@deepseek-ai/dsh-client-product-analytics/client'
 import type { Context } from '@deepseek-ai/cordis'
 import type { RemoteHostFacts } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ISessions, SessionForkError } from '@deepseek-ai/dsh-api-session-controller/client'
+import type { DirectoryListing } from '@deepseek-ai/dsh-host-directory-picker/types'
 import type {
   IWorkspaces, SessionActivity, WorkspaceArchiveError, WorkspaceId, WorkspaceSnapshot,
 } from '@deepseek-ai/dsh-api-workspace-controller/client'
@@ -88,6 +89,19 @@ declare module '@deepseek-ai/dsh-api-session-controller/client' {
   interface SessionReferenceSourceMap {
     workspaceOperation: unknown
   }
+}
+
+interface GlobalSettingsActions {
+  select: (sectionId: string) => void
+}
+
+interface GlobalDesktopDirectoryPicker {
+  list?: (path?: string) => Promise<DirectoryListing>
+}
+
+declare global {
+  var __DSH_SETTINGS_ACTIONS__: GlobalSettingsActions | undefined
+  var __DSH_DIRECTORY_PICKER__: GlobalDesktopDirectoryPicker | undefined
 }
 
 /** Dictionary namespace owned by this plugin. */
@@ -293,23 +307,22 @@ export function apply(ctx: Context): void {
     setSearchExpanded: shortcutControls.setSearchExpanded,
     clearSearch: shortcutControls.clearSearch,
     startSession: () => {
-      ctx.layout.selectPanel(null as never)
+      ctx.layout.selectPanel(null)
       uiWorkspace.startSession()
     },
     openSession: (sessionId: SessionId) => {
-      ctx.layout.selectPanel(null as never)
+      ctx.layout.selectPanel(null)
       uiWorkspace.openSession(sessionId)
     },
     requestAddWorkspace: shortcutControls.add,
     openSettingsSection: (sectionId: string) => {
-      const globalAny = globalThis as any
-      if (globalAny.__DSH_SETTINGS_ACTIONS__) {
-        globalAny.__DSH_SETTINGS_ACTIONS__.select(sectionId)
+      if (globalThis.__DSH_SETTINGS_ACTIONS__) {
+        globalThis.__DSH_SETTINGS_ACTIONS__.select(sectionId)
       }
       ctx.layout.selectPanel('settings' as never)
     },
     listDirectory: async (path?: string, signal?: AbortSignal) => {
-      const desktopPicker = (globalThis as any).__DSH_DIRECTORY_PICKER__
+      const desktopPicker = globalThis.__DSH_DIRECTORY_PICKER__
       if (desktopPicker?.list) {
         const res = await desktopPicker.list(path)
         const targetPath = res.path || path || ''
@@ -317,7 +330,7 @@ export function apply(ctx: Context): void {
           path: targetPath,
           home: targetPath,
           crumbs: [],
-          entries: res.entries || [],
+          entries: res.entries,
           truncated: false,
         }
       }
@@ -405,6 +418,11 @@ export function apply(ctx: Context): void {
   ))
   const archivedChatsInjected = (): ArchivedChatsSectionInjected => ({
     unarchiveSession,
+    archiveSession: archiveInjected().archiveSession,
+    openSession: (sessionId: SessionId) => {
+      ctx.layout.selectPanel(null)
+      uiWorkspace.openSession(sessionId)
+    },
   })
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
