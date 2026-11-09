@@ -57,16 +57,18 @@ function installNetworkBridge(): void {
 function installRupeeTransformation(): void {
   let isTransforming = false
 
-  const upiSvg = `<svg viewBox="0 0 100 50" style="height: 18px; width: auto;" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M38 6L16 44H29L45 14L38 6Z" fill="#097939"/>
-    <path d="M50 6L28 44H41L57 14L50 6Z" fill="#ED752E"/>
-    <text x="60" y="36" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="28" fill="#2E3192">UPI</text>
+  const upiSvg = `<svg data-dsh-logo="upi" viewBox="0 0 76 28" width="68" height="24" style="height: 24px; width: 68px; min-width: 68px; max-height: 24px; flex-shrink: 0; vertical-align: middle; display: inline-block; margin-right: 10px;" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect width="76" height="28" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>
+    <path d="M14 6L6 22H13L19 10L14 6Z" fill="#097939"/>
+    <path d="M22 6L14 22H21L27 10L22 6Z" fill="#ED752E"/>
+    <text x="30" y="20" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="15" fill="#2E3192" letter-spacing="0.5">UPI</text>
   </svg>`
 
-  const rupaySvg = `<svg viewBox="0 0 100 40" style="height: 18px; width: auto;" fill="none" xmlns="http://www.w3.org/2000/svg">
-    <path d="M10 8H20L28 32H18L10 8Z" fill="#0079C1"/>
-    <path d="M22 8H32L40 32H30L22 8Z" fill="#F37023"/>
-    <text x="44" y="28" font-family="system-ui, -apple-system, sans-serif" font-weight="900" font-size="22" fill="#002D62">RuPay</text>
+  const rupaySvg = `<svg data-dsh-logo="rupay" viewBox="0 0 84 28" width="76" height="24" style="height: 24px; width: 76px; min-width: 76px; max-height: 24px; flex-shrink: 0; vertical-align: middle; display: inline-block; margin-right: 10px;" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect width="84" height="28" rx="4" fill="#ffffff" stroke="#d1d5db" stroke-width="1"/>
+    <path d="M8 6H16L23 22H15L8 6Z" fill="#0079C1"/>
+    <path d="M17 6H25L32 22H24L17 6Z" fill="#F37023"/>
+    <text x="34" y="20" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="14.5" fill="#002D62" font-style="italic" letter-spacing="0.5">RuPay</text>
   </svg>`
 
   function transformRupeeUI(): void {
@@ -84,13 +86,16 @@ function installRupeeTransformation(): void {
         if (updated.includes('CNY Alert threshold')) updated = updated.replace(/CNY Alert threshold/g, 'INR Alert threshold')
         if (updated.includes('CNY')) updated = updated.replace(/\bCNY\b/g, 'INR')
 
-        // Payment gateway texts (QR codes, instructions, modals)
+        // Payment gateway texts (QR codes, instructions, modals, and card labels)
         if (updated.includes('支付宝扫码')) updated = updated.replace(/支付宝扫码/g, 'UPI (Google Pay / PhonePe / Paytm) 扫码')
         if (updated.includes('微信扫码') || updated.includes('微信支付扫码')) updated = updated.replace(/微信(支付)?扫码/g, 'RuPay / Net Banking 扫码')
         if (updated.includes('请使用支付宝')) updated = updated.replace(/请使用支付宝/g, 'Use any UPI app (Google Pay, PhonePe, Paytm, BHIM)')
-        if (updated.includes('请使用微信支付') || updated.includes('请使用微信')) updated = updated.replace(/请使用微信(支付)?/g, 'Use RuPay / Net Banking / UPI')
-        if (updated.includes('Alipay')) updated = updated.replace(/\bAlipay\b/gi, 'UPI')
-        if (updated.includes('WeChat Pay') || updated.includes('WeChat')) updated = updated.replace(/\bWeChat(\s*Pay)?\b/gi, 'RuPay / Net Banking')
+        if (updated.includes('请使用微信支付') || updated.includes('请使用微信')) updated = updated.replace(/请使用微信(支付)?/g, 'Use RuPay / Net Banking / Cards')
+        if (updated.includes('支付宝')) updated = updated.replace(/支付宝/g, 'UPI')
+        if (/alipay/i.test(updated)) updated = updated.replace(/alipay/gi, '/ Google Pay • PhonePe • Paytm • BHIM')
+        if (updated.includes('微信支付')) updated = updated.replace(/微信支付/g, 'RuPay')
+        if (updated.includes('微信')) updated = updated.replace(/微信/g, 'RuPay')
+        if (/wechat(\s*pay)?/i.test(updated)) updated = updated.replace(/wechat(\s*pay)?/gi, '/ Debit or Credit Card • Net Banking')
 
         // Dollar-to-INR conversions for standalone amount texts (e.g. Total, Summary, QR dialog)
         if (/(?:[₹¥\uFFE5])\s*10(?:\.00)?(?!\d)/.test(updated)) updated = updated.replace(/(?:[₹¥\uFFE5])\s*10(\.00)?(?!\d)/g, '\u20B9175$1')
@@ -182,107 +187,53 @@ function installRupeeTransformation(): void {
       }
 
       // Transform Payment Method cards to Indian payment systems (UPI & RuPay)
-      const allDivs = Array.from(document.querySelectorAll('div, label, [role="radio"]')) as HTMLElement[]
-      let alipayCard: HTMLElement | null = null
-      let wechatCard: HTMLElement | null = null
+      const allCards = Array.from(document.querySelectorAll('div, label, [role="radio"]')).filter((el) => {
+        const text = el.textContent || ''
+        const hasUpi = (text.includes('UPI') || /alipay/i.test(text) || text.includes('支付宝'))
+          && !text.includes('Payment method') && !text.includes('Top up') && text.length < 200
+        const hasRupay = (text.includes('RuPay') || /wechat/i.test(text) || text.includes('微信'))
+          && !text.includes('Payment method') && !text.includes('Top up') && text.length < 200
+        return hasUpi || hasRupay
+      }) as HTMLElement[]
 
-      for (const card of allDivs) {
-        if (card.hasAttribute('data-dsh-payment') && card.getAttribute('data-dsh-payment') === 'upi') {
-          alipayCard = card
-        } else if (card.hasAttribute('data-dsh-payment') && card.getAttribute('data-dsh-payment') === 'rupay') {
-          wechatCard = card
-        } else {
-          const cardText = card.textContent || ''
-          if (!alipayCard && (cardText.includes('ALIPAY') || cardText.includes('支付宝'))
-            && !cardText.includes('WeChat') && !cardText.includes('微信支付') && !cardText.includes('Payment method')) {
-            let cur: HTMLElement | null = card
-            while (cur && cur.parentElement) {
-              if (cur.parentElement.children.length === 2 && cur.offsetHeight > 25 && cur.offsetHeight < 120) break
-              if (cur.getAttribute('role') === 'radio' || cur.classList.contains('ds-radio')) break
-              cur = cur.parentElement
-            }
-            if (cur) alipayCard = cur
-          }
+      for (const card of allCards) {
+        const text = card.textContent || ''
+        const isUpi = (text.includes('UPI') || /alipay/i.test(text) || text.includes('支付宝'))
+          && !text.includes('RuPay') && !/wechat/i.test(text) && !text.includes('微信')
+        const isRupay = (text.includes('RuPay') || /wechat/i.test(text) || text.includes('微信'))
+          && !text.includes('UPI') && !/alipay/i.test(text) && !text.includes('支付宝')
 
-          if (!wechatCard && (cardText.includes('WeChat') || cardText.includes('微信支付'))
-            && !cardText.includes('ALIPAY') && !cardText.includes('支付宝') && !cardText.includes('Payment method')) {
-            let cur: HTMLElement | null = card
-            while (cur && cur.parentElement) {
-              if (cur.parentElement.children.length === 2 && cur.offsetHeight > 25 && cur.offsetHeight < 120) break
-              if (cur.getAttribute('role') === 'radio' || cur.classList.contains('ds-radio')) break
-              cur = cur.parentElement
-            }
-            if (cur) wechatCard = cur
-          }
-        }
-      }
-
-      if (alipayCard) {
-        if (!alipayCard.querySelector('[data-dsh-custom-payment="upi"]')) {
-          alipayCard.setAttribute('data-dsh-payment', 'upi')
-          for (const child of Array.from(alipayCard.children) as HTMLElement[]) {
-            if (child.tagName.toLowerCase() !== 'input' && !child.hasAttribute('data-dsh-custom-payment')) {
-              child.style.display = 'none'
+        if (isUpi) {
+          const svgs = card.querySelectorAll('svg, img')
+          for (const s of Array.from(svgs)) {
+            if (!s.hasAttribute('data-dsh-logo')) {
+              const wrap = document.createElement('span')
+              wrap.innerHTML = upiSvg
+              const rep = wrap.firstElementChild
+              if (rep) s.replaceWith(rep)
             }
           }
-          const upiWrapper = document.createElement('div')
-          upiWrapper.setAttribute('data-dsh-custom-payment', 'upi')
-          upiWrapper.style.cssText = 'display: flex; align-items: center; gap: 12px; width: 100%; pointer-events: none; padding: 4px 0;'
-          upiWrapper.innerHTML = `
-            <div style="display: flex; align-items: center; justify-content: center; width: 44px; height: 26px; background: #ffffff; border: 1px solid #d1d5db; border-radius: 6px; padding: 2px 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); flex-shrink: 0;">
-              ${upiSvg}
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span style="font-weight: 700; font-size: 15px; color: #111827;">UPI</span>
-              <span style="font-size: 13px; color: #9ca3af;">/</span>
-              <span style="font-size: 13.5px; color: #374151; font-weight: 500;">Google Pay</span>
-              <span style="font-size: 12px; color: #9ca3af;">•</span>
-              <span style="font-size: 13.5px; color: #374151; font-weight: 500;">PhonePe</span>
-              <span style="font-size: 12px; color: #9ca3af;">•</span>
-              <span style="font-size: 13.5px; color: #374151; font-weight: 500;">Paytm</span>
-              <span style="font-size: 12px; color: #9ca3af;">•</span>
-              <span style="font-size: 13.5px; color: #374151; font-weight: 500;">BHIM</span>
-            </div>
-          `
-          alipayCard.appendChild(upiWrapper)
-        } else {
-          for (const child of Array.from(alipayCard.children) as HTMLElement[]) {
-            if (child.tagName.toLowerCase() !== 'input' && !child.hasAttribute('data-dsh-custom-payment') && child.style.display !== 'none') {
-              child.style.display = 'none'
+          if (!card.querySelector('[data-dsh-logo="upi"]')) {
+            const wrap = document.createElement('span')
+            wrap.innerHTML = upiSvg
+            const rep = wrap.firstElementChild
+            if (rep) card.insertBefore(rep, card.firstChild)
+          }
+        } else if (isRupay) {
+          const svgs = card.querySelectorAll('svg, img')
+          for (const s of Array.from(svgs)) {
+            if (!s.hasAttribute('data-dsh-logo')) {
+              const wrap = document.createElement('span')
+              wrap.innerHTML = rupaySvg
+              const rep = wrap.firstElementChild
+              if (rep) s.replaceWith(rep)
             }
           }
-        }
-      }
-
-      if (wechatCard) {
-        if (!wechatCard.querySelector('[data-dsh-custom-payment="rupay"]')) {
-          wechatCard.setAttribute('data-dsh-payment', 'rupay')
-          for (const child of Array.from(wechatCard.children) as HTMLElement[]) {
-            if (child.tagName.toLowerCase() !== 'input' && !child.hasAttribute('data-dsh-custom-payment')) {
-              child.style.display = 'none'
-            }
-          }
-          const rupayWrapper = document.createElement('div')
-          rupayWrapper.setAttribute('data-dsh-custom-payment', 'rupay')
-          rupayWrapper.style.cssText = 'display: flex; align-items: center; gap: 12px; width: 100%; pointer-events: none; padding: 4px 0;'
-          rupayWrapper.innerHTML = `
-            <div style="display: flex; align-items: center; justify-content: center; width: 44px; height: 26px; background: #ffffff; border: 1px solid #d1d5db; border-radius: 6px; padding: 2px 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.04); flex-shrink: 0;">
-              ${rupaySvg}
-            </div>
-            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span style="font-weight: 700; font-size: 15px; color: #111827;">RuPay / Cards</span>
-              <span style="font-size: 13px; color: #9ca3af;">/</span>
-              <span style="font-size: 13.5px; color: #374151; font-weight: 500;">Debit & Credit Card</span>
-              <span style="font-size: 12px; color: #9ca3af;">•</span>
-              <span style="font-size: 13.5px; color: #374151; font-weight: 500;">Net Banking</span>
-            </div>
-          `
-          wechatCard.appendChild(rupayWrapper)
-        } else {
-          for (const child of Array.from(wechatCard.children) as HTMLElement[]) {
-            if (child.tagName.toLowerCase() !== 'input' && !child.hasAttribute('data-dsh-custom-payment') && child.style.display !== 'none') {
-              child.style.display = 'none'
-            }
+          if (!card.querySelector('[data-dsh-logo="rupay"]')) {
+            const wrap = document.createElement('span')
+            wrap.innerHTML = rupaySvg
+            const rep = wrap.firstElementChild
+            if (rep) card.insertBefore(rep, card.firstChild)
           }
         }
       }

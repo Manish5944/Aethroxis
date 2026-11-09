@@ -13,7 +13,8 @@
   padding-top: var(--dsh-windows-titlebar-height);
 }
 
-:global(html[data-platform-overlay]) :global([data-windows-menu]) {
+:global(html[data-platform-overlay]) :global([data-windows-menu]),
+:global(html[data-platform-overlay]) :global([class*="navHistoryGroup"]) {
   display: none !important;
 }
 

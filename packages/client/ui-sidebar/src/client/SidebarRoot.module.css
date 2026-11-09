@@ -109,7 +109,8 @@
 }
 
 :global(html[data-platform-overlay]) .toggle,
-:global(html[data-platform-overlay]) .newSession {
+:global(html[data-platform-overlay]) .newSession,
+:global(html[data-platform-overlay]) .navHistoryGroup {
   display: none !important;
 }
 
