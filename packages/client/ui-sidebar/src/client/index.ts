@@ -111,12 +111,14 @@ export function apply(ctx: ClientContext): void {
       workspaceNavigation.openSession?.(target.id)
       try {
         localStorage.setItem('dsh.sessions.current', JSON.stringify({ sessionId: target.id }))
-      } catch {}
+      } catch (_ignored) {
+        // LocalStorage access may fail in restricted test or sandbox environments.
+      }
       window.dispatchEvent(new CustomEvent('dsh:navigate-session', { detail: { sessionId: target.id } }))
     }
   }
 
-  if (typeof ctx.shortcuts?.register === 'function') {
+  if (typeof ctx.shortcuts.register === 'function') {
     ctx.effect(() => ctx.shortcuts.register({
       id: 'navigation.back' as ShortcutCommandId,
       label: () => ctx.locale.bind(NS)('nav.back'),
@@ -125,8 +127,6 @@ export function apply(ctx: ClientContext): void {
         'desktop:macos': { code: 'BracketLeft', modifiers: ['primary'] },
         'desktop:windows': { code: 'BracketLeft', modifiers: ['primary'] },
         'desktop:linux': { code: 'BracketLeft', modifiers: ['primary'] },
-        'web:macos': { code: 'BracketLeft', modifiers: ['primary'] },
-        'web:windows': { code: 'BracketLeft', modifiers: ['primary'] },
       },
       regions: ['page', 'editable', 'terminal'],
       modals: [],
@@ -144,8 +144,6 @@ export function apply(ctx: ClientContext): void {
         'desktop:macos': { code: 'BracketRight', modifiers: ['primary'] },
         'desktop:windows': { code: 'BracketRight', modifiers: ['primary'] },
         'desktop:linux': { code: 'BracketRight', modifiers: ['primary'] },
-        'web:macos': { code: 'BracketRight', modifiers: ['primary'] },
-        'web:windows': { code: 'BracketRight', modifiers: ['primary'] },
       },
       regions: ['page', 'editable', 'terminal'],
       modals: [],
@@ -163,8 +161,6 @@ export function apply(ctx: ClientContext): void {
         'desktop:macos': { code: 'BracketLeft', modifiers: ['primary', 'alt'] },
         'desktop:windows': { code: 'BracketLeft', modifiers: ['primary', 'alt'] },
         'desktop:linux': { code: 'BracketLeft', modifiers: ['primary', 'alt'] },
-        'web:macos': { code: 'BracketLeft', modifiers: ['primary', 'alt'] },
-        'web:windows': { code: 'BracketLeft', modifiers: ['primary', 'alt'] },
       },
       regions: ['page', 'editable', 'terminal'],
       modals: [],
@@ -182,8 +178,6 @@ export function apply(ctx: ClientContext): void {
         'desktop:macos': { code: 'BracketRight', modifiers: ['primary', 'alt'] },
         'desktop:windows': { code: 'BracketRight', modifiers: ['primary', 'alt'] },
         'desktop:linux': { code: 'BracketRight', modifiers: ['primary', 'alt'] },
-        'web:macos': { code: 'BracketRight', modifiers: ['primary', 'alt'] },
-        'web:windows': { code: 'BracketRight', modifiers: ['primary', 'alt'] },
       },
       regions: ['page', 'editable', 'terminal'],
       modals: [],

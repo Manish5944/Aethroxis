@@ -99,8 +99,6 @@ export function installWorkspaceShortcuts(
     () => ({ status: 'handled', run: () => { navigation.startSession() } }))
   register('session.search', () => t('search.sessions.aria'), ['search sessions'], 'KeyK', ['primary'], ['primary', 'alt'],
     () => ({ status: 'handled', run: controls.search }))
-  register('session.find', () => t('search.sessions.aria'), ['find', 'search'], 'KeyF', ['primary'], ['primary'],
-    () => ({ status: 'handled', run: controls.search }))
   register('workspace.add', () => t('workspace.add'), ['add workspace', 'open folder'], 'KeyO', ['primary'], ['primary', 'alt'],
     () => {
       const reason = addReason()
@@ -116,22 +114,26 @@ export function installWorkspaceShortcuts(
     const target = current()
     if (target === undefined) return { status: 'blocked', reason: t('shortcut.noSession') }
     if (target.blank) return { status: 'blocked', reason: t('shortcut.noCompletedTurn') }
-    return { status: 'handled', run: () => {
-      // The main view owns history opening for this target.
-      void navigation.forkSession(target.id).catch((error: unknown) => {
-        // Client plugin bundles do not share error-class identity.
-        const unavailable = error instanceof Error && error.name === 'SessionForkError'
-          && (error as SessionForkError).rpcError.code === 'session/fork-unavailable'
-        reportForkFailure(unavailable ? 'unavailable' : 'failed')
-        if (!unavailable) console.warn('session fork rejected:', error)
-      })
-    } }
+    return {
+      status: 'handled', run: () => {
+        // The main view owns history opening for this target.
+        void navigation.forkSession(target.id).catch((error: unknown) => {
+          // Client plugin bundles do not share error-class identity.
+          const unavailable = error instanceof Error && error.name === 'SessionForkError'
+            && (error as SessionForkError).rpcError.code === 'session/fork-unavailable'
+          reportForkFailure(unavailable ? 'unavailable' : 'failed')
+          if (!unavailable) console.warn('session fork rejected:', error)
+        })
+      },
+    }
   })
   register('session.archive', () => t('menu.archiveSession'), ['archive session'], 'KeyA', ['primary', 'shift'], ['primary', 'alt'], () => {
     const target = current()
     return target === undefined ? { status: 'blocked', reason: t('shortcut.noSession') }
-      : { status: 'handled', run: () => {
-        archiveSession(target.id)
-      } }
+      : {
+        status: 'handled', run: () => {
+          archiveSession(target.id)
+        },
+      }
   })
 }

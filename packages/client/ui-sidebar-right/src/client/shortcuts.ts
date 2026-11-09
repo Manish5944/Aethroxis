@@ -36,9 +36,7 @@ export function registerSidebarShortcuts(shortcuts: Pick<Shortcuts, 'register' |
     regions: ['page', 'editable', 'terminal'], modals: [],
     resolve: () => {
       const target = sidebar.commandTarget(null)
-      if (target === undefined) {
-        return { status: 'handled', run: () => { sidebar.toggleExpanded() } }
-      }
+      if (target === undefined) return { status: 'blocked', reason: t('command.noSession') }
       return { status: 'handled', run: () => { if (sidebar.isTargetCurrent(target)) sidebar.toggleExpanded() } }
     },
   })]

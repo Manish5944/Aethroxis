@@ -173,8 +173,6 @@ export function apply(ctx: ClientContext): void {
         'desktop:macos': { code, modifiers: ['primary', 'shift'] },
         'desktop:windows': { code, modifiers: ['primary', 'shift'] },
         'desktop:linux': { code, modifiers: ['primary', 'shift'] },
-        'web:macos': { code, modifiers: ['primary', 'shift'] },
-        'web:windows': { code, modifiers: ['primary', 'shift'] },
       },
       regions: ['page', 'editable', 'terminal'],
       modals: [],
