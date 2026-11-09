@@ -27,7 +27,7 @@ function initialConnections(): Record<ChannelId, ChannelConnectionRecord> {
 }
 
 function loadPersistedState(): ChannelStoreState {
-  let connections = initialConnections()
+  const connections = initialConnections()
   let defaultChannel: ChannelId = 'telegram'
 
   if (typeof localStorage !== 'undefined') {
@@ -36,13 +36,14 @@ function loadPersistedState(): ChannelStoreState {
       if (rawConnections) {
         const parsed = JSON.parse(rawConnections) as Record<string, Partial<ChannelConnectionRecord>>
         for (const def of CHANNEL_DEFINITIONS) {
-          if (parsed[def.id]) {
+          const entry = parsed[def.id]
+          if (entry) {
             connections[def.id] = {
               channelId: def.id,
-              status: (parsed[def.id]?.status as ChannelStatus) ?? 'not_configured',
-              credentials: parsed[def.id]?.credentials ?? {},
-              lastError: parsed[def.id]?.lastError,
-              connectedAt: parsed[def.id]?.connectedAt,
+              status: entry.status as ChannelStatus,
+              credentials: entry.credentials ?? {},
+              lastError: entry.lastError,
+              connectedAt: entry.connectedAt,
             }
           }
         }
@@ -62,7 +63,7 @@ function loadPersistedState(): ChannelStoreState {
 function syncBackgroundServices(): void {
   // 1. Telegram
   const telegram = state.connections.telegram
-  if (telegram?.status === 'connected' && telegram.credentials.bot_token) {
+  if (telegram.status === 'connected' && telegram.credentials.bot_token) {
     telegramBotService.start(telegram.credentials.bot_token, telegram.credentials.allowed_users)
   } else {
     telegramBotService.stop()
@@ -70,7 +71,7 @@ function syncBackgroundServices(): void {
 
   // 2. Discord
   const discord = state.connections.discord
-  if (discord?.status === 'connected' && discord.credentials.bot_token) {
+  if (discord.status === 'connected' && discord.credentials.bot_token) {
     discordBotService.start(discord.credentials.bot_token, discord.credentials.allowed_users, discord.credentials.guild_id)
   } else {
     discordBotService.stop()
@@ -78,7 +79,7 @@ function syncBackgroundServices(): void {
 
   // 3. Lark / Feishu
   const lark = state.connections.lark
-  if (lark?.status === 'connected' && lark.credentials.app_id && lark.credentials.app_secret) {
+  if (lark.status === 'connected' && lark.credentials.app_id && lark.credentials.app_secret) {
     larkBotService.start(
       lark.credentials.app_id,
       lark.credentials.app_secret,
@@ -91,7 +92,7 @@ function syncBackgroundServices(): void {
 
   // 4. DingTalk (钉钉)
   const dingtalk = state.connections.dingtalk
-  if (dingtalk?.status === 'connected' && dingtalk.credentials.client_id && dingtalk.credentials.client_secret) {
+  if (dingtalk.status === 'connected' && dingtalk.credentials.client_id && dingtalk.credentials.client_secret) {
     dingtalkBotService.start(dingtalk.credentials.client_id, dingtalk.credentials.client_secret, dingtalk.credentials.allowed_users)
   } else {
     dingtalkBotService.stop()
@@ -99,7 +100,7 @@ function syncBackgroundServices(): void {
 
   // 5. Email (IMAP/SMTP)
   const email = state.connections.email
-  if (email?.status === 'connected' && email.credentials.imap_host && email.credentials.username) {
+  if (email.status === 'connected' && email.credentials.imap_host && email.credentials.username) {
     emailChannelService.start(email.credentials)
   } else {
     emailChannelService.stop()
@@ -107,7 +108,7 @@ function syncBackgroundServices(): void {
 
   // 6. iMessage
   const imessage = state.connections.imessage
-  if (imessage?.status === 'connected') {
+  if (imessage.status === 'connected') {
     imessageService.start(imessage.credentials)
   } else {
     imessageService.stop()
@@ -115,7 +116,7 @@ function syncBackgroundServices(): void {
 
   // 7. Yuanbao (元宝)
   const yuanbao = state.connections.yuanbao
-  if (yuanbao?.status === 'connected' && yuanbao.credentials.app_key && yuanbao.credentials.app_secret) {
+  if (yuanbao.status === 'connected' && yuanbao.credentials.app_key && yuanbao.credentials.app_secret) {
     yuanbaoService.start(yuanbao.credentials)
   } else {
     yuanbaoService.stop()
@@ -143,6 +144,16 @@ function notify(): void {
     } catch (error) {
       console.error('[channels] subscriber error:', error)
     }
+  }
+}
+
+interface DesktopEmailBridge {
+  verify?: (creds: Record<string, string>) => Promise<{ valid: boolean; error?: string }>
+}
+
+declare global {
+  interface Window {
+    __DSH_EMAIL__?: DesktopEmailBridge | undefined
   }
 }
 
@@ -283,7 +294,11 @@ async function verifyChannelCredentials(
       const imapHost = credentials.imap_host?.trim()
       const smtpHost = credentials.smtp_host?.trim()
       const username = credentials.username?.trim()
-      const password = credentials.password?.trim()
+      let password = credentials.password?.trim()
+      if (password && password.includes(' ') && password.replace(/\s+/g, '').length === 16) {
+        password = password.replace(/\s+/g, '')
+        credentials.password = password
+      }
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
       if (username && !emailRegex.test(username) && !username.includes('@')) {
         return { valid: false, error: 'Email username should be a valid email address' }
@@ -297,13 +312,16 @@ async function verifyChannelCredentials(
       if (!password || password.length < 4) {
         return { valid: false, error: 'Invalid mailbox password or app password' }
       }
-      if (typeof window !== 'undefined' && (window as any).__DSH_EMAIL__?.verify) {
+      const emailBridge = typeof window !== 'undefined' ? window.__DSH_EMAIL__ : undefined
+      if (emailBridge?.verify) {
         try {
-          const timeoutPromise = new Promise<{ valid: boolean; error: string }>((_, reject) =>
-            setTimeout(() => reject(new Error('IMAP connection timed out (20s). Please check your network or credentials.')), 20000)
-          )
+          const timeoutPromise = new Promise<{ valid: boolean; error: string }>((_, reject) => {
+            setTimeout(() => {
+              reject(new Error('IMAP connection timed out (30s). Please check your network or credentials.'))
+            }, 30000)
+          })
           const res = await Promise.race([
-            (window as any).__DSH_EMAIL__.verify(credentials) as Promise<{ valid: boolean; error?: string }>,
+            emailBridge.verify(credentials),
             timeoutPromise,
           ])
           if (!res.valid) {
@@ -343,11 +361,7 @@ export const channelStore = {
   },
 
   getConnection(channelId: ChannelId): ChannelConnectionRecord {
-    return state.connections[channelId] ?? {
-      channelId,
-      status: 'not_configured',
-      credentials: {},
-    }
+    return state.connections[channelId]
   },
 
   async connect(channelId: ChannelId, credentials: Record<string, string>): Promise<{ success: boolean; error?: string }> {

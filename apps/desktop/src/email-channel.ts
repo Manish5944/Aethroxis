@@ -43,7 +43,7 @@ export interface OutboundEmail {
 /** Decode RFC 2047 encoded words like =?UTF-8?B?...?= or =?UTF-8?Q?...?= */
 function decodeMimeHeader(raw: string): string {
   if (!raw || !raw.includes('=?')) return raw
-  return raw.replace(/=\?([^?]+)\?([BQbq])\?([^?]*)\?=/g, (_, _charset, encoding, text) => {
+  return raw.replace(/=\?([^?]+)\?([BQbq])\?([^?]*)\?=/g, (_, _charset: string, encoding: string, text: string) => {
     try {
       const enc = encoding.toUpperCase()
       if (enc === 'B') {
@@ -67,7 +67,7 @@ function decodeMimeHeader(raw: string): string {
 function decodeQuotedPrintable(input: string): string {
   return input
     .replace(/=\r?\n/g, '') // soft line breaks
-    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex) => {
+    .replace(/=([0-9A-Fa-f]{2})/g, (_, hex: string) => {
       try {
         return String.fromCharCode(parseInt(hex, 16))
       } catch {
@@ -87,7 +87,7 @@ function parseSender(fromRaw: string): { email: string; name: string } {
   }
   const emailMatch = /([^\s<]+@[^\s>]+)/i.exec(decoded)
   if (emailMatch) {
-    const email = emailMatch[1]!.trim().toLowerCase()
+    const email = emailMatch[1]?.trim().toLowerCase() ?? ''
     return { email, name: email }
   }
   return { email: decoded.toLowerCase(), name: decoded }
@@ -303,6 +303,7 @@ class ImapClient {
   private processBuffer(): void {
     let newlineIdx: number
     while ((newlineIdx = this.buffer.indexOf('\r\n')) !== -1) {
+      if (this.lineResolvers.length === 0) break
       const line = this.buffer.slice(0, newlineIdx)
       this.buffer = this.buffer.slice(newlineIdx + 2)
       const resolver = this.lineResolvers.shift()
@@ -381,7 +382,7 @@ class ImapClient {
       if (Date.now() - startTime > timeoutMs) {
         throw new Error(`IMAP timed out reading ${count} bytes`)
       }
-      await new Promise<void>((resolve) => setTimeout(resolve, 20))
+      await new Promise<void>(resolve => setTimeout(resolve, 20))
     }
     const result = this.buffer.slice(0, count)
     this.buffer = this.buffer.slice(count)
@@ -411,21 +412,26 @@ class ImapClient {
   }
 }
 
+/** Sanitize app passwords by stripping grouping spaces (e.g. Google 16-character app passwords) */
+function sanitizePassword(password?: string): string {
+  if (!password) return ''
+  const trimmed = password.trim()
+  if (trimmed.includes(' ') && trimmed.replace(/\s+/g, '').length === 16) {
+    return trimmed.replace(/\s+/g, '')
+  }
+  return trimmed
+}
+
 /** Verify IMAP connection and credentials */
 export async function verifyImapCredentials(creds: EmailCredentials): Promise<{ valid: boolean; error?: string }> {
   const host = creds.imap_host?.trim()
   const port = parseInt(creds.imap_port || '993', 10) || 993
   const username = creds.username?.trim()
-  let password = creds.password?.trim()
+  const password = sanitizePassword(creds.password)
 
   if (!host) return { valid: false, error: 'IMAP host is required' }
   if (!username) return { valid: false, error: 'Username/Email is required' }
   if (!password) return { valid: false, error: 'Password is required' }
-
-  // If user copied a 16-character Google App Password with spaces (e.g. "abcd efgh ijkl mnop"), sanitize it
-  if (password.includes(' ') && password.replace(/\s+/g, '').length === 16) {
-    password = password.replace(/\s+/g, '')
-  }
 
   const client = new ImapClient()
   try {
@@ -441,6 +447,12 @@ export async function verifyImapCredentials(creds: EmailCredentials): Promise<{ 
 
     const { statusLine } = await client.readUntilTag(tag, 15000)
     if (!statusLine.toUpperCase().includes('OK')) {
+      if (host.includes('gmail.com') && statusLine.toUpperCase().includes('AUTHENTICATIONFAILED')) {
+        return {
+          valid: false,
+          error: 'Gmail authentication failed. Please use a 16-character Google App Password (not your normal Gmail password) and ensure IMAP is enabled in your Gmail settings.',
+        }
+      }
       return { valid: false, error: `IMAP login failed: ${statusLine}` }
     }
 
@@ -476,7 +488,7 @@ export async function pollImapEmails(
   const host = creds.imap_host?.trim()
   const port = parseInt(creds.imap_port || '993', 10) || 993
   const username = creds.username?.trim()
-  const password = creds.password?.trim()
+  const password = sanitizePassword(creds.password)
   const folder = creds.imap_folder?.trim() || 'INBOX'
 
   if (!host || !username || !password) return { messages: [] }
@@ -588,7 +600,7 @@ export async function sendSmtpEmail(
   const host = creds.smtp_host?.trim()
   const port = parseInt(creds.smtp_port || '465', 10) || 465
   const username = creds.username?.trim()
-  const password = creds.password?.trim()
+  const password = sanitizePassword(creds.password)
   const fromAddress = creds.from_address?.trim() || username
 
   if (!host) return { success: false, error: 'SMTP host is required' }
@@ -599,7 +611,7 @@ export async function sendSmtpEmail(
   return new Promise((resolve) => {
     let socket: net.Socket | tls.TLSSocket
     let buffer = ''
-    let isTls = port === 465 || creds.smtp_tls === true || creds.smtp_tls === 'true'
+    const isTls = port === 465 || creds.smtp_tls === true || creds.smtp_tls === 'true'
 
     const timeout = setTimeout(() => {
       try { socket.destroy() } catch {}
@@ -641,19 +653,20 @@ export async function sendSmtpEmail(
 
         const codeMatch = /^(\d{3})([ -])(.*)$/.exec(line)
         if (!codeMatch) continue
-        const code = parseInt(codeMatch[1]!, 10)
+        const code = parseInt(codeMatch[1] ?? '0', 10)
         const isContinuing = codeMatch[2] === '-'
 
         if (isContinuing) continue // wait for the final line of multiline response
 
         if (code >= 400) {
-          return finish({ success: false, error: `SMTP server error (${code}): ${line}` })
+          finish({ success: false, error: `SMTP server error (${code}): ${line}` })
+          return
         }
 
         switch (step) {
           case 0: // Server greeting (220)
             step = 1
-            socket.write(`EHLO localhost\r\n`)
+            socket.write('EHLO localhost\r\n')
             break
 
           case 1: // EHLO response (250)
@@ -693,9 +706,9 @@ export async function sendSmtpEmail(
               `To: ${outbound.to}`,
               `Subject: ${outbound.subject}`,
               `Date: ${new Date().toUTCString()}`,
-              `MIME-Version: 1.0`,
-              `Content-Type: text/plain; charset=utf-8`,
-              `Content-Transfer-Encoding: 8bit`,
+              'MIME-Version: 1.0',
+              'Content-Type: text/plain; charset=utf-8',
+              'Content-Transfer-Encoding: 8bit',
             ]
             if (outbound.inReplyTo) {
               headers.push(`In-Reply-To: ${outbound.inReplyTo}`)
@@ -714,7 +727,7 @@ export async function sendSmtpEmail(
       }
     })
 
-    socket.on('error', (err) => {
+    socket.on('error', (err: Error) => {
       finish({ success: false, error: `SMTP socket error: ${err.message}` })
     })
   })
@@ -728,7 +741,7 @@ export function installDesktopEmailChannel(): void {
 
   ipcMain.handle(
     DESKTOP_IPC.emailPoll,
-    async (_event, creds: EmailCredentials, lastSeenUid = 0) => {
+    async (_event, creds: EmailCredentials, lastSeenUid: number = 0) => {
       return await pollImapEmails(creds, lastSeenUid)
     },
   )
