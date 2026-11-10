@@ -24,6 +24,14 @@ interface MiniStatusEventDetail {
   readonly promptError?: string | null
 }
 
+export type MiniPetModelId =
+  | 'character1'
+  | 'character2'
+  | 'character3'
+  | 'character4'
+  | 'character5'
+  | 'character6'
+
 export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniCompanionProps) {
   const [isVisible, setIsVisible] = useState<boolean>(() => {
     try {
@@ -35,10 +43,14 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     }
   })
 
-  const [activeModelId, setActiveModelId] = useState<'character5' | 'character6'>(() => {
+  const [activeModelId, setActiveModelId] = useState<MiniPetModelId>(() => {
     try {
-      const stored = localStorage.getItem('dsh.mini-pets.activeModel')
-      return stored === 'character6' ? 'character6' : 'character5'
+      const stored = localStorage.getItem('dsh.mini-pets.activeModel') as MiniPetModelId | null
+      const valid = ['character1', 'character2', 'character3', 'character4', 'character5', 'character6']
+      if (stored && valid.includes(stored)) {
+        return stored
+      }
+      return 'character5'
     } catch {
       return 'character5'
     }
@@ -82,7 +94,7 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
   useEffect(() => {
     const handleSettingsChange = (e: Event) => {
       try {
-        const customEvent = e as CustomEvent<{ visible?: boolean; model?: 'character5' | 'character6' }>
+        const customEvent = e as CustomEvent<{ visible?: boolean; model?: MiniPetModelId }>
         if (typeof customEvent.detail.visible === 'boolean') {
           setIsVisible(customEvent.detail.visible)
         }
@@ -254,7 +266,7 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
           <div className={css.dragHandleBar} />
           <iframe
             key={activeModelId}
-            src={`/dlp3d/viewer.html?model=${activeModelId}`}
+            src={`/dlp3d/viewer.html?model=${activeModelId}&mode=companion`}
             className={css.avatarIframe}
             title="Mini Pet Avatar"
           />

@@ -19,7 +19,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: radial-gradient(circle at 50% 30%, #151a28 0%, #080b12 100%);
+      background: transparent !important;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       color: #fff;
     }
@@ -29,6 +29,7 @@
       touch-action: none;
       display: block;
       outline: none;
+      background: transparent !important;
     }
     #loader {
       position: absolute;
@@ -37,10 +38,9 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      background: rgba(8, 11, 18, 0.88);
-      backdrop-filter: blur(8px);
+      background: transparent;
       z-index: 20;
-      transition: opacity 0.4s ease;
+      transition: opacity 0.3s ease;
       pointer-events: none;
     }
     #loader.hidden {
@@ -48,21 +48,26 @@
       visibility: hidden;
     }
     .spinner {
-      width: 48px;
-      height: 48px;
-      border: 3px solid rgba(255, 255, 255, 0.15);
+      width: 36px;
+      height: 36px;
+      border: 3px solid rgba(99, 102, 241, 0.2);
       border-top-color: #6366f1;
       border-radius: 50%;
       animation: spin 0.9s linear infinite;
-      margin-bottom: 14px;
+      margin-bottom: 8px;
     }
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
     .loader-text {
-      font-size: 13px;
-      letter-spacing: 0.5px;
-      color: #e2e8f0;
+      font-size: 11px;
+      letter-spacing: 0.3px;
+      color: #4338ca;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.85);
+      padding: 2px 8px;
+      border-radius: 6px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
       font-weight: 500;
     }
     .loader-subtext {
@@ -117,23 +122,31 @@
     /* Camera reset button */
     #resetCamBtn {
       position: absolute;
-      top: 14px;
-      right: 14px;
+      top: 10px;
+      right: 10px;
       background: rgba(15, 23, 42, 0.65);
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      border: 1px solid rgba(255, 255, 255, 0.2);
       color: #cbd5e1;
       font-size: 11px;
-      padding: 5px 10px;
-      border-radius: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
       cursor: pointer;
       backdrop-filter: blur(8px);
       transition: all 0.2s;
       z-index: 10;
+      opacity: 0;
+    }
+    body:hover #resetCamBtn {
+      opacity: 0.85;
     }
     #resetCamBtn:hover {
+      opacity: 1;
       background: rgba(30, 41, 59, 0.9);
       border-color: rgba(99, 102, 241, 0.5);
       color: #fff;
+    }
+    body.companion-mode #resetCamBtn {
+      display: none !important;
     }
   </style>
 </head>
@@ -175,7 +188,9 @@
           transitionFrame: 420,
           hdr: "/dlp3d/hdr/hdr-cyber_black.png",
           scale: 0.85,
-          yOffset: 0
+          yOffset: 0,
+          targetY: 0.82,
+          radius: 2.7
         },
         character2: {
           id: "character2",
@@ -185,7 +200,9 @@
           transitionFrame: 481,
           hdr: "/dlp3d/hdr/hdr-street.jpg",
           scale: 0.85,
-          yOffset: 0
+          yOffset: 0,
+          targetY: 0.82,
+          radius: 2.7
         },
         character3: {
           id: "character3",
@@ -195,7 +212,9 @@
           transitionFrame: 214,
           hdr: "/dlp3d/hdr/hdr-seabed.jpg",
           scale: 0.85,
-          yOffset: 0
+          yOffset: 0,
+          targetY: 0.82,
+          radius: 2.7
         },
         character4: {
           id: "character4",
@@ -206,7 +225,9 @@
           idleTo: 391,
           hdr: "/dlp3d/hdr/hdr-seabed.jpg",
           scale: 0.85,
-          yOffset: 0
+          yOffset: 0,
+          targetY: 0.82,
+          radius: 2.7
         },
         character5: {
           id: "character5",
@@ -215,8 +236,10 @@
           glb: "KL-default_214.glb",
           transitionFrame: 214,
           hdr: "/dlp3d/hdr/hdr-street.jpg",
-          scale: 0.85,
-          yOffset: 0
+          scale: 0.95,
+          yOffset: 0,
+          targetY: 0.58,
+          radius: 2.1
         },
         character6: {
           id: "character6",
@@ -225,8 +248,10 @@
           glb: "NXD-default_321.glb",
           transitionFrame: 321,
           hdr: "/dlp3d/hdr/hdr-cyber_black.png",
-          scale: 0.85,
-          yOffset: 0
+          scale: 0.95,
+          yOffset: 0,
+          targetY: 0.58,
+          radius: 2.1
         }
       };
 
@@ -244,6 +269,9 @@
       const queryModel = urlParams.get("model");
       if (queryModel && MODELS[queryModel]) {
         currentModelId = queryModel;
+      }
+      if (urlParams.get("mode") === "companion" || urlParams.get("hideControls") === "1") {
+        document.body.classList.add("companion-mode");
       }
 
       function showLoader(text, sub) {
@@ -267,27 +295,32 @@
           engine = new BABYLON.Engine(canvas, true, {
             preserveDrawingBuffer: true,
             stencil: true,
-            antialias: true
+            antialias: true,
+            alpha: true
           });
           engine.hideLoadingUI();
 
           scene = new BABYLON.Scene(engine);
           scene.useRightHandedSystem = true;
-          scene.clearColor = new BABYLON.Color4(0.04, 0.06, 0.1, 1.0);
+          scene.clearColor = new BABYLON.Color4(0, 0, 0, 0);
+
+          const initialSpec = MODELS[currentModelId] || MODELS.character1;
+          const initialTargetY = initialSpec.targetY !== undefined ? initialSpec.targetY : 0.82;
+          const initialRadius = initialSpec.radius || 2.7;
 
           // ArcRotate Camera Setup matching dlp3d.ai
           camera = new BABYLON.ArcRotateCamera(
             "camera",
             BABYLON.Tools.ToRadians(90),
             BABYLON.Tools.ToRadians(85),
-            2.7,
-            new BABYLON.Vector3(0, 0.82, 0),
+            initialRadius,
+            new BABYLON.Vector3(0, initialTargetY, 0),
             scene
           );
           camera.attachControl(canvas, true);
           camera.fov = BABYLON.Tools.ToRadians(45);
-          camera.lowerRadiusLimit = 1.0;
-          camera.upperRadiusLimit = 4.5;
+          camera.lowerRadiusLimit = 0.8;
+          camera.upperRadiusLimit = 5.0;
           camera.wheelPrecision = 120;
           camera.inertia = 0.88;
           camera.panningSensibility = 2000;
@@ -301,27 +334,29 @@
             new BABYLON.Vector3(0, 1, 0),
             scene
           );
-          hemiLight.intensity = 0.85;
-          hemiLight.groundColor = new BABYLON.Color3(0.5, 0.5, 0.6);
+          hemiLight.intensity = 1.15;
+          hemiLight.groundColor = new BABYLON.Color3(0.65, 0.65, 0.7);
 
           const keyLight = new BABYLON.DirectionalLight(
             "keyLight",
             new BABYLON.Vector3(-0.6, -1.2, 0.8),
             scene
           );
-          keyLight.intensity = 0.65;
-          keyLight.diffuse = new BABYLON.Color3(1, 0.96, 0.9);
+          keyLight.intensity = 0.85;
+          keyLight.diffuse = new BABYLON.Color3(1, 0.98, 0.95);
 
           const rimLight = new BABYLON.DirectionalLight(
             "rimLight",
             new BABYLON.Vector3(0.8, 1, -1),
             scene
           );
-          rimLight.intensity = 0.45;
-          rimLight.diffuse = new BABYLON.Color3(0.6, 0.8, 1);
+          rimLight.intensity = 0.65;
+          rimLight.diffuse = new BABYLON.Color3(0.85, 0.9, 1);
 
-          // Subtle floating particle ambiance
-          createAmbianceParticles();
+          // Subtle floating particle ambiance only if explicitly requested
+          if (urlParams.get("particles") === "true") {
+            createAmbianceParticles();
+          }
 
           // Render loop
           engine.runRenderLoop(() => {
@@ -385,10 +420,12 @@
 
       function resetCamera() {
         if (!camera) return;
+        const spec = MODELS[currentModelId] || MODELS.character1;
         camera.alpha = BABYLON.Tools.ToRadians(90);
         camera.beta = BABYLON.Tools.ToRadians(85);
-        camera.radius = 2.7;
-        camera.setTarget(new BABYLON.Vector3(0, 0.82, 0));
+        camera.radius = spec.radius || 2.7;
+        const targetY = spec.targetY !== undefined ? spec.targetY : 0.82;
+        camera.setTarget(new BABYLON.Vector3(0, targetY, 0));
       }
 
       async function loadModel(modelId) {
@@ -478,6 +515,7 @@
             }
 
             loaded = true;
+            resetCamera();
             hideLoader();
             notifyParent({ type: "MODEL_LOADED", modelId: spec.id });
             break;

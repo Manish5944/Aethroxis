@@ -1,10 +1,11 @@
 /**
  * Mini & Pets settings section: configure always-on-top desktop mini companion pets,
- * switch between chibi 3D avatars (Klee and Nahida), customize desktop scale and behaviors,
- * and summon/dismiss the floating PC widget.
+ * switch between 3D avatar characters (Ani, KQ, HT, FNN, KL, and NXD),
+ * matching the Codex "Pick a pet" design system with transparent full-body companions.
  */
 import { useEffect, useState } from 'react'
 import type { SettingsRootComponentProps } from './shell-contract.ts'
+import type { MiniPetModelId } from './DesktopMiniCompanion.tsx'
 import css from './MiniPetsSection.module.css'
 
 export type MiniPetsSectionProps = {
@@ -12,41 +13,67 @@ export type MiniPetsSectionProps = {
 }
 
 interface MiniPetModel {
-  id: 'character5' | 'character6'
+  id: MiniPetModelId
   name: string
   role: string
   desc: string
   img: string
-  glb: string
-  transitionFrame: number
 }
 
 const MINI_PET_MODELS: readonly MiniPetModel[] = [
   {
+    id: 'character2',
+    name: 'Ani-default',
+    role: 'Dark Gothic',
+    desc: 'Gothic corset maiden with blonde twin-tails, elegant poise, and focused execution.',
+    img: '/dlp3d/characters/Ani-default.png',
+  },
+  {
+    id: 'character1',
+    name: 'KQ-default',
+    role: 'Electro Neko',
+    desc: 'Celestial purple twin-tails with lightning agility and sharp code analysis.',
+    img: '/dlp3d/characters/KQ-default.png',
+  },
+  {
+    id: 'character3',
+    name: 'HT-default',
+    role: 'Pyro Ghost',
+    desc: 'Brown twin-tails with cap and blossom motifs. Energetic, spirited, and playful.',
+    img: '/dlp3d/characters/HT-default.png',
+  },
+  {
+    id: 'character4',
+    name: 'FNN-default',
+    role: 'Hydro Archon',
+    desc: 'Hydro Archon with blue and white feathered hair, top hat, and dramatic flair.',
+    img: '/dlp3d/characters/FNN-default.png',
+  },
+  {
     id: 'character5',
-    name: 'KL-Avatar (Spark Knight)',
+    name: 'KL-default',
     role: 'Spark Knight',
     desc: 'Cheerful pyro elf with red witch hat and backpack. Always ready to explore and help with tasks!',
     img: '/dlp3d/characters/KL-default.png',
-    glb: 'KL-default_214.glb',
-    transitionFrame: 214,
   },
   {
     id: 'character6',
-    name: 'NXD-Avatar (Dendro Sage)',
+    name: 'NXD-default',
     role: 'Dendro Sage',
     desc: 'Wise and gentle green-white nature elf with side ponytail. Mindful, insightful, and knowledgeable.',
     img: '/dlp3d/characters/NXD-default.png',
-    glb: 'NXD-default_321.glb',
-    transitionFrame: 321,
   },
 ]
 
 export function MiniPetsSection({ t }: MiniPetsSectionProps) {
-  const [activeModelId, setActiveModelId] = useState<'character5' | 'character6'>(() => {
+  const [activeModelId, setActiveModelId] = useState<MiniPetModelId>(() => {
     try {
-      const stored = localStorage.getItem('dsh.mini-pets.activeModel')
-      return stored === 'character6' ? 'character6' : 'character5'
+      const stored = localStorage.getItem('dsh.mini-pets.activeModel') as MiniPetModelId | null
+      const valid = ['character1', 'character2', 'character3', 'character4', 'character5', 'character6']
+      if (stored && valid.includes(stored)) {
+        return stored
+      }
+      return 'character5'
     } catch {
       return 'character5'
     }
@@ -60,11 +87,18 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
     }
   })
 
+  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [newPetName, setNewPetName] = useState('')
+  const [newPetDesc, setNewPetDesc] = useState('')
+  const [newPetGlb, setNewPetGlb] = useState('')
+
   useEffect(() => {
     const onStorageChange = () => {
       try {
-        const storedModel = localStorage.getItem('dsh.mini-pets.activeModel')
-        if (storedModel === 'character5' || storedModel === 'character6') {
+        const storedModel = localStorage.getItem('dsh.mini-pets.activeModel') as MiniPetModelId | null
+        const valid = ['character1', 'character2', 'character3', 'character4', 'character5', 'character6']
+        if (storedModel && valid.includes(storedModel)) {
           setActiveModelId(storedModel)
         }
         setIsMiniVisible(localStorage.getItem('dsh.mini-pets.visible') === 'true')
@@ -89,7 +123,7 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
     } catch {}
   }
 
-  const handleSelectModel = (modelId: 'character5' | 'character6') => {
+  const handleSelectModel = (modelId: MiniPetModelId) => {
     setActiveModelId(modelId)
     try {
       localStorage.setItem('dsh.mini-pets.activeModel', modelId)
@@ -99,131 +133,207 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
     } catch {}
   }
 
-  const activeModel = MINI_PET_MODELS.find(m => m.id === activeModelId) ?? MINI_PET_MODELS[0]
+  const handleRefresh = () => {
+    setIsRefreshing(true)
+    try {
+      const storedModel = localStorage.getItem('dsh.mini-pets.activeModel') as MiniPetModelId | null
+      const valid = ['character1', 'character2', 'character3', 'character4', 'character5', 'character6']
+      if (storedModel && valid.includes(storedModel)) {
+        setActiveModelId(storedModel)
+      }
+      setIsMiniVisible(localStorage.getItem('dsh.mini-pets.visible') === 'true')
+      window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
+        detail: { visible: isMiniVisible, model: activeModelId },
+      }))
+    } catch {}
+    setTimeout(() => {
+      setIsRefreshing(false)
+    }, 600)
+  }
+
+  const handleCreatePet = () => {
+    if (!newPetName.trim()) return
+    setIsCreateModalOpen(false)
+    setNewPetName('')
+    setNewPetDesc('')
+    setNewPetGlb('')
+  }
 
   return (
     <div className={css.container}>
-      {/* Header with Title, Hotkey hint, and Show Mini toggle button */}
-      <div className={css.header}>
-        <div className={css.titleArea}>
-          <h2 className={css.title}>{t('miniPets.title')}</h2>
-          <p className={css.subtitle}>{t('miniPets.subtitle')}</p>
-        </div>
-        <button
-          type="button"
-          className={`${css.launchButton} ${isMiniVisible ? css.launchButtonActive : ''}`}
-          onClick={handleToggleMini}
-        >
-          {isMiniVisible ? (
-            <>
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                <rect x="2" y="2" width="12" height="12" rx="3" />
-              </svg>
-              <span>{t('miniPets.hideMini')}</span>
-            </>
-          ) : (
-            <>
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <polygon points="5 3 13 8 5 13 5 3" />
-              </svg>
-              <span>{t('miniPets.showMini')}</span>
-            </>
-          )}
-        </button>
-      </div>
+      {/* Top Title: Pets */}
+      <h2 className={css.pageTitle}>{t('miniPets.title')}</h2>
 
-      {/* Active Pet Preview Card */}
-      <div className={css.showcaseCard}>
-        <div className={css.showcaseBadgeRow}>
-          <span className={css.badgeActive}>{t('miniPets.active')}</span>
-          <span className={css.badgeAOT}>{t('miniPets.alwaysOnTop')}</span>
+      {/* Subheader Block: Pick a pet + Actions (Refresh, Create, Wake Pet) */}
+      <div className={css.subHeaderRow}>
+        <div className={css.subHeaderLeft}>
+          <h3 className={css.pickTitle}>{t('miniPets.pickAPet')}</h3>
+          <p className={css.pickDesc}>{t('miniPets.pickAPetDesc')}</p>
         </div>
-
-        <div className={css.previewViewerBox}>
-          <iframe
-            key={activeModelId}
-            src={`/dlp3d/viewer.html?model=${activeModelId}`}
-            className={css.previewIframe}
-            title={activeModel?.name ?? 'Mini Pet Avatar'}
-          />
-        </div>
-
-        <div className={css.showcaseControls}>
+        <div className={css.subHeaderActions}>
+          {/* Refresh icon button ↻ */}
           <button
             type="button"
-            className={css.customizeBtn}
-            onClick={() => { handleToggleMini() }}
+            className={`${css.actionIconBtn} ${isRefreshing ? css.actionIconBtnRotating : ''}`}
+            onClick={handleRefresh}
+            title={t('miniPets.refresh')}
+            aria-label={t('miniPets.refresh')}
           >
-            {isMiniVisible ? 'Focus Mini' : 'Summon on Desktop'}
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M14 2v4h-4" />
+              <path d="M2 14v-4h4" />
+              <path d="M3.51 9a9 9 0 0 1 1.62-5.49L2 2" />
+              <path d="M12.49 7a9 9 0 0 1-1.62 5.49L14 14" />
+            </svg>
+          </button>
+
+          {/* Create Button */}
+          <button
+            type="button"
+            className={css.actionPillBtn}
+            onClick={() => { setIsCreateModalOpen(true) }}
+          >
+            {t('miniPets.create')}
+          </button>
+
+          {/* Wake Pet Button */}
+          <button
+            type="button"
+            className={`${css.actionPillBtn} ${isMiniVisible ? css.actionPillBtnActive : ''}`}
+            onClick={handleToggleMini}
+          >
+            {isMiniVisible ? t('miniPets.wakePetActive') : t('miniPets.wakePet')}
           </button>
         </div>
       </div>
 
-      {/* My Pets Grid */}
-      <div className={css.sectionBlock}>
-        <div className={css.sectionHeader}>
-          <h3 className={css.sectionTitle}>{t('miniPets.myPets')}</h3>
-        </div>
-
-        <div className={css.petsGrid}>
-          {MINI_PET_MODELS.map((model) => {
-            const isSelected = model.id === activeModelId
-            return (
-              <div
-                key={model.id}
-                className={`${css.petCard} ${isSelected ? css.petCardSelected : ''}`}
-                onClick={() => { handleSelectModel(model.id) }}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    handleSelectModel(model.id)
-                  }
-                }}
-              >
-                <div className={css.petAvatarWrapper}>
-                  <img src={model.img} alt={model.name} className={css.petAvatarImg} />
+      {/* Enclosed List Container matching Codex Pick a pet */}
+      <div className={css.petListContainer}>
+        {MINI_PET_MODELS.map((model) => {
+          const isSelected = model.id === activeModelId
+          return (
+            <div key={model.id} className={css.petRow}>
+              <div className={css.petRowLeft}>
+                <div className={css.avatarFrame}>
+                  <img src={model.img} alt={model.name} className={css.avatarImg} />
                 </div>
-                <div className={css.petInfo}>
-                  <div className={css.petNameRow}>
-                    <span className={css.petName}>{model.name}</span>
-                  </div>
-                  <p className={css.petDesc}>{model.desc}</p>
-                  <div className={css.petActionRow}>
-                    {isSelected ? (
-                      <span className={css.activeTag}>
-                        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-                          <circle cx="8" cy="8" r="6" />
-                        </svg>
-                        {t('miniPets.active')}
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className={css.selectBtn}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          handleSelectModel(model.id)
-                        }}
-                      >
-                        {t('miniPets.selectPet')}
-                      </button>
-                    )}
-                  </div>
+                <div className={css.petTextInfo}>
+                  <div className={css.petName}>{model.name}</div>
+                  <div className={css.petDesc}>{model.desc}</div>
                 </div>
               </div>
-            )
-          })}
-        </div>
+              <div className={css.petRowRight}>
+                {isSelected ? (
+                  <span className={css.selectedText}>{t('miniPets.selected')}</span>
+                ) : (
+                  <button
+                    type="button"
+                    className={css.selectBtn}
+                    onClick={() => { handleSelectModel(model.id) }}
+                  >
+                    {t('miniPets.select')}
+                  </button>
+                )}
+              </div>
+            </div>
+          )
+        })}
       </div>
 
-      {/* Information Notes */}
+      {/* Feature Information Note */}
       <div className={css.featureInfo}>
         <b>Tip: </b> Press <b>Alt + Win + P</b> from anywhere on Windows to instantly
         summon or hide your floating Mini Pet companion. The pet floats on top of other
         desktop windows, allowing you to prompt tasks and receive background notifications.
       </div>
+
+      {/* Create Custom Pet Modal */}
+      {isCreateModalOpen && (
+        <div
+          className={css.modalOverlay}
+          onClick={() => { setIsCreateModalOpen(false) }}
+          role="presentation"
+        >
+          <div
+            className={css.modalCard}
+            onClick={(e) => { e.stopPropagation() }}
+            role="dialog"
+            aria-modal="true"
+          >
+            <h3 className={css.modalTitle}>{t('miniPets.createModalTitle')}</h3>
+            <p className={css.modalDesc}>{t('miniPets.createModalDesc')}</p>
+
+            <div className={css.formGroup}>
+              <label className={css.formLabel} htmlFor="petNameInput">
+                {t('miniPets.petNameLabel')}
+              </label>
+              <input
+                id="petNameInput"
+                type="text"
+                className={css.formInput}
+                placeholder="e.g. Amber"
+                value={newPetName}
+                onChange={(e) => { setNewPetName(e.target.value) }}
+              />
+            </div>
+
+            <div className={css.formGroup}>
+              <label className={css.formLabel} htmlFor="petDescInput">
+                {t('miniPets.petDescLabel')}
+              </label>
+              <input
+                id="petDescInput"
+                type="text"
+                className={css.formInput}
+                placeholder="e.g. Outrider of the Knights of Favonius"
+                value={newPetDesc}
+                onChange={(e) => { setNewPetDesc(e.target.value) }}
+              />
+            </div>
+
+            <div className={css.formGroup}>
+              <label className={css.formLabel} htmlFor="petGlbInput">
+                {t('miniPets.petModelLabel')}
+              </label>
+              <input
+                id="petGlbInput"
+                type="text"
+                className={css.formInput}
+                placeholder="/dlp3d/characters/custom.glb"
+                value={newPetGlb}
+                onChange={(e) => { setNewPetGlb(e.target.value) }}
+              />
+            </div>
+
+            <div className={css.modalButtons}>
+              <button
+                type="button"
+                className={css.cancelBtn}
+                onClick={() => { setIsCreateModalOpen(false) }}
+              >
+                {t('miniPets.cancel')}
+              </button>
+              <button
+                type="button"
+                className={css.submitBtn}
+                onClick={handleCreatePet}
+              >
+                {t('miniPets.createBtn')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

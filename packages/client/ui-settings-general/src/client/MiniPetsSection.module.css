@@ -1,278 +1,221 @@
 .container {
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  padding: 8px 12px 32px;
+  gap: 20px;
+  padding: 4px 8px 32px;
   color: #1e293b;
   font-family: inherit;
 }
 
-.header {
+.pageTitle {
+  font-size: 26px;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+/* Sub-header row matching Codex: Pick a pet + Actions */
+.subHeaderRow {
   display: flex;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  padding-bottom: 16px;
-  border-bottom: 1px solid rgba(226, 232, 240, 0.8);
+  margin-top: 4px;
 }
 
-.titleArea {
+.subHeaderLeft {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
-.title {
-  font-size: 22px;
+.pickTitle {
+  font-size: 15px;
   font-weight: 600;
   color: #0f172a;
   margin: 0;
 }
 
-.subtitle {
+.pickDesc {
   font-size: 13px;
   color: #64748b;
   margin: 0;
 }
 
-.launchButton {
-  display: inline-flex;
+.subHeaderActions {
+  display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 16px;
+}
+
+.actionIconBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
   border-radius: 999px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #e2e8f0;
   background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+}
+
+.actionIconBtn:hover {
+  background: #f8fafc;
+  border-color: #cbd5e1;
   color: #0f172a;
+}
+
+.actionIconBtnRotating svg {
+  animation: spinIcon 0.6s linear infinite;
+}
+
+@keyframes spinIcon {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.actionPillBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #334155;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.2s ease;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
-.launchButton:hover {
+.actionPillBtn:hover {
   background: #f8fafc;
-  border-color: #94a3b8;
-  transform: translateY(-1px);
+  border-color: #cbd5e1;
+  color: #0f172a;
 }
 
-.launchButtonActive {
+.actionPillBtnActive {
   background: #2563eb;
   border-color: #2563eb;
   color: #ffffff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
 }
 
-.launchButtonActive:hover {
+.actionPillBtnActive:hover {
   background: #1d4ed8;
   border-color: #1d4ed8;
+  color: #ffffff;
 }
 
-/* Active Companion Showcase Card */
-.showcaseCard {
-  position: relative;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #f8fafc 0%, #edf2f7 100%);
+/* Pets List Card Container matching Codex */
+.petListContainer {
+  background: #ffffff;
   border: 1px solid #e2e8f0;
-  padding: 24px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  min-height: 280px;
-  overflow: hidden;
-}
-
-.previewViewerBox {
-  width: 220px;
-  height: 220px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-}
-
-.previewIframe {
-  width: 100%;
-  height: 100%;
-  border: none;
-  background: transparent;
-  pointer-events: auto;
-}
-
-.showcaseBadgeRow {
-  position: absolute;
-  top: 16px;
-  left: 20px;
-  display: flex;
-  gap: 8px;
-}
-
-.badgeActive {
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(34, 197, 94, 0.15);
-  color: #16a34a;
-  border: 1px solid rgba(34, 197, 94, 0.3);
-}
-
-.badgeAOT {
-  font-size: 11px;
-  font-weight: 500;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: rgba(99, 102, 241, 0.12);
-  color: #4f46e5;
-  border: 1px solid rgba(99, 102, 241, 0.25);
-}
-
-.showcaseControls {
-  position: absolute;
-  bottom: 16px;
-  right: 20px;
-}
-
-.customizeBtn {
-  font-size: 12px;
-  font-weight: 500;
-  padding: 6px 14px;
-  border-radius: 8px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: #334155;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.customizeBtn:hover {
-  background: #f1f5f9;
-  border-color: #94a3b8;
-}
-
-/* My Pets Section */
-.sectionBlock {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.sectionHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.sectionTitle {
-  font-size: 15px;
-  font-weight: 600;
-  color: #1e293b;
-  margin: 0;
-}
-
-.petsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: 16px;
-}
-
-.petCard {
   border-radius: 14px;
-  border: 1.5px solid #e2e8f0;
-  background: #ffffff;
-  padding: 16px;
-  display: flex;
-  gap: 16px;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  position: relative;
+  overflow: hidden;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
 
-.petCard:hover {
-  border-color: #93c5fd;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+.petRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px;
+  border-bottom: 1px solid #f1f5f9;
+  transition: background 0.15s ease;
+  gap: 16px;
 }
 
-.petCardSelected {
-  border-color: #2563eb;
-  background: #f0f7ff;
-  box-shadow: 0 0 0 1px #2563eb, 0 4px 12px rgba(37, 99, 235, 0.08);
+.petRow:last-child {
+  border-bottom: none;
 }
 
-.petAvatarWrapper {
-  width: 72px;
-  height: 72px;
-  border-radius: 12px;
-  background: #0f172a;
+.petRow:hover {
+  background: #fafafa;
+}
+
+.petRowLeft {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex: 1;
+  min-width: 0;
+}
+
+.avatarFrame {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
   overflow: hidden;
+  background: #0f172a;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid #cbd5e1;
+  border: 1px solid #e2e8f0;
 }
 
-.petAvatarImg {
+.avatarImg {
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.petInfo {
+.petTextInfo {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  flex: 1;
-}
-
-.petNameRow {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 3px;
+  min-width: 0;
 }
 
 .petName {
   font-size: 14px;
   font-weight: 600;
   color: #0f172a;
-  margin: 0;
+  line-height: 1.3;
 }
 
 .petDesc {
-  font-size: 12px;
+  font-size: 13px;
   color: #64748b;
   line-height: 1.4;
-  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.petActionRow {
+.petRowRight {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  margin-top: 6px;
 }
 
-.activeTag {
-  font-size: 11px;
-  font-weight: 600;
-  color: #2563eb;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+.selectedText {
+  font-size: 13px;
+  font-weight: 500;
+  color: #94a3af;
+  padding: 6px 14px;
 }
 
 .selectBtn {
-  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 18px;
+  border-radius: 999px;
+  border: 1px solid #e2e8f0;
+  background: #f8fafc;
+  color: #334155;
+  font-size: 13px;
   font-weight: 500;
-  padding: 4px 10px;
-  border-radius: 6px;
-  background: #f1f5f9;
-  color: #475569;
-  border: none;
   cursor: pointer;
   transition: all 0.15s ease;
 }
@@ -280,14 +223,15 @@
 .selectBtn:hover {
   background: #e2e8f0;
   color: #0f172a;
+  border-color: #cbd5e1;
 }
 
-/* Feature note */
+/* Feature note footer */
 .featureInfo {
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
-  padding: 14px 18px;
+  padding: 12px 18px;
   font-size: 12px;
   color: #64748b;
   line-height: 1.5;
@@ -295,4 +239,111 @@
 
 .featureInfo b {
   color: #334155;
+}
+
+/* Modal Overlay & Card for Create Pet */
+.modalOverlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 10000;
+  padding: 16px;
+}
+
+.modalCard {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 16px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.16);
+  width: 100%;
+  max-width: 440px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.modalTitle {
+  font-size: 17px;
+  font-weight: 600;
+  color: #0f172a;
+  margin: 0;
+}
+
+.modalDesc {
+  font-size: 13px;
+  color: #64748b;
+  margin: 0;
+}
+
+.formGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.formLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.formInput {
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  color: #0f172a;
+  outline: none;
+  transition: border-color 0.15s ease;
+}
+
+.formInput:focus {
+  border-color: #2563eb;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
+}
+
+.modalButtons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.cancelBtn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.cancelBtn:hover {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.submitBtn {
+  padding: 8px 18px;
+  border-radius: 8px;
+  border: none;
+  background: #2563eb;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.submitBtn:hover {
+  background: #1d4ed8;
 }
