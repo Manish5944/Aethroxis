@@ -1,0 +1,459 @@
+/**
+ * DesktopMiniCompanion:
+ * An always-on-top floating desktop companion widget (matching Codex Mini & Pets).
+ * Floats on the PC screen, displays the selected 3D chibi avatar (KL or NXD),
+ * offers inline prompt composer with '+' commands & send action, thought bubble,
+ * and follow-up notification popup for task results and error handling.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent } from 'react'
+import { createPortal } from 'react-dom'
+import {
+  IconCloseOutlineRegular,
+  IconNewChatOutlineRegular,
+  IconPlusOutlineMedium,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+import css from './DesktopMiniCompanion.module.css'
+
+export interface DesktopMiniCompanionProps {
+  readonly initialVisible?: boolean
+}
+
+interface MiniStatusEventDetail {
+  readonly running?: boolean
+  readonly promptError?: string | null
+}
+
+export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniCompanionProps) {
+  const [isVisible, setIsVisible] = useState<boolean>(() => {
+    try {
+      const stored = localStorage.getItem('dsh.mini-pets.visible')
+      if (stored !== null) return stored === 'true'
+      return initialVisible
+    } catch {
+      return initialVisible
+    }
+  })
+
+  const [activeModelId, setActiveModelId] = useState<'character5' | 'character6'>(() => {
+    try {
+      const stored = localStorage.getItem('dsh.mini-pets.activeModel')
+      return stored === 'character6' ? 'character6' : 'character5'
+    } catch {
+      return 'character5'
+    }
+  })
+
+  // Position state (screen coordinates)
+  const [position, setPosition] = useState<{ x: number; y: number }>(() => {
+    try {
+      const saved = localStorage.getItem('dsh.mini-pets.position')
+      if (saved) {
+        const parsed = JSON.parse(saved) as { x: number; y: number }
+        if (typeof parsed.x === 'number' && typeof parsed.y === 'number') {
+          return parsed
+        }
+      }
+    } catch {}
+    // Default: bottom right corner
+    return {
+      x: typeof window !== 'undefined' ? Math.max(20, window.innerWidth - 240) : 1000,
+      y: typeof window !== 'undefined' ? Math.max(40, window.innerHeight - 300) : 600,
+    }
+  })
+
+  const [isChatExpanded, setIsChatExpanded] = useState(false)
+  const [promptText, setPromptText] = useState('')
+  const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false)
+  const [isNotificationOpen, setIsNotificationOpen] = useState(false)
+  const [hasUnreadNotification, setHasUnreadNotification] = useState(false)
+
+  // Agent session status: 'idle' | 'thinking' | 'done' | 'error'
+  const [status, setStatus] = useState<'idle' | 'thinking' | 'done' | 'error'>('idle')
+  const [statusMessage, setStatusMessage] = useState<string>('Ready for your instructions!')
+  const [lastSubmittedPrompt, setLastSubmittedPrompt] = useState<string>('')
+  const [followUpText, setFollowUpText] = useState('')
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const isDraggingRef = useRef(false)
+  const dragStartOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+
+  // Listen to external events (Settings changes, hotkey Alt+Win+P)
+  useEffect(() => {
+    const handleSettingsChange = (e: Event) => {
+      try {
+        const customEvent = e as CustomEvent<{ visible?: boolean; model?: 'character5' | 'character6' }>
+        if (typeof customEvent.detail.visible === 'boolean') {
+          setIsVisible(customEvent.detail.visible)
+        }
+        if (customEvent.detail.model) {
+          setActiveModelId(customEvent.detail.model)
+        }
+      } catch {}
+    }
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      // Global hotkey: Alt + Win + P (or Alt + P / Alt + Shift + P)
+      if (e.altKey && (e.key === 'p' || e.key === 'P')) {
+        e.preventDefault()
+        setIsVisible((prev) => {
+          const next = !prev
+          try {
+            localStorage.setItem('dsh.mini-pets.visible', String(next))
+          } catch {}
+          return next
+        })
+      }
+    }
+
+    window.addEventListener('dsh:mini-pets-changed', handleSettingsChange)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      window.removeEventListener('dsh:mini-pets-changed', handleSettingsChange)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [])
+
+  // Listen to session status events dispatched from Conversation / InputBar
+  useEffect(() => {
+    const handleSessionStatus = (e: Event) => {
+      const detail = (e as CustomEvent<MiniStatusEventDetail>).detail
+      if (detail.running) {
+        setStatus('thinking')
+        setStatusMessage('Thinking & executing task...')
+        setHasUnreadNotification(false)
+      } else if (detail.promptError) {
+        setStatus('error')
+        setStatusMessage(detail.promptError)
+        setHasUnreadNotification(true)
+      } else if (status === 'thinking') {
+        setStatus('done')
+        setStatusMessage('Task completed successfully!')
+        setHasUnreadNotification(true)
+      }
+    }
+
+    window.addEventListener('aethroxis:session-status', handleSessionStatus)
+    return () => {
+      window.removeEventListener('aethroxis:session-status', handleSessionStatus)
+    }
+  }, [status])
+
+  // Dragging handlers with pointer capture
+  const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return
+    isDraggingRef.current = true
+    dragStartOffsetRef.current = {
+      x: e.clientX - position.x,
+      y: e.clientY - position.y,
+    }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }, [position])
+
+  const handlePointerMove = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return
+    const newX = Math.max(10, Math.min(window.innerWidth - 180, e.clientX - dragStartOffsetRef.current.x))
+    const newY = Math.max(10, Math.min(window.innerHeight - 200, e.clientY - dragStartOffsetRef.current.y))
+    setPosition({ x: newX, y: newY })
+  }, [])
+
+  const handlePointerUp = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!isDraggingRef.current) return
+    isDraggingRef.current = false
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId)
+    } catch {}
+    try {
+      localStorage.setItem('dsh.mini-pets.position', JSON.stringify(position))
+    } catch {}
+  }, [position])
+
+  // Send prompt to the background session
+  const handleSubmitPrompt = (textToSend: string) => {
+    const trimmed = textToSend.trim()
+    if (!trimmed) return
+
+    setLastSubmittedPrompt(trimmed)
+    setStatus('thinking')
+    setStatusMessage(`Thinking:\n"${trimmed.slice(0, 45)}${trimmed.length > 45 ? '...' : ''}"`)
+    setPromptText('')
+    setIsChatExpanded(false)
+    setIsPlusMenuOpen(false)
+    setIsNotificationOpen(false)
+
+    // Dispatch prompt to project's active session composer
+    window.dispatchEvent(new CustomEvent('aethroxis:avatar-user-prompt', {
+      detail: { text: trimmed },
+    }))
+  }
+
+  const handleFollowUpSubmit = (e: ReactMouseEvent | React.KeyboardEvent) => {
+    e.preventDefault()
+    if (!followUpText.trim()) return
+    handleSubmitPrompt(followUpText.trim())
+    setFollowUpText('')
+    setIsNotificationOpen(false)
+  }
+
+  const handleAttachOption = (commandToken: string) => {
+    setIsPlusMenuOpen(false)
+    if (commandToken === 'file') {
+      fileInputRef.current?.click()
+    } else {
+      setPromptText(prev => `${prev ? `${prev} ` : ''}${commandToken} `)
+    }
+  }
+
+  const handleFilePicked = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files
+    if (files && files.length > 0) {
+      const names = Array.from(files).map(f => f.name).join(', ')
+      setPromptText(prev => `${prev ? `${prev} ` : ''}@file ${names} `)
+    }
+  }
+
+  if (!isVisible || typeof document === 'undefined') return null
+
+  return createPortal(
+    <div
+      className={css.portalWrapper}
+      style={{
+        left: `${position.x}px`,
+        top: `${position.y}px`,
+      }}
+    >
+      <div className={css.floatingContainer}>
+        {/* Hidden File Input for '+' attach file menu */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          style={{ display: 'none' }}
+          onChange={handleFilePicked}
+        />
+
+        {/* Thought / Status Bubble (Image 3) */}
+        {(status === 'thinking' || status === 'error' || status === 'done') && (
+          <div
+            className={`${css.thoughtBubble} ${
+              status === 'thinking' ? css.thoughtBubbleThinking : status === 'error' ? css.thoughtBubbleError : ''
+            }`}
+          >
+            {statusMessage}
+          </div>
+        )}
+
+        {/* 3D Girl Avatar Viewer (Draggable Surface) */}
+        <div
+          className={css.avatarWrapper}
+          onPointerDown={handlePointerDown}
+          onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          title="Drag to reposition on PC desktop"
+        >
+          <div className={css.dragHandleBar} />
+          <iframe
+            key={activeModelId}
+            src={`/dlp3d/viewer.html?model=${activeModelId}`}
+            className={css.avatarIframe}
+            title="Mini Pet Avatar"
+          />
+        </div>
+
+        {/* Floating Capsule Dock (Image 1) */}
+        <div className={css.dockCapsule}>
+          {/* Chat / New Task button */}
+          <button
+            type="button"
+            className={`${css.dockButton} ${isChatExpanded ? css.dockButtonActive : ''}`}
+            onClick={() => {
+              setIsChatExpanded(prev => !prev)
+              setIsNotificationOpen(false)
+            }}
+            aria-label="New prompt"
+            title="Type prompt to send to session"
+          >
+            <IconNewChatOutlineRegular size={16} />
+          </button>
+
+          <div className={css.dockDivider} />
+
+          {/* Arrow / Notification Bell button (Image 1 & Image 4) */}
+          <button
+            type="button"
+            className={`${css.dockButton} ${isNotificationOpen ? css.dockButtonActive : ''}`}
+            onClick={() => {
+              setIsNotificationOpen(prev => !prev)
+              setIsChatExpanded(false)
+              setHasUnreadNotification(false)
+            }}
+            aria-label="Status & Notifications"
+            title="View status and notification"
+          >
+            {hasUnreadNotification ? (
+              <>
+                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+                  <path d="M8 2a3 3 0 00-3 3v2.2a2 2 0 01-.6 1.4L3.2 9.8A1 1 0 004 11.5h8a1 1 0 00.8-1.7l-1.2-1.2a2 2 0 01-.6-1.4V5a3 3 0 00-3-3z" />
+                  <path d="M6.5 12.5a1.5 1.5 0 003 0" />
+                </svg>
+                <span className={css.notificationBadge}>1</span>
+              </>
+            ) : isNotificationOpen ? (
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polyline points="4 10 8 6 12 10" />
+              </svg>
+            ) : (
+              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <polyline points="4 6 8 10 12 6" />
+              </svg>
+            )}
+          </button>
+        </div>
+
+        {/* Expanded Inline Prompt Bar (Image 2) */}
+        {isChatExpanded && (
+          <div className={css.promptBarWrapper}>
+            {/* '+' Actions popup */}
+            {isPlusMenuOpen && (
+              <div className={css.plusMenu}>
+                <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('file') }}>
+                  <span>📎</span>
+                  <span>Attach files...</span>
+                </button>
+                <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('/plan') }}>
+                  <span>📝</span>
+                  <span>Plan mode (/plan)</span>
+                </button>
+                <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('/permission') }}>
+                  <span>🛡️</span>
+                  <span>Permissions (/permission)</span>
+                </button>
+                <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('@file') }}>
+                  <span>📁</span>
+                  <span>Reference file (@)</span>
+                </button>
+                <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('@session') }}>
+                  <span>💬</span>
+                  <span>Reference session (@)</span>
+                </button>
+              </div>
+            )}
+
+            <div className={css.promptBar}>
+              {/* '+' button */}
+              <button
+                type="button"
+                className={css.plusButton}
+                onClick={() => { setIsPlusMenuOpen(prev => !prev) }}
+                title="Commands and attachments"
+              >
+                <IconPlusOutlineMedium size={14} />
+              </button>
+
+              {/* Text Input */}
+              <input
+                type="text"
+                className={css.promptInput}
+                placeholder="Describe what you want to build..."
+                value={promptText}
+                autoFocus
+                onChange={(e) => { setPromptText(e.target.value) }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    handleSubmitPrompt(promptText)
+                  }
+                }}
+              />
+
+              {/* Project style Send Button (Up Arrow) */}
+              <button
+                type="button"
+                className={css.sendButton}
+                disabled={!promptText.trim()}
+                onClick={() => { handleSubmitPrompt(promptText) }}
+                title="Send to session"
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                  <path
+                    d="M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Floating Notification / Error Follow-up Card (Image 4 & Image 5) */}
+        {isNotificationOpen && (
+          <div className={css.notificationCard}>
+            <div className={css.notificationHeader}>
+              <div className={css.notificationTitleRow}>
+                {status === 'error' ? (
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="#ef4444" aria-hidden="true">
+                    <circle cx="8" cy="8" r="8" fill="#ef4444" />
+                    <text x="8" y="11" textAnchor="middle" fill="#fff" fontSize="10" fontWeight="bold">!</text>
+                  </svg>
+                ) : (
+                  <svg width="16" height="16" viewBox="0 0 16 16" fill="#22c55e" aria-hidden="true">
+                    <circle cx="8" cy="8" r="8" fill="#22c55e" />
+                    <path d="M5 8.2l2 2 4-4" stroke="#fff" strokeWidth="1.8" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                )}
+                <span>{status === 'error' ? 'Task Blocked / Error' : 'Task Status'}</span>
+              </div>
+              <button
+                type="button"
+                className={css.closeButton}
+                onClick={() => { setIsNotificationOpen(false) }}
+                title="Dismiss"
+              >
+                <IconCloseOutlineRegular size={14} />
+              </button>
+            </div>
+
+            <div className={css.notificationBody}>
+              {lastSubmittedPrompt && (
+                <div style={{ fontWeight: 600, marginBottom: 4, color: '#0f172a' }}>
+                  "{lastSubmittedPrompt}"
+                </div>
+              )}
+              <div>{statusMessage}</div>
+            </div>
+
+            {/* Follow-up Prompt Input Row */}
+            <div className={css.followUpRow}>
+              <input
+                type="text"
+                className={css.followUpInput}
+                placeholder="Follow up instructions..."
+                value={followUpText}
+                onChange={(e) => { setFollowUpText(e.target.value) }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    handleFollowUpSubmit(e)
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className={css.followUpSendBtn}
+                onClick={handleFollowUpSubmit}
+                title="Send follow up"
+              >
+                <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true">
+                  <path
+                    d="M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z"
+                    fill="currentColor"
+                  />
+                </svg>
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>,
+    document.body,
+  )
+}

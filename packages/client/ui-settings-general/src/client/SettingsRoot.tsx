@@ -29,6 +29,8 @@ import { IconMobilePhone } from './channels/channelIcons.tsx'
 import { StorageSection } from './StorageSection.tsx'
 import { WorktreesSection } from './WorktreesSection.tsx'
 import { MemorySection } from './MemorySection.tsx'
+import { MiniPetsSection } from './MiniPetsSection.tsx'
+import { DesktopMiniCompanion } from './DesktopMiniCompanion.tsx'
 import { BRAIN_CIRCUIT_D } from './memoryIconData.ts'
 
 const RECOVERY_CONFIRMATION_MS = 2_000
@@ -85,6 +87,37 @@ export function IconMemory({
   )
 }
 
+/** Mini & Pets icon matching Codex robot / pet companion */
+export function IconMiniPets({
+  size = 20,
+  className,
+}: {
+  readonly size?: number | undefined
+  readonly className?: string | undefined
+}) {
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.4}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <rect x="3" y="6" width="18" height="14" rx="4" />
+      <path d="M12 2v4" />
+      <circle cx="12" cy="2" r="1" fill="currentColor" />
+      <circle cx="8.5" cy="12.5" r="1.2" fill="currentColor" stroke="none" />
+      <circle cx="15.5" cy="12.5" r="1.2" fill="currentColor" stroke="none" />
+      <path d="M10 16c1 0.8 3 0.8 4 0" />
+    </svg>
+  )
+}
+
 /** Nav glyph by section id; unknown ids fall back to the settings gear. */
 function navIcon(id: string) {
   if (id === 'account') return <IconUserOutlineMedium className={css.navIcon} size={20} />
@@ -97,6 +130,7 @@ function navIcon(id: string) {
   if (id === 'storage') return <IconFolderCloseRegular className={css.navIcon} size={20} />
   if (id === 'worktrees') return <IconWorktrees className={css.navIcon} size={20} />
   if (id === 'memory' || id === 'personalization') return <IconMemory className={css.navIcon} size={20} />
+  if (id === 'mini-pets') return <IconMiniPets className={css.navIcon} size={20} />
   return <IconSettingsOutlineMedium className={css.navIcon} size={20} />
 }
 
@@ -169,7 +203,10 @@ function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose, t, useSe
             {active === 'memory' && (
               <MemorySection t={t} />
             )}
-            {active !== 'storage' && active !== 'worktrees' && active !== 'memory' && active !== undefined && (
+            {active === 'mini-pets' && (
+              <MiniPetsSection t={t} />
+            )}
+            {active !== 'storage' && active !== 'worktrees' && active !== 'memory' && active !== 'mini-pets' && active !== undefined && (
               renderSlot('settings.section', { close: onClose }, { only: active })
             )}
           </div>
@@ -401,6 +438,9 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
     if (!sidebarRows.some(r => r.id === 'memory')) {
       sidebarRows.push({ id: 'memory', order: 38, label: t('memory.nav') })
     }
+    if (!sidebarRows.some(r => r.id === 'mini-pets')) {
+      sidebarRows.push({ id: 'mini-pets', order: 39, label: t('miniPets.nav') })
+    }
     sidebarRows.sort((a, b) => a.order - b.order)
     const active = sidebarRows.find(r => r.id === activeId)?.id ?? sidebarRows[0]?.id
     return (
@@ -416,7 +456,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
         {portalTarget && createPortal(
           <div className={css.mainScrollArea}>
             <div className={css.mainContentInner}>
-              {active !== 'general' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && active !== 'storage' && active !== 'worktrees' && active !== 'memory' && (
+              {active !== 'general' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && active !== 'storage' && active !== 'worktrees' && active !== 'memory' && active !== 'mini-pets' && (
                 <div className={css.mainContentHeader}>
                   <div className={css.mainContentActions}>
                     {renderSlot('settings.action', {})}
@@ -432,7 +472,10 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
               {active === 'memory' && (
                 <MemorySection t={t} />
               )}
-              {active !== 'storage' && active !== 'worktrees' && active !== 'memory' && active !== undefined && (
+              {active === 'mini-pets' && (
+                <MiniPetsSection t={t} />
+              )}
+              {active !== 'storage' && active !== 'worktrees' && active !== 'memory' && active !== 'mini-pets' && active !== undefined && (
                 renderSlot('settings.section', { close: () => { if (onBack) onBack(); else actions.close() } }, { only: active })
               )}
             </div>
@@ -453,6 +496,9 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
     }
     if (!list.some(r => r.id === 'memory')) {
       list.push({ id: 'memory', order: 38, label: t('memory.nav') })
+    }
+    if (!list.some(r => r.id === 'mini-pets')) {
+      list.push({ id: 'mini-pets', order: 39, label: t('miniPets.nav') })
     }
     list.sort((a, b) => a.order - b.order)
     return list
@@ -524,6 +570,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
         complete: () => { completeOnboardingStep(onboardingStep.id) },
         openSection,
       }, { only: onboardingStep.id })}
+      <DesktopMiniCompanion />
     </>
   )
 }

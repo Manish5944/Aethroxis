@@ -356,6 +356,33 @@ export const InputBar = memo(function InputBar({
     if (!empty && !disabled && !machineBusy && !uploadsPending) keyboard.submit(primarySubmitMode, 'click')
   }
 
+  // Support prompt dispatch from floating desktop mini pet companion
+  useEffect(() => {
+    const handleAvatarPrompt = (event: Event) => {
+      const customEvent = event as CustomEvent<{ text: string }>
+      const text = customEvent.detail?.text
+      if (!text) return
+      inputActions?.setDraft(text)
+      window.setTimeout(() => {
+        keyboard?.submit(primarySubmitMode, 'click')
+      }, 60)
+    }
+    window.addEventListener('aethroxis:avatar-user-prompt', handleAvatarPrompt)
+    return () => {
+      window.removeEventListener('aethroxis:avatar-user-prompt', handleAvatarPrompt)
+    }
+  }, [inputActions, keyboard, primarySubmitMode])
+
+  // Broadcast session execution state to desktop mini pet companion
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('aethroxis:session-status', {
+      detail: {
+        running,
+        promptError: promptError ? String(promptError) : null,
+      },
+    }))
+  }, [running, promptError])
+
   // Claim ghost hint: rendered by CSS as generated content after the last
   // paragraph while the claim's args are blank (a hint implies a single-line
   // token draft). The translated per-command hint wins over the claim's own.
