@@ -275,7 +275,7 @@ function SidebarSettingsNav({
               e.stopPropagation()
               window.dispatchEvent(new CustomEvent('dsh:open-omni-search'))
             }}
-            onChange={e => setSearch(e.target.value)}
+            onChange={(e) => { setSearch(e.target.value) }}
             placeholder={t('search')}
             aria-label={t('search')}
           />
@@ -283,7 +283,7 @@ function SidebarSettingsNav({
             <button
               type="button"
               className={css.searchClear}
-              onClick={() => setSearch('')}
+              onClick={() => { setSearch('') }}
               aria-label={t('close')}
             >
               <IconCloseOutlineRegular size={12} />
@@ -332,8 +332,8 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
   const connectingShownAt = useRef<number | undefined>(undefined)
 
   const portalTarget = useSyncExternalStore(
-    settingsPortalStore.subscribe,
-    settingsPortalStore.getSnapshot,
+    useCallback(cb => settingsPortalStore.subscribe(cb), []),
+    useCallback(() => settingsPortalStore.getSnapshot(), []),
   )
 
   // The ledger tick keeps the nav rows fresh: registrants re-register with
@@ -482,6 +482,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
           </div>,
           portalTarget,
         )}
+        <DesktopMiniCompanion />
       </>
     )
   }

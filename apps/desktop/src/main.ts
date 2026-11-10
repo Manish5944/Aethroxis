@@ -242,6 +242,21 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
     },
   })
   window.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.includes('mode=companion')) {
+      return {
+        action: 'allow' as const,
+        overrideBrowserWindowOptions: {
+          width: 240,
+          height: 340,
+          frame: false,
+          transparent: true,
+          alwaysOnTop: true,
+          skipTaskbar: true,
+          resizable: false,
+          hasShadow: false,
+        },
+      }
+    }
     if (['http:', 'https:'].includes(new URL(url).protocol)) void shell.openExternal(url)
     return { action: 'deny' }
   })

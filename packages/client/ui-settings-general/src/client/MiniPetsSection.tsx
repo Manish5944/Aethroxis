@@ -112,9 +112,22 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
     }
   }, [])
 
+  const openDesktopWindow = (modelId: MiniPetModelId) => {
+    if (typeof window !== 'undefined') {
+      window.open(
+        `/dlp3d/viewer.html?model=${modelId}&mode=companion&standalone=1`,
+        'MiniPetCompanion',
+        'width=240,height=340,menubar=no,toolbar=no,location=no,status=no,resizable=no',
+      )
+    }
+  }
+
   const handleToggleMini = () => {
     const nextState = !isMiniVisible
     setIsMiniVisible(nextState)
+    if (nextState) {
+      openDesktopWindow(activeModelId)
+    }
     try {
       localStorage.setItem('dsh.mini-pets.visible', String(nextState))
       window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
@@ -213,6 +226,16 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
             onClick={handleToggleMini}
           >
             {isMiniVisible ? t('miniPets.wakePetActive') : t('miniPets.wakePet')}
+          </button>
+
+          {/* Float on PC Button */}
+          <button
+            type="button"
+            className={css.actionPillBtn}
+            onClick={() => { openDesktopWindow(activeModelId) }}
+            title={t('miniPets.floatOnPc')}
+          >
+            {t('miniPets.floatOnPc')}
           </button>
         </div>
       </div>

@@ -145,6 +145,17 @@
       border-color: rgba(99, 102, 241, 0.5);
       color: #fff;
     }
+    body.companion-mode {
+      -webkit-app-region: drag;
+    }
+    body.companion-mode #renderCanvas {
+      -webkit-app-region: drag;
+    }
+    body.companion-mode #speakingIndicator,
+    body.companion-mode button,
+    body.companion-mode input {
+      -webkit-app-region: no-drag;
+    }
     body.companion-mode #resetCamBtn {
       display: none !important;
     }
