@@ -43,17 +43,20 @@ function bench(feedbackAvailable = false) {
 afterEach(cleanup)
 
 describe('Session export Header action (Avatar menu)', () => {
-  it('opens 3D AI Avatars menu and lists the 3 models', () => {
+  it('opens 3D AI Avatars menu and lists all 6 models', () => {
     const b = bench(true)
     const button = b.view.getByRole('button', { name: '3D AI Avatars' })
     fireEvent.click(button)
     expect(b.view.getByRole('menu', { name: '3D AI Avatars' })).toBeTruthy()
 
     const items = b.view.getAllByRole('menuitemcheckbox')
-    expect(items).toHaveLength(3)
-    expect(items[0]?.textContent).toContain('KQ-Avatar')
-    expect(items[1]?.textContent).toContain('Ani-Avatar')
+    expect(items).toHaveLength(6)
+    expect(items[0]?.textContent).toContain('Ani-Avatar')
+    expect(items[1]?.textContent).toContain('KQ-Avatar')
     expect(items[2]?.textContent).toContain('HT-Avatar')
+    expect(items[3]?.textContent).toContain('FNN-Avatar')
+    expect(items[4]?.textContent).toContain('KL-Avatar')
+    expect(items[5]?.textContent).toContain('NXD-Avatar')
   })
 
   it('toggles an avatar model ON and closes menu on selection', async () => {

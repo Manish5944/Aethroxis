@@ -165,11 +165,12 @@
       const speakingIndicator = document.getElementById("speakingIndicator");
       const resetCamBtn = document.getElementById("resetCamBtn");
 
-      // Model Registry
+      // Model Registry - All 6 Official DLP3D Avatars
       const MODELS = {
         character1: {
           id: "character1",
-          name: "KQ-Avatar (Dark Gothic)",
+          name: "KQ-default",
+          title: "KQ-Avatar (Electro Neko)",
           glb: "KQ-default_420.glb",
           transitionFrame: 420,
           hdr: "/dlp3d/hdr/hdr-cyber_black.png",
@@ -178,7 +179,8 @@
         },
         character2: {
           id: "character2",
-          name: "Ani-Avatar (Cyber Anime)",
+          name: "Ani-default",
+          title: "Ani-Avatar (Dark Gothic)",
           glb: "Ani-default_481.glb",
           transitionFrame: 481,
           hdr: "/dlp3d/hdr/hdr-street.jpg",
@@ -187,10 +189,42 @@
         },
         character3: {
           id: "character3",
-          name: "HT-Avatar (Sci-Fi Holo)",
+          name: "HT-default",
+          title: "HT-Avatar (Pyro Ghost)",
           glb: "HT-default_214.glb",
           transitionFrame: 214,
           hdr: "/dlp3d/hdr/hdr-seabed.jpg",
+          scale: 0.85,
+          yOffset: 0
+        },
+        character4: {
+          id: "character4",
+          name: "FNN-default",
+          title: "FNN-Avatar (Hydro Archon)",
+          glb: "FNN-default_296.glb",
+          transitionFrame: 296,
+          idleTo: 391,
+          hdr: "/dlp3d/hdr/hdr-seabed.jpg",
+          scale: 0.85,
+          yOffset: 0
+        },
+        character5: {
+          id: "character5",
+          name: "KL-default",
+          title: "KL-Avatar (Spark Knight)",
+          glb: "KL-default_214.glb",
+          transitionFrame: 214,
+          hdr: "/dlp3d/hdr/hdr-street.jpg",
+          scale: 0.85,
+          yOffset: 0
+        },
+        character6: {
+          id: "character6",
+          name: "NXD-default",
+          title: "NXD-Avatar (Dendro Sage)",
+          glb: "NXD-default_321.glb",
+          transitionFrame: 321,
+          hdr: "/dlp3d/hdr/hdr-cyber_black.png",
           scale: 0.85,
           yOffset: 0
         }
@@ -432,10 +466,11 @@
               anim.setWeightForAllAnimatables(1);
               anim.to = transitionFrame;
 
+              const idleEnd = spec.idleTo || totalFrames;
               const onEntranceEnd = () => {
                 anim.onAnimationGroupEndObservable.removeCallback(onEntranceEnd);
                 anim.from = transitionFrame;
-                anim.to = totalFrames;
+                anim.to = idleEnd;
                 anim.play(true); // Loop idle
               };
               anim.onAnimationGroupEndObservable.add(onEntranceEnd);
