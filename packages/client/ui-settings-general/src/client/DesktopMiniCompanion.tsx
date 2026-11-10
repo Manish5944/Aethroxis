@@ -379,8 +379,8 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
         <div
           className={css.avatarWrapper}
           style={{
-            width: `${Math.round(140 * scale)}px`,
-            height: `${Math.round(190 * scale)}px`,
+            width: `${Math.round(160 * scale)}px`,
+            height: `${Math.round(250 * scale)}px`,
           }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}

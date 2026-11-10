@@ -707,6 +707,7 @@
           // Resize handler
           window.addEventListener("resize", () => {
             engine.resize();
+            frameFullBody();
           });
 
           // Camera reset
@@ -763,14 +764,51 @@
         }
       }
 
-      function resetCamera() {
+      function frameFullBody() {
         if (!camera) return;
-        const spec = MODELS[currentModelId] || MODELS.character1;
+
+        let minY = 0;
+        let maxY = 1.6;
+
+        if (currentRoot) {
+          const meshes = currentRoot.getChildMeshes(false);
+          let found = false;
+          let minBox = new BABYLON.Vector3(Number.MAX_VALUE, Number.MAX_VALUE, Number.MAX_VALUE);
+          let maxBox = new BABYLON.Vector3(-Number.MAX_VALUE, -Number.MAX_VALUE, -Number.MAX_VALUE);
+
+          for (const m of meshes) {
+            if (m.getBoundingInfo && m.isVisible) {
+              m.computeWorldMatrix(true);
+              const b = m.getBoundingInfo().boundingBox;
+              minBox = BABYLON.Vector3.Minimize(minBox, b.minimumWorld);
+              maxBox = BABYLON.Vector3.Maximize(maxBox, b.maximumWorld);
+              found = true;
+            }
+          }
+
+          if (found && maxBox.y > minBox.y) {
+            minY = minBox.y;
+            maxY = maxBox.y;
+          }
+        }
+
+        const characterHeight = maxY - minY;
+        const centerY = minY + characterHeight * 0.50;
+
+        const halfFov = camera.fov / 2;
+        const fitDistance = (characterHeight / 2) / Math.tan(halfFov);
+        const safeRadius = fitDistance * 1.30;
+
         camera.alpha = BABYLON.Tools.ToRadians(90);
-        camera.beta = BABYLON.Tools.ToRadians(85);
-        camera.radius = spec.radius || 2.7;
-        const targetY = spec.targetY !== undefined ? spec.targetY : 0.82;
-        camera.setTarget(new BABYLON.Vector3(0, targetY, 0));
+        camera.beta = BABYLON.Tools.ToRadians(86);
+        camera.setTarget(new BABYLON.Vector3(0, centerY, 0));
+        camera.radius = safeRadius;
+        camera.lowerRadiusLimit = safeRadius * 0.4;
+        camera.upperRadiusLimit = safeRadius * 3.0;
+      }
+
+      function resetCamera() {
+        frameFullBody();
       }
 
       async function loadModel(modelId) {
@@ -1061,6 +1099,7 @@
             const sc = parseFloat(e.newValue);
             if (!isNaN(sc) && currentRoot) {
               currentRoot.scaling = new BABYLON.Vector3(sc, sc, sc);
+              frameFullBody();
             }
           } else if (e.key === "dsh.mini-pets.session-status" && e.newValue) {
             try {
@@ -1085,6 +1124,13 @@
           case "SET_MODEL":
             if (msg.modelId && MODELS[msg.modelId] && msg.modelId !== currentModelId) {
               loadModel(msg.modelId);
+            }
+            break;
+
+          case "SET_SCALE":
+            if (currentRoot && typeof msg.scale === "number") {
+              currentRoot.scaling = new BABYLON.Vector3(msg.scale, msg.scale, msg.scale);
+              frameFullBody();
             }
             break;
 

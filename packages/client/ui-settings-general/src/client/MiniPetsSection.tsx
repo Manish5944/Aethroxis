@@ -3,7 +3,7 @@
  * switch between 3D avatar characters (Ani, KQ, HT, FNN, KL, and NXD),
  * matching the Codex "Pick a pet" design system with transparent full-body companions.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { SettingsRootComponentProps } from './shell-contract.ts'
 import type { MiniPetModelId } from './DesktopMiniCompanion.tsx'
 import css from './MiniPetsSection.module.css'
@@ -166,9 +166,7 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
   const handleToggleMini = () => {
     const nextState = !isMiniVisible
     setIsMiniVisible(nextState)
-    if (nextState) {
-      openDesktopWindow(activeModelId)
-    } else {
+    if (!nextState) {
       closeDesktopWindow()
     }
     try {
@@ -196,7 +194,9 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
   const handleSelectModel = (modelId: MiniPetModelId) => {
     setActiveModelId(modelId)
     setIsMiniVisible(true)
-    openDesktopWindow(modelId)
+    if (companionWindowRef.current && !companionWindowRef.current.closed) {
+      companionWindowRef.current.postMessage({ type: 'SET_MODEL', modelId }, '*')
+    }
     try {
       localStorage.setItem('dsh.mini-pets.activeModel', modelId)
       localStorage.setItem('dsh.mini-pets.visible', 'true')

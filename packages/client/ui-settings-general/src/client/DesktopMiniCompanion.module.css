@@ -15,8 +15,8 @@
 
 /* Floating Avatar 3D Viewport */
 .avatarWrapper {
-  width: 170px;
-  height: 190px;
+  width: 160px;
+  height: 250px;
   position: relative;
   cursor: grab;
   border-radius: 20px;
