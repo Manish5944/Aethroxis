@@ -24,14 +24,6 @@ interface MiniStatusEventDetail {
   readonly promptError?: string | null
 }
 
-interface DocumentPictureInPicture {
-  requestWindow(options: { width: number; height: number }): Promise<Window>
-}
-
-type WindowWithPiP = Window & {
-  documentPictureInPicture?: DocumentPictureInPicture
-}
-
 export type MiniPetModelId =
   | 'character1'
   | 'character2'
@@ -101,11 +93,19 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
       const s = localStorage.getItem('dsh.mini-pets.scale')
       if (s) {
         const parsed = parseFloat(s)
-        if (!isNaN(parsed) && parsed >= 0.5 && parsed <= 2.0) return parsed
+        if (!isNaN(parsed) && parsed >= 0.6 && parsed <= 3.2) return parsed
       }
       return 1.0
     } catch {
       return 1.0
+    }
+  })
+
+  const [isWindowOpen, setIsWindowOpen] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('dsh.mini-pets.window-open') === 'true'
+    } catch {
+      return false
     }
   })
 
@@ -186,6 +186,68 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     }
   }, [status])
 
+  // Listen to events from the standalone companion window (prompt events, window open/closed)
+  useEffect(() => {
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === 'dsh.mini-pets.prompt-event' && e.newValue) {
+        try {
+          const parsed = JSON.parse(e.newValue) as { text?: string }
+          if (parsed.text) {
+            handleSubmitPrompt(parsed.text)
+          }
+        } catch {}
+      } else if (e.key === 'dsh.mini-pets.window-open') {
+        setIsWindowOpen(e.newValue === 'true')
+      } else if (e.key === 'dsh.mini-pets.visible') {
+        setIsVisible(e.newValue === 'true')
+      }
+    }
+
+    const handleWindowMsg = (e: MessageEvent) => {
+      if (e.data && typeof e.data === 'object') {
+        const data = e.data as { type?: string; text?: string }
+        if (data.type === 'aethroxis:avatar-user-prompt' && typeof data.text === 'string') {
+          handleSubmitPrompt(data.text)
+        } else if (data.type === 'DSH_MINI_PET_CLOSED') {
+          setIsVisible(false)
+          setIsWindowOpen(false)
+        }
+      }
+    }
+
+    window.addEventListener('storage', handleStorage)
+    window.addEventListener('message', handleWindowMsg)
+    return () => {
+      window.removeEventListener('storage', handleStorage)
+      window.removeEventListener('message', handleWindowMsg)
+    }
+  }, [])
+
+  // Sync execution status to localStorage so the standalone companion window updates its thought bubble
+  useEffect(() => {
+    try {
+      localStorage.setItem('dsh.mini-pets.session-status', JSON.stringify({
+        running: status === 'thinking',
+        status,
+        message: statusMessage,
+        time: Date.now(),
+      }))
+    } catch {}
+  }, [status, statusMessage])
+
+  const handleClose = (e: ReactMouseEvent) => {
+    e.stopPropagation()
+    setIsVisible(false)
+    try {
+      localStorage.setItem('dsh.mini-pets.visible', 'false')
+      localStorage.setItem('dsh.mini-pets.window-open', 'false')
+      localStorage.setItem('dsh.mini-pets.command', JSON.stringify({ action: 'close', time: Date.now() }))
+      window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
+        detail: { visible: false, model: activeModelId },
+      }))
+    } catch {}
+  }
+
   // Dragging handlers with pointer capture
   const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return
@@ -255,33 +317,14 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     }
   }
 
-  const handlePopoutToDesktop = async () => {
+  const handlePopoutToDesktop = () => {
     setIsPlusMenuOpen(false)
     if (typeof window !== 'undefined') {
-      const pipHost = window as WindowWithPiP
-      if (pipHost.documentPictureInPicture && typeof pipHost.documentPictureInPicture.requestWindow === 'function') {
-        try {
-          const pipWin = await pipHost.documentPictureInPicture.requestWindow({
-            width: Math.round(240 * scale),
-            height: Math.round(340 * scale),
-          })
-          document.querySelectorAll('style, link[rel="stylesheet"]').forEach((styleEl) => {
-            pipWin.document.head.appendChild(styleEl.cloneNode(true))
-          })
-          pipWin.document.body.style.margin = '0'
-          pipWin.document.body.style.overflow = 'hidden'
-          pipWin.document.body.style.background = 'transparent'
-          const container = document.getElementById('aethroxis-mini-pet-container')
-          if (container) {
-            pipWin.document.body.appendChild(container)
-            pipWin.addEventListener('pagehide', () => {
-              const wrapper = document.getElementById('aethroxis-mini-pet-wrapper')
-              if (wrapper) wrapper.appendChild(container)
-            })
-          }
-          return
-        } catch {}
-      }
+      window.open(
+        `/dlp3d/viewer.html?model=${activeModelId}&mode=companion&scale=${scale}`,
+        'AethroxisMiniPetCompanion',
+        'width=440,height=620,menubar=no,toolbar=no,location=no,status=no',
+      )
     }
   }
 
@@ -293,7 +336,7 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     }
   }
 
-  if (!isVisible || typeof document === 'undefined') return null
+  if (!isVisible || isWindowOpen || typeof document === 'undefined') return null
 
   const isDockVisible = isHovered || isChatExpanded || isNotificationOpen
 
@@ -309,10 +352,6 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
       <div
         id="aethroxis-mini-pet-container"
         className={css.floatingContainer}
-        style={{
-          transform: `scale(${scale})`,
-          transformOrigin: 'bottom center',
-        }}
         onMouseEnter={() => { setIsHovered(true) }}
         onMouseLeave={() => { setIsHovered(false) }}
       >
@@ -339,17 +378,31 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
         {/* 3D Girl Avatar Viewer (Draggable Surface) */}
         <div
           className={css.avatarWrapper}
+          style={{
+            width: `${Math.round(140 * scale)}px`,
+            height: `${Math.round(190 * scale)}px`,
+          }}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={handlePointerUp}
           title="Drag to reposition on PC desktop"
         >
           <iframe
-            key={activeModelId}
-            src={`/dlp3d/viewer.html?model=${activeModelId}&mode=companion`}
+            key={`${activeModelId}-${scale}`}
+            src={`/dlp3d/viewer.html?model=${activeModelId}&mode=companion&scale=${scale}`}
             className={css.avatarIframe}
             title="Mini Pet Avatar"
           />
+          {/* Top-Right Close Button ✕ on hover */}
+          <button
+            type="button"
+            className={css.avatarCloseBtn}
+            onClick={handleClose}
+            title="Sleep Pet (Close)"
+            aria-label="Sleep Pet"
+          >
+            ✕
+          </button>
         </div>
 
         {/* Floating Capsule Dock (Revealed on hover, prompt open, or notification open) */}

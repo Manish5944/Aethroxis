@@ -95,7 +95,7 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
       const s = localStorage.getItem('dsh.mini-pets.scale')
       if (s) {
         const parsed = parseFloat(s)
-        if (!isNaN(parsed) && parsed >= 0.5 && parsed <= 2.0) return parsed
+        if (!isNaN(parsed) && parsed >= 0.6 && parsed <= 3.2) return parsed
       }
       return 1.0
     } catch {
@@ -105,6 +105,39 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
   const [newPetName, setNewPetName] = useState('')
   const [newPetDesc, setNewPetDesc] = useState('')
   const [newPetGlb, setNewPetGlb] = useState('')
+  const companionWindowRef = useRef<Window | null>(null)
+
+  const openDesktopWindow = (modelId: MiniPetModelId) => {
+    if (typeof window !== 'undefined') {
+      try {
+        if (companionWindowRef.current && !companionWindowRef.current.closed) {
+          companionWindowRef.current.postMessage({ type: 'SET_MODEL', modelId }, '*')
+          companionWindowRef.current.focus()
+          return
+        }
+        companionWindowRef.current = window.open(
+          `/dlp3d/viewer.html?model=${modelId}&mode=companion&scale=${petScale}`,
+          'AethroxisMiniPetCompanion',
+          'width=440,height=620,menubar=no,toolbar=no,location=no,status=no',
+        )
+      } catch {}
+    }
+  }
+
+  const closeDesktopWindow = () => {
+    if (typeof window !== 'undefined') {
+      try {
+        if (companionWindowRef.current && !companionWindowRef.current.closed) {
+          companionWindowRef.current.close()
+          companionWindowRef.current = null
+        }
+      } catch {}
+      try {
+        localStorage.setItem('dsh.mini-pets.command', JSON.stringify({ action: 'close', time: Date.now() }))
+        localStorage.setItem('dsh.mini-pets.window-open', 'false')
+      } catch {}
+    }
+  }
 
   useEffect(() => {
     const onStorageChange = () => {
@@ -118,7 +151,7 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
         const s = localStorage.getItem('dsh.mini-pets.scale')
         if (s) {
           const parsed = parseFloat(s)
-          if (!isNaN(parsed) && parsed >= 0.5 && parsed <= 2.0) setPetScale(parsed)
+          if (!isNaN(parsed) && parsed >= 0.6 && parsed <= 3.2) setPetScale(parsed)
         }
       } catch {}
     }
@@ -133,6 +166,11 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
   const handleToggleMini = () => {
     const nextState = !isMiniVisible
     setIsMiniVisible(nextState)
+    if (nextState) {
+      openDesktopWindow(activeModelId)
+    } else {
+      closeDesktopWindow()
+    }
     try {
       localStorage.setItem('dsh.mini-pets.visible', String(nextState))
       window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
@@ -158,6 +196,7 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
   const handleSelectModel = (modelId: MiniPetModelId) => {
     setActiveModelId(modelId)
     setIsMiniVisible(true)
+    openDesktopWindow(modelId)
     try {
       localStorage.setItem('dsh.mini-pets.activeModel', modelId)
       localStorage.setItem('dsh.mini-pets.visible', 'true')
@@ -254,6 +293,22 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
             title={t('miniPets.customize')}
           >
             {t('miniPets.customize')}
+          </button>
+
+          {/* Float on PC Button */}
+          <button
+            type="button"
+            className={css.actionPillBtn}
+            onClick={() => {
+              setIsMiniVisible(true)
+              openDesktopWindow(activeModelId)
+              try {
+                localStorage.setItem('dsh.mini-pets.visible', 'true')
+              } catch {}
+            }}
+            title={t('miniPets.floatOnPc')}
+          >
+            {t('miniPets.floatOnPc')}
           </button>
         </div>
       </div>
@@ -405,13 +460,13 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
                   <div className={css.sliderWrapper}>
                     <input
                       type="range"
-                      min="0.6"
-                      max="1.6"
+                      min="0.8"
+                      max="2.8"
                       step="0.05"
                       value={petScale}
                       className={css.sliderInput}
                       style={{
-                        background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${Math.round(((petScale - 0.6) / 1.0) * 100)}%, #e2e8f0 ${Math.round(((petScale - 0.6) / 1.0) * 100)}%, #e2e8f0 100%)`,
+                        background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${Math.round(((petScale - 0.8) / 2.0) * 100)}%, #e2e8f0 ${Math.round(((petScale - 0.8) / 2.0) * 100)}%, #e2e8f0 100%)`,
                       }}
                       onChange={(e) => { handleScaleChange(parseFloat(e.target.value)) }}
                     />

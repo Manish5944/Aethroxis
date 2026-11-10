@@ -147,16 +147,353 @@
     }
     body.companion-mode #speakingIndicator,
     body.companion-mode button,
-    body.companion-mode input {
+    body.companion-mode input,
+    body.companion-mode .companion-dock,
+    body.companion-mode .companion-prompt-bar,
+    body.companion-mode .companion-plus-menu,
+    body.companion-mode .companion-close-btn {
       -webkit-app-region: no-drag;
     }
     body.companion-mode #resetCamBtn {
       display: none !important;
     }
+
+    /* Top-Right Close Button ✕ (only visible in standalone companion mode) */
+    .companion-close-btn {
+      display: none;
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.7);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      color: #f1f5f9;
+      font-size: 13px;
+      line-height: 1;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+      z-index: 100;
+      opacity: 0;
+      transition: opacity 0.2s, background 0.2s, transform 0.2s;
+    }
+    body.is-standalone:hover .companion-close-btn {
+      opacity: 1;
+    }
+    .companion-close-btn:hover {
+      background: rgba(239, 68, 68, 0.95);
+      border-color: rgba(239, 68, 68, 1);
+      transform: scale(1.1);
+    }
+
+    /* Thought / Status Bubble */
+    .companion-thought {
+      display: none;
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.12);
+      border-radius: 12px;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: #1e293b;
+      max-width: 260px;
+      white-space: pre-line;
+      text-align: center;
+      pointer-events: none;
+      z-index: 90;
+      animation: floatIn 0.3s ease-out;
+    }
+    @keyframes floatIn {
+      from { opacity: 0; transform: translate(-50%, -6px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    /* Floating Capsule Dock under character feet */
+    .companion-dock {
+      display: none;
+      position: absolute;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(4px);
+      align-items: center;
+      gap: 6px;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+      border-radius: 999px;
+      padding: 4px 10px;
+      z-index: 80;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      -webkit-app-region: no-drag;
+    }
+    body.is-standalone:hover .companion-dock,
+    .companion-dock.keep-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0);
+    }
+    .dock-btn {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      border: none;
+      background: transparent;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+      outline: none;
+    }
+    .dock-btn:hover {
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .dock-divider {
+      width: 1px;
+      height: 16px;
+      background: #e2e8f0;
+    }
+    .voice-display {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #64748b;
+    }
+
+    /* Prompt Composer Bar */
+    .companion-prompt-bar {
+      display: none;
+      position: absolute;
+      bottom: 64px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 340px;
+      max-width: calc(100% - 24px);
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.15);
+      border-radius: 18px;
+      padding: 6px 8px;
+      align-items: center;
+      gap: 6px;
+      z-index: 85;
+      -webkit-app-region: no-drag;
+      animation: floatInPrompt 0.2s ease-out;
+    }
+    @keyframes floatInPrompt {
+      from { opacity: 0; transform: translate(-50%, 8px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .prompt-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 13px;
+      color: #0f172a;
+      background: transparent;
+      font-family: inherit;
+    }
+    .prompt-input::placeholder {
+      color: #94a3b8;
+    }
+    .prompt-send-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: none;
+      background: #0f172a;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 15px;
+      font-weight: bold;
+      transition: transform 0.15s, background 0.15s;
+      outline: none;
+    }
+    .prompt-send-btn:hover {
+      background: #1e293b;
+      transform: scale(1.05);
+    }
+    .prompt-plus-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: #f1f5f9;
+      color: #475569;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+      transition: background 0.15s;
+    }
+    .prompt-plus-btn:hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+
+    /* Plus Menu Dropdown */
+    .companion-plus-menu {
+      display: none;
+      position: absolute;
+      bottom: 114px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 260px;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 14px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.16);
+      padding: 6px;
+      z-index: 95;
+      -webkit-app-region: no-drag;
+      animation: floatInPrompt 0.15s ease-out;
+    }
+    .plus-header {
+      font-size: 10px;
+      font-weight: 700;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 4px 8px;
+    }
+    .plus-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 6px 8px;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s;
+    }
+    .plus-item:hover {
+      background: #f1f5f9;
+    }
+    .plus-icon {
+      font-size: 15px;
+    }
+    .plus-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #0f172a;
+    }
+    .plus-sub {
+      font-size: 10px;
+      color: #64748b;
+    }
+    .plus-divider {
+      height: 1px;
+      background: #f1f5f9;
+      margin: 4px 0;
+    }
   </style>
 </head>
 <body>
   <canvas id="renderCanvas"></canvas>
+
+  <!-- Top-Right Close Button ✕ (only visible in standalone companion mode) -->
+  <button id="companionCloseBtn" class="companion-close-btn" title="Sleep Pet (Close)" aria-label="Sleep Pet">✕</button>
+
+  <!-- Thought / Status Bubble -->
+  <div id="companionThought" class="companion-thought">Ready for your instructions!</div>
+
+  <!-- Floating Capsule Dock under Character -->
+  <div id="companionDock" class="companion-dock">
+    <button id="companionChatBtn" class="dock-btn" title="New Prompt" aria-label="New prompt">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 2H4a2 2 0 00-2 2v7a2 2 0 002 2h2v2.5L10.5 13H12a2 2 0 002-2V4a2 2 0 00-2-2z"/>
+      </svg>
+    </button>
+    <div class="dock-divider"></div>
+    <div class="voice-display" title="Voice mode (Display)" aria-label="Voice mode">
+      <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor">
+        <rect x="2" y="5" width="2" height="6" rx="1" />
+        <rect x="6" y="2" width="2" height="12" rx="1" />
+        <rect x="10" y="4" width="2" height="8" rx="1" />
+        <rect x="14" y="6" width="2" height="4" rx="1" />
+      </svg>
+    </div>
+    <div id="companionArrowDivider" class="dock-divider" style="display: none;"></div>
+    <button id="companionArrowBtn" class="dock-btn" title="Status" aria-label="Status" style="display: none;">
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+        <polyline points="4 6 8 10 12 6" />
+      </svg>
+    </button>
+  </div>
+
+  <!-- Expandable Inline Prompt Bar -->
+  <div id="companionPromptBar" class="companion-prompt-bar">
+    <button id="companionPlusBtn" class="prompt-plus-btn" title="Add & Commands">+</button>
+    <input id="companionPromptInput" class="prompt-input" type="text" placeholder="Ask or instruct your companion..." autocomplete="off" />
+    <button id="companionSendBtn" class="prompt-send-btn" title="Send (Enter)">↑</button>
+  </div>
+
+  <!-- Plus Menu Dropdown -->
+  <div id="companionPlusMenu" class="companion-plus-menu">
+    <div class="plus-header">Add</div>
+    <button class="plus-item" data-token="@file">
+      <span class="plus-icon">📎</span>
+      <div>
+        <div class="plus-title">File</div>
+        <div class="plus-sub">Attach file reference</div>
+      </div>
+    </button>
+    <button class="plus-item" data-token="/goal">
+      <span class="plus-icon">🎯</span>
+      <div>
+        <div class="plus-title">Goal</div>
+        <div class="plus-sub">Set session goal</div>
+      </div>
+    </button>
+    <button class="plus-item" data-token="/plan">
+      <span class="plus-icon">📝</span>
+      <div>
+        <div class="plus-title">Plan</div>
+        <div class="plus-sub">Enter plan mode</div>
+      </div>
+    </button>
+    <div class="plus-divider"></div>
+    <div class="plus-header">Commands</div>
+    <button class="plus-item" data-token="/compact">
+      <span class="plus-icon">🔄</span>
+      <div>
+        <div class="plus-title">Compact</div>
+        <div class="plus-sub">Compact chat history</div>
+      </div>
+    </button>
+    <button class="plus-item" data-token="/permission">
+      <span class="plus-icon">🛡️</span>
+      <div>
+        <div class="plus-title">Permission</div>
+        <div class="plus-sub">Switch permissions</div>
+      </div>
+    </button>
+  </div>
 
   <div id="loader">
     <div class="spinner"></div>
@@ -301,6 +638,7 @@
             antialias: true,
             alpha: true
           });
+          engine.setHardwareScalingLevel(1 / (window.devicePixelRatio || 1));
           engine.hideLoadingUI();
 
           scene = new BABYLON.Scene(engine);
@@ -373,6 +711,10 @@
 
           // Camera reset
           resetCamBtn.addEventListener("click", resetCamera);
+
+          if (window === window.top) {
+            initCompanionUI();
+          }
 
           // Load requested model
           loadModel(currentModelId);
@@ -496,6 +838,9 @@
               primaryMesh.position.y = spec.yOffset || 0;
             }
 
+            const effScale = getEffectiveScale();
+            root.scaling = new BABYLON.Vector3(effScale, effScale, effScale);
+
             // Setup Entrance + Idle Animation Loop
             if (result.animationGroups && result.animationGroups.length > 0) {
               const anim = result.animationGroups[0];
@@ -556,6 +901,179 @@
         if (window.parent && window.parent !== window) {
           window.parent.postMessage(data, "*");
         }
+      }
+
+      function getEffectiveScale() {
+        try {
+          const s = localStorage.getItem("dsh.mini-pets.scale");
+          if (s) {
+            const parsed = parseFloat(s);
+            if (!isNaN(parsed) && parsed >= 0.6 && parsed <= 3.2) return parsed;
+          }
+        } catch (e) {}
+        const qScale = urlParams.get("scale");
+        if (qScale) {
+          const parsed = parseFloat(qScale);
+          if (!isNaN(parsed) && parsed >= 0.6 && parsed <= 3.2) return parsed;
+        }
+        return 1.0;
+      }
+
+      function initCompanionUI() {
+        document.body.classList.add("is-standalone");
+        try {
+          localStorage.setItem("dsh.mini-pets.window-open", "true");
+        } catch (e) {}
+
+        const closeBtn = document.getElementById("companionCloseBtn");
+        const dock = document.getElementById("companionDock");
+        const chatBtn = document.getElementById("companionChatBtn");
+        const arrowBtn = document.getElementById("companionArrowBtn");
+        const arrowDiv = document.getElementById("companionArrowDivider");
+        const promptBar = document.getElementById("companionPromptBar");
+        const promptInput = document.getElementById("companionPromptInput");
+        const sendBtn = document.getElementById("companionSendBtn");
+        const plusBtn = document.getElementById("companionPlusBtn");
+        const plusMenu = document.getElementById("companionPlusMenu");
+        const thought = document.getElementById("companionThought");
+
+        if (closeBtn) closeBtn.style.display = "flex";
+        if (dock) dock.style.display = "flex";
+
+        try {
+          if (localStorage.getItem("dsh.mini-pets.hasSentChat") === "true") {
+            if (arrowBtn) arrowBtn.style.display = "flex";
+            if (arrowDiv) arrowDiv.style.display = "block";
+          }
+        } catch (e) {}
+
+        if (closeBtn) {
+          closeBtn.addEventListener("click", () => {
+            try {
+              localStorage.setItem("dsh.mini-pets.visible", "false");
+              localStorage.setItem("dsh.mini-pets.window-open", "false");
+              localStorage.setItem("dsh.mini-pets.command", JSON.stringify({ action: "close", time: Date.now() }));
+              if (window.opener) {
+                window.opener.postMessage({ type: "DSH_MINI_PET_CLOSED" }, "*");
+              }
+            } catch (e) {}
+            window.close();
+          });
+        }
+
+        if (chatBtn && promptBar) {
+          chatBtn.addEventListener("click", () => {
+            const isShown = promptBar.style.display === "flex";
+            promptBar.style.display = isShown ? "none" : "flex";
+            if (plusMenu) plusMenu.style.display = "none";
+            if (!isShown) {
+              dock.classList.add("keep-visible");
+              setTimeout(() => { if (promptInput) promptInput.focus(); }, 60);
+            } else {
+              dock.classList.remove("keep-visible");
+            }
+          });
+        }
+
+        if (plusBtn && plusMenu) {
+          plusBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            const isOpen = plusMenu.style.display === "block";
+            plusMenu.style.display = isOpen ? "none" : "block";
+          });
+        }
+
+        if (plusMenu && promptInput) {
+          plusMenu.querySelectorAll(".plus-item").forEach(item => {
+            item.addEventListener("click", () => {
+              const token = item.getAttribute("data-token");
+              if (token) {
+                promptInput.value = (promptInput.value ? promptInput.value + " " : "") + token + " ";
+                promptInput.focus();
+              }
+              plusMenu.style.display = "none";
+            });
+          });
+        }
+
+        function doSubmit() {
+          if (!promptInput) return;
+          const text = promptInput.value.trim();
+          if (!text) return;
+
+          if (window.opener) {
+            window.opener.postMessage({ type: "aethroxis:avatar-user-prompt", text }, "*");
+          }
+          try {
+            localStorage.setItem("dsh.mini-pets.prompt-event", JSON.stringify({ text, time: Date.now() }));
+            localStorage.setItem("dsh.mini-pets.hasSentChat", "true");
+          } catch (e) {}
+
+          showThought(`Thinking:\n"${text.slice(0, 36)}${text.length > 36 ? "..." : ""}"`);
+          if (arrowBtn) arrowBtn.style.display = "flex";
+          if (arrowDiv) arrowDiv.style.display = "block";
+
+          promptInput.value = "";
+          if (promptBar) promptBar.style.display = "none";
+          if (plusMenu) plusMenu.style.display = "none";
+          if (dock) dock.classList.remove("keep-visible");
+        }
+
+        if (sendBtn) sendBtn.addEventListener("click", doSubmit);
+        if (promptInput) {
+          promptInput.addEventListener("keydown", (e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
+              e.preventDefault();
+              doSubmit();
+            }
+          });
+        }
+
+        function showThought(msg) {
+          if (!thought) return;
+          thought.textContent = msg;
+          thought.style.display = "block";
+        }
+
+        function hideThought() {
+          if (thought) thought.style.display = "none";
+        }
+
+        window.addEventListener("beforeunload", () => {
+          try {
+            localStorage.setItem("dsh.mini-pets.window-open", "false");
+          } catch (e) {}
+        });
+
+        window.addEventListener("storage", (e) => {
+          if (e.key === "dsh.mini-pets.command" && e.newValue) {
+            try {
+              const cmd = JSON.parse(e.newValue);
+              if (cmd.action === "close") {
+                window.close();
+              }
+            } catch (err) {}
+          } else if (e.key === "dsh.mini-pets.activeModel" && e.newValue) {
+            if (MODELS[e.newValue] && e.newValue !== currentModelId) {
+              loadModel(e.newValue);
+            }
+          } else if (e.key === "dsh.mini-pets.scale" && e.newValue) {
+            const sc = parseFloat(e.newValue);
+            if (!isNaN(sc) && currentRoot) {
+              currentRoot.scaling = new BABYLON.Vector3(sc, sc, sc);
+            }
+          } else if (e.key === "dsh.mini-pets.session-status" && e.newValue) {
+            try {
+              const st = JSON.parse(e.newValue);
+              if (st.running) {
+                showThought("Thinking & working on your task...");
+              } else {
+                showThought("Ready for your instructions!");
+                setTimeout(hideThought, 3500);
+              }
+            } catch (err) {}
+          }
+        });
       }
 
       // Handle messages from host React panel
