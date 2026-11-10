@@ -45,6 +45,7 @@ import { SettingsDocumentAction } from './SettingsDocumentAction.tsx'
 import type { SettingsDocumentActionInjected } from './SettingsDocumentAction.tsx'
 import { SettingsDocumentStore } from './settings-document-store.ts'
 import { HostReleasePrompt, type HostReleasePromptInjected } from './HostReleasePrompt.tsx'
+import { DesktopMiniCompanion } from './DesktopMiniCompanion.tsx'
 import { en, zh, type SettingsKey } from './locales.ts'
 
 export type {
@@ -84,7 +85,7 @@ export function apply(ctx: ClientContext): void {
   telegramBotService.setClientContext(ctx)
   channelSessionBridge.setClientContext(ctx)
   if (typeof globalThis !== 'undefined') {
-    (globalThis as any).__DSH_CLIENT_CONTEXT__ = ctx
+    (globalThis as Record<string, unknown>).__DSH_CLIENT_CONTEXT__ = ctx
   }
   ctx.slots.inject('settings.general.item', () => ctx.slots.register({
     name: 'settings.general.item', id: 'developer-tools', order: 15, locale: NS,
@@ -189,7 +190,7 @@ export function apply(ctx: ClientContext): void {
   const shellInstance = shellHandle.create()
   const shellStore: typeof shellHandle = { ...shellHandle, create: () => shellInstance }
   if (typeof globalThis !== 'undefined') {
-    (globalThis as any).__DSH_SETTINGS_ACTIONS__ = shellInstance.actions
+    (globalThis as Record<string, unknown>).__DSH_SETTINGS_ACTIONS__ = shellInstance.actions
   }
 
   ctx.slots.inject('main', () => ctx.slots.register({
@@ -282,4 +283,7 @@ export function apply(ctx: ClientContext): void {
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'host-release-change', locale: NS, inject: releasePromptInjected,
   }, HostReleasePrompt))
+  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
+    name: 'shell.overlay', id: 'desktop-mini-pet', locale: NS,
+  }, DesktopMiniCompanion))
 }

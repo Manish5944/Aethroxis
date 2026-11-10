@@ -30,7 +30,6 @@ import { StorageSection } from './StorageSection.tsx'
 import { WorktreesSection } from './WorktreesSection.tsx'
 import { MemorySection } from './MemorySection.tsx'
 import { MiniPetsSection } from './MiniPetsSection.tsx'
-import { DesktopMiniCompanion } from './DesktopMiniCompanion.tsx'
 import { BRAIN_CIRCUIT_D } from './memoryIconData.ts'
 
 const RECOVERY_CONFIRMATION_MS = 2_000
@@ -482,7 +481,6 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
           </div>,
           portalTarget,
         )}
-        <DesktopMiniCompanion />
       </>
     )
   }
@@ -571,7 +569,6 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
         complete: () => { completeOnboardingStep(onboardingStep.id) },
         openSection,
       }, { only: onboardingStep.id })}
-      <DesktopMiniCompanion />
     </>
   )
 }

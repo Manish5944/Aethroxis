@@ -87,6 +87,13 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
   const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false)
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
   const [hasUnreadNotification, setHasUnreadNotification] = useState(false)
+  const [hasSentChat, setHasSentChat] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('dsh.mini-pets.hasSentChat') === 'true'
+    } catch {
+      return false
+    }
+  })
 
   // Agent session status: 'idle' | 'thinking' | 'done' | 'error'
   const [status, setStatus] = useState<'idle' | 'thinking' | 'done' | 'error'>('idle')
@@ -194,6 +201,10 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     if (!trimmed) return
 
     setLastSubmittedPrompt(trimmed)
+    setHasSentChat(true)
+    try {
+      localStorage.setItem('dsh.mini-pets.hasSentChat', 'true')
+    } catch {}
     setStatus('thinking')
     setStatusMessage(`Thinking:\n"${trimmed.slice(0, 45)}${trimmed.length > 45 ? '...' : ''}"`)
     setPromptText('')
@@ -342,71 +353,163 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
             </svg>
           </div>
 
-          {/* Arrow / Notification Bell button (Image 1 & Image 4) */}
-          <button
-            type="button"
-            className={`${css.dockButton} ${isNotificationOpen ? css.dockButtonActive : ''}`}
-            onClick={() => {
-              setIsNotificationOpen(prev => !prev)
-              setIsChatExpanded(false)
-              setHasUnreadNotification(false)
-            }}
-            aria-label="Status & Notifications"
-            title="View status and notification"
-          >
-            {hasUnreadNotification ? (
-              <>
-                <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
-                  <path d="M8 2a3 3 0 00-3 3v2.2a2 2 0 01-.6 1.4L3.2 9.8A1 1 0 004 11.5h8a1 1 0 00.8-1.7l-1.2-1.2a2 2 0 01-.6-1.4V5a3 3 0 00-3-3z" />
-                  <path d="M6.5 12.5a1.5 1.5 0 003 0" />
-                </svg>
-                <span className={css.notificationBadge}>1</span>
-              </>
-            ) : isNotificationOpen ? (
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <polyline points="4 10 8 6 12 10" />
-              </svg>
-            ) : (
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <polyline points="4 6 8 10 12 6" />
-              </svg>
-            )}
-          </button>
+          {/* Arrow / Notification button: only visible AFTER a chat has been sent (Image 5 vs Image 1) */}
+          {hasSentChat && (
+            <>
+              <div className={css.dockDivider} />
+              <button
+                type="button"
+                className={`${css.dockButton} ${isNotificationOpen ? css.dockButtonActive : ''}`}
+                onClick={() => {
+                  setIsNotificationOpen(prev => !prev)
+                  setIsChatExpanded(false)
+                  setHasUnreadNotification(false)
+                }}
+                aria-label="Status & Notifications"
+                title="View status and notification"
+              >
+                {hasUnreadNotification ? (
+                  <>
+                    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+                      <path d="M8 2a3 3 0 00-3 3v2.2a2 2 0 01-.6 1.4L3.2 9.8A1 1 0 004 11.5h8a1 1 0 00.8-1.7l-1.2-1.2a2 2 0 01-.6-1.4V5a3 3 0 00-3-3z" />
+                      <path d="M6.5 12.5a1.5 1.5 0 003 0" />
+                    </svg>
+                    <span className={css.notificationBadge}>1</span>
+                  </>
+                ) : isNotificationOpen ? (
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="4 10 8 6 12 10" />
+                  </svg>
+                ) : (
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <polyline points="4 6 8 10 12 6" />
+                  </svg>
+                )}
+              </button>
+            </>
+          )}
         </div>
 
         {/* Expanded Inline Prompt Bar (Image 2) */}
         {isChatExpanded && (
           <div className={css.promptBarWrapper}>
-            {/* '+' Actions popup */}
+            {/* '+' Actions popup matching Image 4 (Add + Commands) */}
             {isPlusMenuOpen && (
               <div className={css.plusMenu}>
-                <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('file') }}>
-                  <span>📎</span>
-                  <span>Attach files...</span>
+                <div className={css.plusSectionHeader}>Add</div>
+                <button
+                  type="button"
+                  className={css.plusMenuItem}
+                  onClick={() => { handleAttachOption('file') }}
+                >
+                  <span className={css.plusItemIcon}>📎</span>
+                  <div className={css.plusItemContent}>
+                    <div className={css.plusItemTitle}>File</div>
+                    <div className={css.plusItemDesc}>Attach files to the prompt</div>
+                  </div>
                 </button>
-                <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('/plan') }}>
-                  <span>📝</span>
-                  <span>Plan mode (/plan)</span>
+                <button
+                  type="button"
+                  className={css.plusMenuItem}
+                  onClick={() => { handleAttachOption('/goal') }}
+                >
+                  <span className={css.plusItemIcon}>🎯</span>
+                  <div className={css.plusItemContent}>
+                    <div className={css.plusItemTitle}>Goal</div>
+                    <div className={css.plusItemDesc}>Set or view the goal for a long-running task</div>
+                  </div>
                 </button>
-                <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('/permission') }}>
-                  <span>🛡️</span>
-                  <span>Permissions (/permission)</span>
+                <button
+                  type="button"
+                  className={css.plusMenuItem}
+                  onClick={() => { handleAttachOption('/plan') }}
+                >
+                  <span className={css.plusItemIcon}>📝</span>
+                  <div className={css.plusItemContent}>
+                    <div className={css.plusItemTitle}>Plan</div>
+                    <div className={css.plusItemDesc}>Enter or leave plan mode</div>
+                  </div>
                 </button>
-                <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('@file') }}>
-                  <span>📁</span>
-                  <span>Reference file (@)</span>
+                <button
+                  type="button"
+                  className={css.plusMenuItem}
+                  onClick={() => {
+                    setIsPlusMenuOpen(false)
+                    window.dispatchEvent(new CustomEvent('dsh:open-feedback'))
+                  }}
+                >
+                  <span className={css.plusItemIcon}>📣</span>
+                  <div className={css.plusItemContent}>
+                    <div className={css.plusItemTitle}>Feedback</div>
+                    <div className={css.plusItemDesc}>Record feedback about this session</div>
+                  </div>
                 </button>
-                <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('@session') }}>
-                  <span>💬</span>
-                  <span>Reference session (@)</span>
+
+                <div className={css.plusSectionDivider} />
+                <div className={css.plusSectionHeader}>Commands</div>
+
+                <button
+                  type="button"
+                  className={css.plusMenuItem}
+                  onClick={() => { handleAttachOption('/compact') }}
+                >
+                  <span className={css.plusItemIcon}>🔄</span>
+                  <div className={css.plusItemContent}>
+                    <div className={css.plusItemTitle}>Compact</div>
+                    <div className={css.plusItemDesc}>Compact older conversation history</div>
+                  </div>
                 </button>
+                <button
+                  type="button"
+                  className={css.plusMenuItem}
+                  onClick={() => { handleAttachOption('/permission') }}
+                >
+                  <span className={css.plusItemIcon}>🛡️</span>
+                  <div className={css.plusItemContent}>
+                    <div className={css.plusItemTitle}>Permission</div>
+                    <div className={css.plusItemDesc}>Switch permission preset (sandbox + approval)</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className={css.plusMenuItem}
+                  onClick={() => {
+                    setIsPlusMenuOpen(false)
+                    window.dispatchEvent(new CustomEvent('dsh:open-model-selector'))
+                  }}
+                >
+                  <span className={css.plusItemIcon}>⚙️</span>
+                  <div className={css.plusItemContent}>
+                    <div className={css.plusItemTitle}>Model</div>
+                    <div className={css.plusItemDesc}>Select the model for this conversation</div>
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  className={css.plusMenuItem}
+                  onClick={() => {
+                    setIsPlusMenuOpen(false)
+                    window.dispatchEvent(new CustomEvent('dsh:export-session'))
+                  }}
+                >
+                  <span className={css.plusItemIcon}>📥</span>
+                  <div className={css.plusItemContent}>
+                    <div className={css.plusItemTitle}>Export</div>
+                    <div className={css.plusItemDesc}>Download session log as a ZIP archive</div>
+                  </div>
+                </button>
+
+                <div className={css.plusSectionDivider} />
                 <button
                   type="button"
                   className={css.plusMenuItem}
                   onClick={() => { void handlePopoutToDesktop() }}
                 >
-                  <span>🪟</span>
-                  <span>Pop out to PC Desktop</span>
+                  <span className={css.plusItemIcon}>🪟</span>
+                  <div className={css.plusItemContent}>
+                    <div className={css.plusItemTitle}>Float on PC</div>
+                    <div className={css.plusItemDesc}>Keep floating over Windows applications</div>
+                  </div>
                 </button>
               </div>
             )}

@@ -246,6 +246,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
       return {
         action: 'allow' as const,
         overrideBrowserWindowOptions: {
+          parent: undefined,
           width: 240,
           height: 340,
           frame: false,
@@ -254,6 +255,7 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
           skipTaskbar: true,
           resizable: false,
           hasShadow: false,
+          focusable: true,
         },
       }
     }
@@ -694,7 +696,6 @@ async function main(): Promise<void> {
     // A confirmation on a hidden window would go unseen, so it waits for the next show; the mandatory
     // flow keeps its own taskbar and Dock attention instead.
     if (!isMandatory()) await windowShown()
-    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition -- A quit can begin while the show is awaited.
     if (quitting) return state
     return updates.install(version)
   }

@@ -32,15 +32,9 @@
       background: transparent !important;
     }
     #loader {
+      display: none !important;
       position: absolute;
       inset: 0;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      background: transparent;
-      z-index: 20;
-      transition: opacity 0.3s ease;
       pointer-events: none;
     }
     #loader.hidden {
@@ -197,7 +191,7 @@
           title: "KQ-Avatar (Electro Neko)",
           glb: "KQ-default_420.glb",
           transitionFrame: 420,
-          hdr: "/dlp3d/hdr/hdr-cyber_black.png",
+          hdr: null,
           scale: 0.85,
           yOffset: 0,
           targetY: 0.82,
@@ -209,7 +203,7 @@
           title: "Ani-Avatar (Dark Gothic)",
           glb: "Ani-default_481.glb",
           transitionFrame: 481,
-          hdr: "/dlp3d/hdr/hdr-street.jpg",
+          hdr: null,
           scale: 0.85,
           yOffset: 0,
           targetY: 0.82,
@@ -221,7 +215,7 @@
           title: "HT-Avatar (Pyro Ghost)",
           glb: "HT-default_214.glb",
           transitionFrame: 214,
-          hdr: "/dlp3d/hdr/hdr-seabed.jpg",
+          hdr: null,
           scale: 0.85,
           yOffset: 0,
           targetY: 0.82,
@@ -234,7 +228,7 @@
           glb: "FNN-default_296.glb",
           transitionFrame: 296,
           idleTo: 391,
-          hdr: "/dlp3d/hdr/hdr-seabed.jpg",
+          hdr: null,
           scale: 0.85,
           yOffset: 0,
           targetY: 0.82,
@@ -246,7 +240,7 @@
           title: "KL-Avatar (Spark Knight)",
           glb: "KL-default_214.glb",
           transitionFrame: 214,
-          hdr: "/dlp3d/hdr/hdr-street.jpg",
+          hdr: null,
           scale: 0.95,
           yOffset: 0,
           targetY: 0.58,
@@ -258,7 +252,7 @@
           title: "NXD-Avatar (Dendro Sage)",
           glb: "NXD-default_321.glb",
           transitionFrame: 321,
-          hdr: "/dlp3d/hdr/hdr-cyber_black.png",
+          hdr: null,
           scale: 0.95,
           yOffset: 0,
           targetY: 0.58,
@@ -286,9 +280,7 @@
       }
 
       function showLoader(text, sub) {
-        loader.classList.remove("hidden");
-        if (text) loaderText.textContent = text;
-        if (sub) loaderSub.textContent = sub;
+        // Keep loading completely hidden for instantaneous model display
       }
 
       function hideLoader() {

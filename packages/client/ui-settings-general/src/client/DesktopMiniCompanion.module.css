@@ -222,15 +222,15 @@
   gap: 6px;
   background: #ffffff;
   border: 1.5px solid #cbd5e1;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
   border-radius: 999px;
   padding: 4px 6px;
-  transition: border-color 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .promptBar:focus-within {
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.15), 0 6px 20px rgba(0, 0, 0, 0.12);
+  border-color: #94a3b8;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.12);
 }
 
 .plusButton {
@@ -272,7 +272,7 @@
   height: 28px;
   border-radius: 50%;
   border: none;
-  background: #3b82f6;
+  background: #0f172a;
   color: #ffffff;
   display: flex;
   align-items: center;
@@ -282,29 +282,29 @@
   transition: all 0.15s ease;
 }
 
-.sendButton:hover {
-  background: #2563eb;
+.sendButton:hover:not(:disabled) {
+  background: #1e293b;
   transform: translateY(-1px);
 }
 
 .sendButton:disabled {
-  background: #cbd5e1;
+  background: #e2e8f0;
   color: #94a3b8;
   cursor: not-allowed;
   transform: none;
 }
 
-/* Plus Menu Actions Popup */
+/* Plus Menu Actions Popup (Matching Image 4) */
 .plusMenu {
   position: absolute;
   bottom: calc(100% + 8px);
   left: 0;
-  width: 210px;
+  width: 260px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
-  padding: 6px;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+  padding: 8px 6px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -323,24 +323,68 @@
   }
 }
 
+.plusSectionHeader {
+  font-size: 11px;
+  font-weight: 700;
+  color: #94a3b8;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 4px 8px 2px;
+}
+
+.plusSectionDivider {
+  height: 1px;
+  background: #f1f5f9;
+  margin: 4px 6px;
+}
+
 .plusMenuItem {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 10px;
+  padding: 6px 8px;
   border-radius: 8px;
   border: none;
   background: transparent;
-  color: #334155;
-  font-size: 12px;
+  color: #1e293b;
   cursor: pointer;
   text-align: left;
   transition: background 0.15s ease;
+  width: 100%;
 }
 
 .plusMenuItem:hover {
-  background: #f1f5f9;
+  background: #f8fafc;
+}
+
+.plusItemIcon {
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  flex-shrink: 0;
+}
+
+.plusItemContent {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.plusItemTitle {
+  font-size: 13px;
+  font-weight: 600;
   color: #0f172a;
+}
+
+.plusItemDesc {
+  font-size: 11px;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* Floating Notification / Error Popup */
