@@ -8,6 +8,8 @@
   "files": [
     "src/client/Dialog.tsx",
     "src/client/HeaderAction.tsx",
+    "src/client/avatar-menu/AvatarModelMenu.tsx",
+    "src/client/avatar-menu/types.ts",
     "src/client/controller.ts",
     "src/client/index.ts",
     "src/client/locales.ts",
