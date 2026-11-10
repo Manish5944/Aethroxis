@@ -158,39 +158,6 @@
       display: none !important;
     }
 
-    /* Top-Right Close Button ✕ (only visible in standalone companion mode) */
-    .companion-close-btn {
-      display: none;
-      position: absolute;
-      top: 12px;
-      right: 12px;
-      width: 26px;
-      height: 26px;
-      border-radius: 50%;
-      background: rgba(15, 23, 42, 0.7);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 255, 255, 0.25);
-      color: #f1f5f9;
-      font-size: 13px;
-      line-height: 1;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      -webkit-app-region: no-drag;
-      z-index: 100;
-      opacity: 0;
-      transition: opacity 0.2s, background 0.2s, transform 0.2s;
-    }
-    body.is-standalone:hover .companion-close-btn {
-      opacity: 1;
-    }
-    .companion-close-btn:hover {
-      background: rgba(239, 68, 68, 0.95);
-      border-color: rgba(239, 68, 68, 1);
-      transform: scale(1.1);
-    }
-
     /* Thought / Status Bubble */
     .companion-thought {
       display: none;
@@ -212,6 +179,22 @@
       pointer-events: none;
       z-index: 90;
       animation: floatIn 0.3s ease-out;
+    }
+    .companion-thought.thought-error {
+      background: rgba(254, 242, 242, 0.96);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #b91c1c;
+      font-weight: 600;
+    }
+    .companion-thought.thought-done {
+      background: rgba(240, 253, 244, 0.96);
+      border-color: rgba(34, 197, 94, 0.4);
+      color: #15803d;
+    }
+    .companion-thought.thought-thinking {
+      background: rgba(248, 250, 252, 0.96);
+      border-color: rgba(99, 102, 241, 0.4);
+      color: #312e81;
     }
     @keyframes floatIn {
       from { opacity: 0; transform: translate(-50%, -6px); }
@@ -416,9 +399,6 @@
 <body>
   <canvas id="renderCanvas"></canvas>
 
-  <!-- Top-Right Close Button ✕ (only visible in standalone companion mode) -->
-  <button id="companionCloseBtn" class="companion-close-btn" title="Sleep Pet (Close)" aria-label="Sleep Pet">✕</button>
-
   <!-- Thought / Status Bubble -->
   <div id="companionThought" class="companion-thought">Ready for your instructions!</div>
 
@@ -449,7 +429,7 @@
   <!-- Expandable Inline Prompt Bar -->
   <div id="companionPromptBar" class="companion-prompt-bar">
     <button id="companionPlusBtn" class="prompt-plus-btn" title="Add & Commands">+</button>
-    <input id="companionPromptInput" class="prompt-input" type="text" placeholder="Ask or instruct your companion..." autocomplete="off" />
+    <input id="companionPromptInput" class="prompt-input" type="text" placeholder="Describe what you want to build..." autocomplete="off" />
     <button id="companionSendBtn" class="prompt-send-btn" title="Send (Enter)">↑</button>
   </div>
 
@@ -963,7 +943,6 @@
           localStorage.setItem("dsh.mini-pets.window-open", "true");
         } catch (e) {}
 
-        const closeBtn = document.getElementById("companionCloseBtn");
         const dock = document.getElementById("companionDock");
         const chatBtn = document.getElementById("companionChatBtn");
         const arrowBtn = document.getElementById("companionArrowBtn");
@@ -975,7 +954,6 @@
         const plusMenu = document.getElementById("companionPlusMenu");
         const thought = document.getElementById("companionThought");
 
-        if (closeBtn) closeBtn.style.display = "flex";
         if (dock) dock.style.display = "flex";
 
         try {
@@ -984,20 +962,6 @@
             if (arrowDiv) arrowDiv.style.display = "block";
           }
         } catch (e) {}
-
-        if (closeBtn) {
-          closeBtn.addEventListener("click", () => {
-            try {
-              localStorage.setItem("dsh.mini-pets.visible", "false");
-              localStorage.setItem("dsh.mini-pets.window-open", "false");
-              localStorage.setItem("dsh.mini-pets.command", JSON.stringify({ action: "close", time: Date.now() }));
-              if (window.opener) {
-                window.opener.postMessage({ type: "DSH_MINI_PET_CLOSED" }, "*");
-              }
-            } catch (e) {}
-            window.close();
-          });
-        }
 
         if (chatBtn && promptBar) {
           chatBtn.addEventListener("click", () => {
@@ -1105,9 +1069,18 @@
             try {
               const st = JSON.parse(e.newValue);
               if (st.running) {
-                showThought("Thinking & working on your task...");
+                showThought(st.message || "Thinking & working on your task...");
+                if (thought) thought.className = "companion-thought thought-thinking";
+              } else if (st.status === "error") {
+                showThought(st.message || "This turn failed");
+                if (thought) thought.className = "companion-thought thought-error";
+              } else if (st.status === "done") {
+                showThought(st.message || "Task completed successfully!");
+                if (thought) thought.className = "companion-thought thought-done";
+                setTimeout(hideThought, 4500);
               } else {
-                showThought("Ready for your instructions!");
+                showThought(st.message || "Ready for your instructions!");
+                if (thought) thought.className = "companion-thought";
                 setTimeout(hideThought, 3500);
               }
             } catch (err) {}

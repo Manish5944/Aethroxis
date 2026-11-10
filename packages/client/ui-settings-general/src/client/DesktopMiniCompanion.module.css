@@ -36,40 +36,6 @@
   pointer-events: none;
 }
 
-.avatarCloseBtn {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  background: rgba(15, 23, 42, 0.7);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  color: #f1f5f9;
-  font-size: 12px;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.2s ease, background 0.2s ease, transform 0.2s ease;
-  z-index: 30;
-  padding: 0;
-}
-
-.floatingContainer:hover .avatarCloseBtn {
-  opacity: 1;
-}
-
-.avatarCloseBtn:hover {
-  background: rgba(239, 68, 68, 0.95);
-  border-color: rgba(239, 68, 68, 1);
-  transform: scale(1.1);
-}
-
 /* Thought / Status Bubble */
 .thoughtBubble {
   position: absolute;

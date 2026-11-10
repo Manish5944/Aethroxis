@@ -120,6 +120,9 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
           'AethroxisMiniPetCompanion',
           'width=440,height=620,menubar=no,toolbar=no,location=no,status=no',
         )
+        try {
+          localStorage.setItem('dsh.mini-pets.window-open', 'true')
+        } catch {}
       } catch {}
     }
   }
@@ -135,6 +138,7 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
       try {
         localStorage.setItem('dsh.mini-pets.command', JSON.stringify({ action: 'close', time: Date.now() }))
         localStorage.setItem('dsh.mini-pets.window-open', 'false')
+        localStorage.setItem('dsh.mini-pets.visible', 'false')
       } catch {}
     }
   }
@@ -155,30 +159,46 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
         }
       } catch {}
     }
+    const onWindowMsg = (e: MessageEvent) => {
+      if (e.data && typeof e.data === 'object' && (e.data as { type?: string }).type === 'DSH_MINI_PET_CLOSED') {
+        setIsMiniVisible(false)
+        if (companionWindowRef.current) {
+          companionWindowRef.current = null
+        }
+      }
+    }
     window.addEventListener('storage', onStorageChange)
     window.addEventListener('dsh:mini-pets-changed', onStorageChange)
+    window.addEventListener('message', onWindowMsg)
     return () => {
       window.removeEventListener('storage', onStorageChange)
       window.removeEventListener('dsh:mini-pets-changed', onStorageChange)
+      window.removeEventListener('message', onWindowMsg)
     }
   }, [])
 
   const handleToggleMini = () => {
     const nextState = !isMiniVisible
     setIsMiniVisible(nextState)
-    if (!nextState) {
+    if (nextState) {
+      openDesktopWindow(activeModelId)
+    } else {
       closeDesktopWindow()
     }
     try {
       localStorage.setItem('dsh.mini-pets.visible', String(nextState))
+      localStorage.setItem('dsh.mini-pets.window-open', String(nextState))
       window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
-        detail: { visible: nextState, model: activeModelId },
+        detail: { visible: nextState, model: activeModelId, windowOpen: nextState },
       }))
     } catch {}
   }
 
   const handleScaleChange = (newScale: number) => {
     setPetScale(newScale)
+    if (companionWindowRef.current && !companionWindowRef.current.closed) {
+      companionWindowRef.current.postMessage({ type: 'SET_SCALE', scale: newScale }, '*')
+    }
     try {
       localStorage.setItem('dsh.mini-pets.scale', String(newScale))
       window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
@@ -196,12 +216,16 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
     setIsMiniVisible(true)
     if (companionWindowRef.current && !companionWindowRef.current.closed) {
       companionWindowRef.current.postMessage({ type: 'SET_MODEL', modelId }, '*')
+      companionWindowRef.current.focus()
+    } else {
+      openDesktopWindow(modelId)
     }
     try {
       localStorage.setItem('dsh.mini-pets.activeModel', modelId)
       localStorage.setItem('dsh.mini-pets.visible', 'true')
+      localStorage.setItem('dsh.mini-pets.window-open', 'true')
       window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
-        detail: { visible: true, model: modelId },
+        detail: { visible: true, model: modelId, windowOpen: true },
       }))
     } catch {}
   }
@@ -293,22 +317,6 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
             title={t('miniPets.customize')}
           >
             {t('miniPets.customize')}
-          </button>
-
-          {/* Float on PC Button */}
-          <button
-            type="button"
-            className={css.actionPillBtn}
-            onClick={() => {
-              setIsMiniVisible(true)
-              openDesktopWindow(activeModelId)
-              try {
-                localStorage.setItem('dsh.mini-pets.visible', 'true')
-              } catch {}
-            }}
-            title={t('miniPets.floatOnPc')}
-          >
-            {t('miniPets.floatOnPc')}
           </button>
         </div>
       </div>

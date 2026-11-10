@@ -79,6 +79,8 @@ export const InputBar = memo(function InputBar({
   const running = useSession(s => s.running) ?? false
   const subagent = useSession(s => s.subagent) ?? null
   const removed = useSession(s => s.removed) ?? false
+  const lastAgentError = useSession(s => s.lastAgentError) ?? null
+  const openError = useSession(s => s.openError) ?? null
   // Plan mode swaps the composer placeholder (the projection is the folded
   // host value; owner-prop placeholders — hero, session-unavailable — win).
   const planActive = useProjection('plan', plan => plan !== undefined && (plan.pending ? !plan.active : plan.active))
@@ -379,9 +381,12 @@ export const InputBar = memo(function InputBar({
       detail: {
         running,
         promptError: promptError ? String(promptError) : null,
+        lastAgentError,
+        openError: openError ? String(openError.message || openError.code) : null,
+        noticeError: notice?.level === 'error' ? notice.text : null,
       },
     }))
-  }, [running, promptError])
+  }, [running, promptError, lastAgentError, openError, notice])
 
   // Claim ghost hint: rendered by CSS as generated content after the last
   // paragraph while the claim's args are blank (a hint implies a single-line

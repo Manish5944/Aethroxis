@@ -22,6 +22,9 @@ export interface DesktopMiniCompanionProps {
 interface MiniStatusEventDetail {
   readonly running?: boolean
   readonly promptError?: string | null
+  readonly lastAgentError?: string | null
+  readonly openError?: string | null
+  readonly noticeError?: string | null
 }
 
 export type MiniPetModelId =
@@ -126,7 +129,7 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
   useEffect(() => {
     const handleSettingsChange = (e: Event) => {
       try {
-        const customEvent = e as CustomEvent<{ visible?: boolean; model?: MiniPetModelId; scale?: number }>
+        const customEvent = e as CustomEvent<{ visible?: boolean; model?: MiniPetModelId; scale?: number; windowOpen?: boolean }>
         if (typeof customEvent.detail.visible === 'boolean') {
           setIsVisible(customEvent.detail.visible)
         }
@@ -135,6 +138,9 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
         }
         if (typeof customEvent.detail.scale === 'number') {
           setScale(customEvent.detail.scale)
+        }
+        if (typeof customEvent.detail.windowOpen === 'boolean') {
+          setIsWindowOpen(customEvent.detail.windowOpen)
         }
       } catch {}
     }
@@ -169,13 +175,35 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
         setStatus('thinking')
         setStatusMessage('Thinking & executing task...')
         setHasUnreadNotification(false)
-      } else if (detail.promptError) {
+      } else if (status === 'thinking' && !detail.running) {
+        // Turn ended: check if there is any failure before showing done
+        const directError = detail.lastAgentError || detail.openError || detail.noticeError || detail.promptError
+
+        let domErrorMessage: string | null = null
+        if (typeof document !== 'undefined') {
+          const errorMsgEl = document.querySelector('[class*="turnErrorMessage"]')
+          const errorRowEl = document.querySelector('[class*="turnErrorRow"]')
+          if (errorMsgEl?.textContent) {
+            domErrorMessage = errorMsgEl.textContent.trim()
+          } else if (errorRowEl?.textContent) {
+            domErrorMessage = errorRowEl.textContent.trim()
+          }
+        }
+
+        const failure = directError || domErrorMessage
+        if (failure) {
+          setStatus('error')
+          setStatusMessage(failure.length > 70 ? `${failure.slice(0, 67)}...` : failure)
+          setHasUnreadNotification(true)
+        } else {
+          setStatus('done')
+          setStatusMessage('Task completed successfully!')
+          setHasUnreadNotification(true)
+        }
+      } else if (detail.promptError || detail.lastAgentError || detail.noticeError) {
+        const err = detail.promptError || detail.lastAgentError || detail.noticeError || 'This turn failed'
         setStatus('error')
-        setStatusMessage(detail.promptError)
-        setHasUnreadNotification(true)
-      } else if (status === 'thinking') {
-        setStatus('done')
-        setStatusMessage('Task completed successfully!')
+        setStatusMessage(err.length > 70 ? `${err.slice(0, 67)}...` : err)
         setHasUnreadNotification(true)
       }
     }
@@ -234,19 +262,6 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
       }))
     } catch {}
   }, [status, statusMessage])
-
-  const handleClose = (e: ReactMouseEvent) => {
-    e.stopPropagation()
-    setIsVisible(false)
-    try {
-      localStorage.setItem('dsh.mini-pets.visible', 'false')
-      localStorage.setItem('dsh.mini-pets.window-open', 'false')
-      localStorage.setItem('dsh.mini-pets.command', JSON.stringify({ action: 'close', time: Date.now() }))
-      window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
-        detail: { visible: false, model: activeModelId },
-      }))
-    } catch {}
-  }
 
   // Dragging handlers with pointer capture
   const handlePointerDown = useCallback((e: ReactPointerEvent<HTMLDivElement>) => {
@@ -317,17 +332,6 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     }
   }
 
-  const handlePopoutToDesktop = () => {
-    setIsPlusMenuOpen(false)
-    if (typeof window !== 'undefined') {
-      window.open(
-        `/dlp3d/viewer.html?model=${activeModelId}&mode=companion&scale=${scale}`,
-        'AethroxisMiniPetCompanion',
-        'width=440,height=620,menubar=no,toolbar=no,location=no,status=no',
-      )
-    }
-  }
-
   const handleFilePicked = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
     if (files && files.length > 0) {
@@ -393,16 +397,6 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
             className={css.avatarIframe}
             title="Mini Pet Avatar"
           />
-          {/* Top-Right Close Button ✕ on hover */}
-          <button
-            type="button"
-            className={css.avatarCloseBtn}
-            onClick={handleClose}
-            title="Sleep Pet (Close)"
-            aria-label="Sleep Pet"
-          >
-            ✕
-          </button>
         </div>
 
         {/* Floating Capsule Dock (Revealed on hover, prompt open, or notification open) */}
@@ -580,19 +574,6 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
                   <div className={css.plusItemContent}>
                     <div className={css.plusItemTitle}>Export</div>
                     <div className={css.plusItemDesc}>Download session log as a ZIP archive</div>
-                  </div>
-                </button>
-
-                <div className={css.plusSectionDivider} />
-                <button
-                  type="button"
-                  className={css.plusMenuItem}
-                  onClick={() => { void handlePopoutToDesktop() }}
-                >
-                  <span className={css.plusItemIcon}>🪟</span>
-                  <div className={css.plusItemContent}>
-                    <div className={css.plusItemTitle}>Float on PC</div>
-                    <div className={css.plusItemDesc}>Keep floating over Windows applications</div>
                   </div>
                 </button>
               </div>
