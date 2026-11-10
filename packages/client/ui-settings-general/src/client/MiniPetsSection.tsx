@@ -89,6 +89,19 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
 
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [isCustomizeOpen, setIsCustomizeOpen] = useState(false)
+  const [petScale, setPetScale] = useState<number>(() => {
+    try {
+      const s = localStorage.getItem('dsh.mini-pets.scale')
+      if (s) {
+        const parsed = parseFloat(s)
+        if (!isNaN(parsed) && parsed >= 0.5 && parsed <= 2.0) return parsed
+      }
+      return 1.0
+    } catch {
+      return 1.0
+    }
+  })
   const [newPetName, setNewPetName] = useState('')
   const [newPetDesc, setNewPetDesc] = useState('')
   const [newPetGlb, setNewPetGlb] = useState('')
@@ -102,6 +115,11 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
           setActiveModelId(storedModel)
         }
         setIsMiniVisible(localStorage.getItem('dsh.mini-pets.visible') === 'true')
+        const s = localStorage.getItem('dsh.mini-pets.scale')
+        if (s) {
+          const parsed = parseFloat(s)
+          if (!isNaN(parsed) && parsed >= 0.5 && parsed <= 2.0) setPetScale(parsed)
+        }
       } catch {}
     }
     window.addEventListener('storage', onStorageChange)
@@ -112,22 +130,9 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
     }
   }, [])
 
-  const openDesktopWindow = (modelId: MiniPetModelId) => {
-    if (typeof window !== 'undefined') {
-      window.open(
-        `/dlp3d/viewer.html?model=${modelId}&mode=companion&standalone=1`,
-        'MiniPetCompanion',
-        'width=240,height=340,menubar=no,toolbar=no,location=no,status=no,resizable=no',
-      )
-    }
-  }
-
   const handleToggleMini = () => {
     const nextState = !isMiniVisible
     setIsMiniVisible(nextState)
-    if (nextState) {
-      openDesktopWindow(activeModelId)
-    }
     try {
       localStorage.setItem('dsh.mini-pets.visible', String(nextState))
       window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
@@ -136,12 +141,28 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
     } catch {}
   }
 
+  const handleScaleChange = (newScale: number) => {
+    setPetScale(newScale)
+    try {
+      localStorage.setItem('dsh.mini-pets.scale', String(newScale))
+      window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
+        detail: { scale: newScale },
+      }))
+    } catch {}
+  }
+
+  const handleResetScale = () => {
+    handleScaleChange(1.0)
+  }
+
   const handleSelectModel = (modelId: MiniPetModelId) => {
     setActiveModelId(modelId)
+    setIsMiniVisible(true)
     try {
       localStorage.setItem('dsh.mini-pets.activeModel', modelId)
+      localStorage.setItem('dsh.mini-pets.visible', 'true')
       window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
-        detail: { visible: isMiniVisible, model: modelId },
+        detail: { visible: true, model: modelId },
       }))
     } catch {}
   }
@@ -195,18 +216,15 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
             <svg
               width="14"
               height="14"
-              viewBox="0 0 16 16"
+              viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
-              strokeWidth="1.8"
+              strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
               aria-hidden="true"
             >
-              <path d="M14 2v4h-4" />
-              <path d="M2 14v-4h4" />
-              <path d="M3.51 9a9 9 0 0 1 1.62-5.49L2 2" />
-              <path d="M12.49 7a9 9 0 0 1-1.62 5.49L14 14" />
+              <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2" />
             </svg>
           </button>
 
@@ -228,14 +246,14 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
             {isMiniVisible ? t('miniPets.wakePetActive') : t('miniPets.wakePet')}
           </button>
 
-          {/* Float on PC Button */}
+          {/* Customize Pet Button (Image 1) */}
           <button
             type="button"
             className={css.actionPillBtn}
-            onClick={() => { openDesktopWindow(activeModelId) }}
-            title={t('miniPets.floatOnPc')}
+            onClick={() => { setIsCustomizeOpen(true) }}
+            title={t('miniPets.customize')}
           >
-            {t('miniPets.floatOnPc')}
+            {t('miniPets.customize')}
           </button>
         </div>
       </div>
@@ -353,6 +371,60 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
               >
                 {t('miniPets.createBtn')}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Customize Pet Size Modal (Image 1) */}
+      {isCustomizeOpen && (
+        <div className={css.modalOverlay} onClick={() => { setIsCustomizeOpen(false) }}>
+          <div className={css.customizeCard} onClick={(e) => { e.stopPropagation() }}>
+            <div className={css.customizeHeader}>
+              <h4 className={css.customizeTitle}>{t('miniPets.customizePet')}</h4>
+              <button
+                type="button"
+                className={css.customizeCloseBtn}
+                onClick={() => { setIsCustomizeOpen(false) }}
+                aria-label={t('close')}
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M2.146 2.854a.5.5 0 1 1 .708-.708L8 7.293l5.146-5.147a.5.5 0 0 1 .708.708L8.707 8l5.147 5.146a.5.5 0 0 1-.708.708L8 8.707l-5.146 5.147a.5.5 0 0 1-.708-.708L7.293 8 2.146 2.854Z" />
+                </svg>
+              </button>
+            </div>
+
+            <div className={css.customizeBody}>
+              <div className={css.customizeRow}>
+                <div className={css.customizeLabelCol}>
+                  <div className={css.customizeFieldTitle}>{t('miniPets.petSize')}</div>
+                  <div className={css.customizeFieldDesc}>{t('miniPets.petSizeDesc')}</div>
+                </div>
+
+                <div className={css.customizeControlCol}>
+                  <div className={css.sliderWrapper}>
+                    <input
+                      type="range"
+                      min="0.6"
+                      max="1.6"
+                      step="0.05"
+                      value={petScale}
+                      className={css.sliderInput}
+                      style={{
+                        background: `linear-gradient(to right, #3b82f6 0%, #3b82f6 ${Math.round(((petScale - 0.6) / 1.0) * 100)}%, #e2e8f0 ${Math.round(((petScale - 0.6) / 1.0) * 100)}%, #e2e8f0 100%)`,
+                      }}
+                      onChange={(e) => { handleScaleChange(parseFloat(e.target.value)) }}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    className={css.resetBtn}
+                    onClick={handleResetScale}
+                  >
+                    {t('miniPets.reset')}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>

@@ -36,23 +36,6 @@
   pointer-events: none;
 }
 
-.dragHandleBar {
-  position: absolute;
-  top: 4px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 32px;
-  height: 4px;
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.5);
-  opacity: 0;
-  transition: opacity 0.2s ease;
-}
-
-.avatarWrapper:hover .dragHandleBar {
-  opacity: 1;
-}
-
 /* Thought / Status Bubble */
 .thoughtBubble {
   position: absolute;
@@ -99,7 +82,7 @@
   }
 }
 
-/* Floating Dock under the Pet */
+/* Floating Dock under the Pet (Visible on Hover or when interacting) */
 .dockCapsule {
   display: flex;
   align-items: center;
@@ -111,7 +94,17 @@
   padding: 4px 8px;
   margin-top: -6px;
   z-index: 10;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(6px);
+  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+}
+
+.floatingContainer:hover .dockCapsule,
+.dockCapsuleVisible {
+  opacity: 1 !important;
+  pointer-events: auto !important;
+  transform: translateY(0) !important;
 }
 
 .dockCapsule:hover {

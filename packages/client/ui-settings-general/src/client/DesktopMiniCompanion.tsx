@@ -95,6 +95,23 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     }
   })
 
+  // Size scale (customizable from Settings Customize Pet popup)
+  const [scale, setScale] = useState<number>(() => {
+    try {
+      const s = localStorage.getItem('dsh.mini-pets.scale')
+      if (s) {
+        const parsed = parseFloat(s)
+        if (!isNaN(parsed) && parsed >= 0.5 && parsed <= 2.0) return parsed
+      }
+      return 1.0
+    } catch {
+      return 1.0
+    }
+  })
+
+  // Mouse hover state for revealing capsule dock buttons
+  const [isHovered, setIsHovered] = useState(false)
+
   // Agent session status: 'idle' | 'thinking' | 'done' | 'error'
   const [status, setStatus] = useState<'idle' | 'thinking' | 'done' | 'error'>('idle')
   const [statusMessage, setStatusMessage] = useState<string>('Ready for your instructions!')
@@ -109,12 +126,15 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
   useEffect(() => {
     const handleSettingsChange = (e: Event) => {
       try {
-        const customEvent = e as CustomEvent<{ visible?: boolean; model?: MiniPetModelId }>
+        const customEvent = e as CustomEvent<{ visible?: boolean; model?: MiniPetModelId; scale?: number }>
         if (typeof customEvent.detail.visible === 'boolean') {
           setIsVisible(customEvent.detail.visible)
         }
         if (customEvent.detail.model) {
           setActiveModelId(customEvent.detail.model)
+        }
+        if (typeof customEvent.detail.scale === 'number') {
+          setScale(customEvent.detail.scale)
         }
       } catch {}
     }
@@ -242,26 +262,26 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
       if (pipHost.documentPictureInPicture && typeof pipHost.documentPictureInPicture.requestWindow === 'function') {
         try {
           const pipWin = await pipHost.documentPictureInPicture.requestWindow({
-            width: 240,
-            height: 320,
+            width: Math.round(240 * scale),
+            height: Math.round(340 * scale),
           })
-          const iframe = pipWin.document.createElement('iframe')
-          iframe.src = `/dlp3d/viewer.html?model=${activeModelId}&mode=companion`
-          iframe.style.width = '100%'
-          iframe.style.height = '100%'
-          iframe.style.border = 'none'
+          document.querySelectorAll('style, link[rel="stylesheet"]').forEach((styleEl) => {
+            pipWin.document.head.appendChild(styleEl.cloneNode(true))
+          })
           pipWin.document.body.style.margin = '0'
           pipWin.document.body.style.overflow = 'hidden'
           pipWin.document.body.style.background = 'transparent'
-          pipWin.document.body.appendChild(iframe)
+          const container = document.getElementById('aethroxis-mini-pet-container')
+          if (container) {
+            pipWin.document.body.appendChild(container)
+            pipWin.addEventListener('pagehide', () => {
+              const wrapper = document.getElementById('aethroxis-mini-pet-wrapper')
+              if (wrapper) wrapper.appendChild(container)
+            })
+          }
           return
         } catch {}
       }
-      window.open(
-        `/dlp3d/viewer.html?model=${activeModelId}&mode=companion&standalone=1`,
-        'MiniPetCompanion',
-        'width=240,height=320,menubar=no,toolbar=no,location=no,status=no,resizable=no',
-      )
     }
   }
 
@@ -275,15 +295,27 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
 
   if (!isVisible || typeof document === 'undefined') return null
 
+  const isDockVisible = isHovered || isChatExpanded || isNotificationOpen
+
   return createPortal(
     <div
+      id="aethroxis-mini-pet-wrapper"
       className={css.portalWrapper}
       style={{
         left: `${position.x}px`,
         top: `${position.y}px`,
       }}
     >
-      <div className={css.floatingContainer}>
+      <div
+        id="aethroxis-mini-pet-container"
+        className={css.floatingContainer}
+        style={{
+          transform: `scale(${scale})`,
+          transformOrigin: 'bottom center',
+        }}
+        onMouseEnter={() => { setIsHovered(true) }}
+        onMouseLeave={() => { setIsHovered(false) }}
+      >
         {/* Hidden File Input for '+' attach file menu */}
         <input
           ref={fileInputRef}
@@ -312,7 +344,6 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
           onPointerUp={handlePointerUp}
           title="Drag to reposition on PC desktop"
         >
-          <div className={css.dragHandleBar} />
           <iframe
             key={activeModelId}
             src={`/dlp3d/viewer.html?model=${activeModelId}&mode=companion`}
@@ -321,8 +352,8 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
           />
         </div>
 
-        {/* Floating Capsule Dock (Image 1) */}
-        <div className={css.dockCapsule}>
+        {/* Floating Capsule Dock (Revealed on hover, prompt open, or notification open) */}
+        <div className={`${css.dockCapsule} ${isDockVisible ? css.dockCapsuleVisible : ''}`}>
           {/* Chat / New Task button */}
           <button
             type="button"
