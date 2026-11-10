@@ -299,3 +299,5 @@ export function apply(ctx: ClientContext): void {
     }
   }, 'ui-sidebar-right: seats and shipped tab type')
 }
+
+export * from './avatar-companion/index.ts'

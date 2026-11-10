@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { ObservableSnapshot } from '@deepseek-ai/dsh-client-store'
 import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { Button, IconDownloadOutlineRegular, IconEllipsisOutlineRegular, IconPaperPlaneOutlineRegular, Menu } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconEllipsisOutlineRegular, useDismissOnOutsidePointer } from '@deepseek-ai/dsh-client-ui-primitives'
+import { AvatarModelMenu } from './avatar-menu/AvatarModelMenu.tsx'
 import { SessionLogDownloadDialog, type SessionLogDownloadDialogProps } from './Dialog.tsx'
 import type { SessionLogDownloadDialogInjected } from './Dialog.tsx'
 import css from './HeaderAction.module.css'
@@ -22,48 +23,39 @@ export interface SessionLogDownloadHeaderInjected extends SessionLogDownloadDial
 export type SessionLogDownloadHeaderProps = SessionLogDownloadDialogProps & InjectFace<SessionLogDownloadHeaderInjected>
 
 /**
- * Render the Session Header menu with download and optional feedback actions.
+ * Render the Session Header menu with 3D AI Avatar selection models and controls.
+ * Replaces the legacy download and feedback items with the 3 DLP3D interactive models.
+ *
  * @param props - Session runtime, download controller, and localized copy.
  * @returns the persistent Header action and Session-scoped dialog.
  */
 export function SessionLogDownloadHeaderAction(props: SessionLogDownloadHeaderProps): ReactNode {
-  const { sessionId, useSessionLogDownload, useFeedbackAvailable, request, openFeedback, t } = props
-  const feedbackAvailable = useFeedbackAvailable(value => value)
-  const entry = useSessionLogDownload(state => state.bySession[String(sessionId)])
-  const busy = entry?.status === 'downloading'
+  const { sessionId } = props
   const [open, setOpen] = useState(false)
+  const containerRef = useRef<HTMLDivElement | null>(null)
+
+  useDismissOnOutsidePointer(containerRef, open, setOpen)
 
   return (
-    <>
-      <Menu
-        open={open}
-        align="end"
-        dense
-        onClose={() => { setOpen(false) }}
-        items={[
-          { id: 'download', label: t('menu.download'), icon: <IconDownloadOutlineRegular />, disabled: busy },
-          ...feedbackAvailable ? [{ id: 'feedback', label: t('menu.feedback'), icon: <IconPaperPlaneOutlineRegular /> }] : [],
-        ]}
-        onSelect={(id) => {
-          setOpen(false)
-          if (id === 'feedback') openFeedback(sessionId)
-          else void request(sessionId)
-        }}
-        anchor={(
-          <Button
-            size="sm"
-            className={css.moreButton}
-            aria-label={t('header.more')}
-            aria-haspopup="menu"
-            aria-expanded={open}
-            aria-busy={busy}
-            onClick={() => { setOpen(value => !value) }}
-          >
-            <IconEllipsisOutlineRegular />
-          </Button>
-        )}
-      />
+    <div ref={containerRef} className={css.container}>
+      <Button
+        size="sm"
+        className={css.moreButton}
+        aria-label="3D AI Avatars"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => { setOpen(value => !value) }}
+      >
+        <IconEllipsisOutlineRegular />
+      </Button>
+
+      {open && (
+        <div className={css.dropdown}>
+          <AvatarModelMenu sessionId={sessionId} onClose={() => { setOpen(false) }} />
+        </div>
+      )}
+
       <SessionLogDownloadDialog {...props} />
-    </>
+    </div>
   )
 }

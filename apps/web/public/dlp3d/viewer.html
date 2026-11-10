@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Aethroxis DLP3D 3D Avatar Companion</title>
+  <!-- Babylon.js CDN -->
+  <script src="https://cdn.babylonjs.com/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 30%, #151a28 0%, #080b12 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #fff;
+    }
+    #renderCanvas {
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      display: block;
+      outline: none;
+    }
+    #loader {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 11, 18, 0.88);
+      backdrop-filter: blur(8px);
+      z-index: 20;
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+    }
+    #loader.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid rgba(255, 255, 255, 0.15);
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+      margin-bottom: 14px;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .loader-text {
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      color: #e2e8f0;
+      font-weight: 500;
+    }
+    .loader-subtext {
+      font-size: 11px;
+      color: #94a3b8;
+      margin-top: 4px;
+    }
+    /* Dynamic speaking HUD ring */
+    #speakingIndicator {
+      position: absolute;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(99, 102, 241, 0.35);
+      border-radius: 999px;
+      z-index: 10;
+      opacity: 0;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+      pointer-events: none;
+    }
+    #speakingIndicator.active {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-4px);
+    }
+    .sound-bar {
+      width: 3px;
+      height: 12px;
+      background: #818cf8;
+      border-radius: 2px;
+      animation: soundPulse 0.8s ease-in-out infinite alternate;
+    }
+    .sound-bar:nth-child(2) { animation-delay: 0.2s; height: 18px; background: #6366f1; }
+    .sound-bar:nth-child(3) { animation-delay: 0.4s; height: 10px; background: #a5b4fc; }
+    .sound-bar:nth-child(4) { animation-delay: 0.1s; height: 15px; background: #818cf8; }
+    @keyframes soundPulse {
+      0% { transform: scaleY(0.4); }
+      100% { transform: scaleY(1.4); }
+    }
+    .speaking-label {
+      font-size: 11px;
+      color: #c7d2fe;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    /* Camera reset button */
+    #resetCamBtn {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #cbd5e1;
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s;
+      z-index: 10;
+    }
+    #resetCamBtn:hover {
+      background: rgba(30, 41, 59, 0.9);
+      border-color: rgba(99, 102, 241, 0.5);
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="renderCanvas"></canvas>
+
+  <div id="loader">
+    <div class="spinner"></div>
+    <div id="loaderText" class="loader-text">Loading 3D AI Avatar...</div>
+    <div id="loaderSub" class="loader-subtext">Initializing Babylon.js 3D Engine</div>
+  </div>
+
+  <div id="speakingIndicator">
+    <div class="sound-bar"></div>
+    <div class="sound-bar"></div>
+    <div class="sound-bar"></div>
+    <div class="sound-bar"></div>
+    <span class="speaking-label">AI Speaking</span>
+  </div>
+
+  <button id="resetCamBtn" title="Reset Camera View">⟲ Reset View</button>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("renderCanvas");
+      const loader = document.getElementById("loader");
+      const loaderText = document.getElementById("loaderText");
+      const loaderSub = document.getElementById("loaderSub");
+      const speakingIndicator = document.getElementById("speakingIndicator");
+      const resetCamBtn = document.getElementById("resetCamBtn");
+
+      // Model Registry
+      const MODELS = {
+        character1: {
+          id: "character1",
+          name: "KQ-Avatar (Dark Gothic)",
+          glb: "KQ-default_420.glb",
+          transitionFrame: 420,
+          hdr: "/dlp3d/hdr/hdr-cyber_black.png",
+          scale: 0.85,
+          yOffset: 0
+        },
+        character2: {
+          id: "character2",
+          name: "Ani-Avatar (Cyber Anime)",
+          glb: "Ani-default_481.glb",
+          transitionFrame: 481,
+          hdr: "/dlp3d/hdr/hdr-street.jpg",
+          scale: 0.85,
+          yOffset: 0
+        },
+        character3: {
+          id: "character3",
+          name: "HT-Avatar (Sci-Fi Holo)",
+          glb: "HT-default_214.glb",
+          transitionFrame: 214,
+          hdr: "/dlp3d/hdr/hdr-seabed.jpg",
+          scale: 0.85,
+          yOffset: 0
+        }
+      };
+
+      let engine = null;
+      let scene = null;
+      let camera = null;
+      let currentRoot = null;
+      let currentAnim = null;
+      let currentModelId = "character1";
+      let isSpeaking = false;
+      let speakingTimer = null;
+
+      // Extract model param from query string if available
+      const urlParams = new URLSearchParams(window.location.search);
+      const queryModel = urlParams.get("model");
+      if (queryModel && MODELS[queryModel]) {
+        currentModelId = queryModel;
+      }
+
+      function showLoader(text, sub) {
+        loader.classList.remove("hidden");
+        if (text) loaderText.textContent = text;
+        if (sub) loaderSub.textContent = sub;
+      }
+
+      function hideLoader() {
+        loader.classList.add("hidden");
+      }
+
+      function initBabylon() {
+        if (typeof BABYLON === "undefined") {
+          loaderText.textContent = "Loading 3D Engine...";
+          setTimeout(initBabylon, 100);
+          return;
+        }
+
+        try {
+          engine = new BABYLON.Engine(canvas, true, {
+            preserveDrawingBuffer: true,
+            stencil: true,
+            antialias: true
+          });
+          engine.hideLoadingUI();
+
+          scene = new BABYLON.Scene(engine);
+          scene.useRightHandedSystem = true;
+          scene.clearColor = new BABYLON.Color4(0.04, 0.06, 0.1, 1.0);
+
+          // ArcRotate Camera Setup matching dlp3d.ai
+          camera = new BABYLON.ArcRotateCamera(
+            "camera",
+            BABYLON.Tools.ToRadians(90),
+            BABYLON.Tools.ToRadians(85),
+            2.7,
+            new BABYLON.Vector3(0, 0.82, 0),
+            scene
+          );
+          camera.attachControl(canvas, true);
+          camera.fov = BABYLON.Tools.ToRadians(45);
+          camera.lowerRadiusLimit = 1.0;
+          camera.upperRadiusLimit = 4.5;
+          camera.wheelPrecision = 120;
+          camera.inertia = 0.88;
+          camera.panningSensibility = 2000;
+          camera.useBouncingBehavior = false;
+          camera.upperBetaLimit = BABYLON.Tools.ToRadians(95);
+          camera.lowerBetaLimit = BABYLON.Tools.ToRadians(70);
+
+          // Balanced Lighting for anime / PBR characters
+          const hemiLight = new BABYLON.HemisphericLight(
+            "hemiLight",
+            new BABYLON.Vector3(0, 1, 0),
+            scene
+          );
+          hemiLight.intensity = 0.85;
+          hemiLight.groundColor = new BABYLON.Color3(0.5, 0.5, 0.6);
+
+          const keyLight = new BABYLON.DirectionalLight(
+            "keyLight",
+            new BABYLON.Vector3(-0.6, -1.2, 0.8),
+            scene
+          );
+          keyLight.intensity = 0.65;
+          keyLight.diffuse = new BABYLON.Color3(1, 0.96, 0.9);
+
+          const rimLight = new BABYLON.DirectionalLight(
+            "rimLight",
+            new BABYLON.Vector3(0.8, 1, -1),
+            scene
+          );
+          rimLight.intensity = 0.45;
+          rimLight.diffuse = new BABYLON.Color3(0.6, 0.8, 1);
+
+          // Subtle floating particle ambiance
+          createAmbianceParticles();
+
+          // Render loop
+          engine.runRenderLoop(() => {
+            scene.render();
+          });
+
+          // Resize handler
+          window.addEventListener("resize", () => {
+            engine.resize();
+          });
+
+          // Camera reset
+          resetCamBtn.addEventListener("click", resetCamera);
+
+          // Load requested model
+          loadModel(currentModelId);
+
+          // Post ready message to parent
+          notifyParent({ type: "DLP3D_READY" });
+        } catch (err) {
+          console.error("Babylon initialization error:", err);
+          showLoader("3D Engine error: " + err.message, "Please refresh or check WebGL support");
+        }
+      }
+
+      function createAmbianceParticles() {
+        try {
+          const particles = new BABYLON.ParticleSystem("ambient", 120, scene);
+          const pTex = new BABYLON.Texture(
+            "https://dlp3d-ai.github.io/dlp3d.ai/img/particle_circle.png.png",
+            scene,
+            false,
+            true,
+            undefined,
+            undefined,
+            () => {}
+          );
+          particles.particleTexture = pTex;
+          particles.createBoxEmitter(
+            new BABYLON.Vector3(0, 1, 0),
+            new BABYLON.Vector3(0, -0.2, 0),
+            new BABYLON.Vector3(-2, 0, -2),
+            new BABYLON.Vector3(2, 2.5, 2)
+          );
+          particles.color1 = new BABYLON.Color4(0.4, 0.6, 1, 0.6);
+          particles.color2 = new BABYLON.Color4(0.8, 0.4, 1, 0.6);
+          particles.colorDead = new BABYLON.Color4(0.1, 0.1, 0.3, 0);
+          particles.minSize = 0.015;
+          particles.maxSize = 0.045;
+          particles.minLifeTime = 4;
+          particles.maxLifeTime = 8;
+          particles.emitRate = 18;
+          particles.minEmitPower = 0.05;
+          particles.maxEmitPower = 0.2;
+          particles.updateSpeed = 0.01;
+          particles.start();
+        } catch (e) {
+          // Non-critical ambiance
+        }
+      }
+
+      function resetCamera() {
+        if (!camera) return;
+        camera.alpha = BABYLON.Tools.ToRadians(90);
+        camera.beta = BABYLON.Tools.ToRadians(85);
+        camera.radius = 2.7;
+        camera.setTarget(new BABYLON.Vector3(0, 0.82, 0));
+      }
+
+      async function loadModel(modelId) {
+        const spec = MODELS[modelId] || MODELS.character1;
+        currentModelId = spec.id;
+        showLoader(`Loading ${spec.name}...`, "Streaming 3D GLB & Animations");
+
+        // Cleanup existing model
+        if (currentAnim) {
+          try {
+            currentAnim.stop();
+            currentAnim.dispose();
+          } catch (e) {}
+          currentAnim = null;
+        }
+        if (currentRoot) {
+          try {
+            currentRoot.dispose();
+          } catch (e) {}
+          currentRoot = null;
+        }
+
+        // Setup HDR environment if available
+        if (spec.hdr) {
+          try {
+            const hdrTexture = new BABYLON.EquiRectangularCubeTexture(spec.hdr, scene, 1024);
+            scene.environmentTexture = hdrTexture;
+            scene.environmentIntensity = 0.85;
+          } catch (e) {
+            console.warn("HDR texture error:", e);
+          }
+        }
+
+        // Try local path first, fallback to remote CDN
+        const candidatePaths = [
+          "/dlp3d/characters/",
+          "https://dlp3d-ai.github.io/dlp3d.ai/characters/"
+        ];
+
+        let loaded = false;
+        let lastErr = null;
+
+        for (const basePath of candidatePaths) {
+          try {
+            const result = await BABYLON.SceneLoader.ImportMeshAsync(
+              "",
+              basePath,
+              spec.glb,
+              scene
+            );
+
+            const root = new BABYLON.TransformNode("characterRoot", scene);
+            result.meshes.forEach(mesh => {
+              if (mesh && !mesh.parent) {
+                mesh.parent = root;
+              }
+            });
+            currentRoot = root;
+
+            const primaryMesh = result.meshes[0];
+            if (primaryMesh) {
+              primaryMesh.position = BABYLON.Vector3.Zero();
+              const s = spec.scale || 0.85;
+              primaryMesh.scaling = new BABYLON.Vector3(s, s, s);
+              primaryMesh.position.y = spec.yOffset || 0;
+            }
+
+            // Setup Entrance + Idle Animation Loop
+            if (result.animationGroups && result.animationGroups.length > 0) {
+              const anim = result.animationGroups[0];
+              const totalFrames = anim.to;
+              const transitionFrame = spec.transitionFrame || Math.floor(totalFrames * 0.4);
+
+              anim.play(false);
+              anim.setWeightForAllAnimatables(1);
+              anim.to = transitionFrame;
+
+              const onEntranceEnd = () => {
+                anim.onAnimationGroupEndObservable.removeCallback(onEntranceEnd);
+                anim.from = transitionFrame;
+                anim.to = totalFrames;
+                anim.play(true); // Loop idle
+              };
+              anim.onAnimationGroupEndObservable.add(onEntranceEnd);
+              currentAnim = anim;
+            }
+
+            loaded = true;
+            hideLoader();
+            notifyParent({ type: "MODEL_LOADED", modelId: spec.id });
+            break;
+          } catch (err) {
+            lastErr = err;
+            console.warn(`Failed loading from ${basePath}${spec.glb}:`, err);
+          }
+        }
+
+        if (!loaded) {
+          showLoader(`Failed to load ${spec.name}`, lastErr?.message || "Check network connection");
+        }
+      }
+
+      function setSpeaking(speaking, durationMs) {
+        isSpeaking = !!speaking;
+        if (isSpeaking) {
+          speakingIndicator.classList.add("active");
+          if (speakingTimer) clearTimeout(speakingTimer);
+          if (durationMs && durationMs > 0) {
+            speakingTimer = setTimeout(() => {
+              setSpeaking(false);
+            }, durationMs);
+          }
+        } else {
+          speakingIndicator.classList.remove("active");
+          if (speakingTimer) {
+            clearTimeout(speakingTimer);
+            speakingTimer = null;
+          }
+        }
+      }
+
+      function notifyParent(data) {
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage(data, "*");
+        }
+      }
+
+      // Handle messages from host React panel
+      window.addEventListener("message", (e) => {
+        const msg = e.data;
+        if (!msg || typeof msg !== "object") return;
+
+        switch (msg.type) {
+          case "SET_MODEL":
+            if (msg.modelId && MODELS[msg.modelId] && msg.modelId !== currentModelId) {
+              loadModel(msg.modelId);
+            }
+            break;
+
+          case "SPEAK_START":
+            setSpeaking(true, msg.durationMs);
+            break;
+
+          case "SPEAK_STOP":
+            setSpeaking(false);
+            break;
+
+          case "RESET_CAMERA":
+            resetCamera();
+            break;
+        }
+      });
+
+      // Start initialization
+      initBabylon();
+    })();
+  </script>
+</body>
+</html>

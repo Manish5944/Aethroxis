@@ -1,3 +1,9 @@
+.container {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
 /* The shared compact Button owns radius, height, and interaction fills. */
 .moreButton {
   flex: none;
@@ -9,4 +15,23 @@
 .moreButton svg {
   width: 15px;
   height: 15px;
+}
+
+.dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 1000;
+  animation: fadeIn 0.15s ease-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
