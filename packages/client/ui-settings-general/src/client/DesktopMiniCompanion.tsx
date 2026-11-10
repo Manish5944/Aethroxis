@@ -24,6 +24,14 @@ interface MiniStatusEventDetail {
   readonly promptError?: string | null
 }
 
+interface DocumentPictureInPicture {
+  requestWindow(options: { width: number; height: number }): Promise<Window>
+}
+
+type WindowWithPiP = Window & {
+  documentPictureInPicture?: DocumentPictureInPicture
+}
+
 export type MiniPetModelId =
   | 'character1'
   | 'character2'
@@ -216,6 +224,36 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     }
   }
 
+  const handlePopoutToDesktop = async () => {
+    setIsPlusMenuOpen(false)
+    if (typeof window !== 'undefined') {
+      const pipHost = window as WindowWithPiP
+      if (pipHost.documentPictureInPicture && typeof pipHost.documentPictureInPicture.requestWindow === 'function') {
+        try {
+          const pipWin = await pipHost.documentPictureInPicture.requestWindow({
+            width: 240,
+            height: 320,
+          })
+          const iframe = pipWin.document.createElement('iframe')
+          iframe.src = `/dlp3d/viewer.html?model=${activeModelId}&mode=companion`
+          iframe.style.width = '100%'
+          iframe.style.height = '100%'
+          iframe.style.border = 'none'
+          pipWin.document.body.style.margin = '0'
+          pipWin.document.body.style.overflow = 'hidden'
+          pipWin.document.body.style.background = 'transparent'
+          pipWin.document.body.appendChild(iframe)
+          return
+        } catch {}
+      }
+      window.open(
+        `/dlp3d/viewer.html?model=${activeModelId}&mode=companion&standalone=1`,
+        'MiniPetCompanion',
+        'width=240,height=320,menubar=no,toolbar=no,location=no,status=no,resizable=no',
+      )
+    }
+  }
+
   const handleFilePicked = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
     if (files && files.length > 0) {
@@ -290,6 +328,20 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
 
           <div className={css.dockDivider} />
 
+          {/* Voice Waveform button (display only, non-clickable as requested) */}
+          <div
+            className={css.voiceButtonDisplay}
+            title="Voice mode"
+            aria-label="Voice mode"
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+              <rect x="2" y="5" width="2" height="6" rx="1" />
+              <rect x="6" y="2" width="2" height="12" rx="1" />
+              <rect x="10" y="4" width="2" height="8" rx="1" />
+              <rect x="14" y="6" width="2" height="4" rx="1" />
+            </svg>
+          </div>
+
           {/* Arrow / Notification Bell button (Image 1 & Image 4) */}
           <button
             type="button"
@@ -347,6 +399,14 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
                 <button type="button" className={css.plusMenuItem} onClick={() => { handleAttachOption('@session') }}>
                   <span>💬</span>
                   <span>Reference session (@)</span>
+                </button>
+                <button
+                  type="button"
+                  className={css.plusMenuItem}
+                  onClick={() => { void handlePopoutToDesktop() }}
+                >
+                  <span>🪟</span>
+                  <span>Pop out to PC Desktop</span>
                 </button>
               </div>
             )}

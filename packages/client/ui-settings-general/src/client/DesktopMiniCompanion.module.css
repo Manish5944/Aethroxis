@@ -153,6 +153,23 @@
   background: #e2e8f0;
 }
 
+/* Voice Call Waveform Button (Display only, non-clickable) */
+.voiceButtonDisplay {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: #475569;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+  opacity: 0.85;
+  user-select: none;
+  pointer-events: none;
+}
+
 /* Badge for Notification Bell */
 .notificationBadge {
   position: absolute;
