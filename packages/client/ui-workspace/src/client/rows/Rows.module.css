@@ -368,7 +368,7 @@
   bottom: -7px;
 }
 
-/* Hover-card body (figma 169:16903): dark surface, fixed colors both themes. */
+/* Hover-card body: adapts to light/dark themes. */
 .hoverContent {
   display: flex;
   flex-direction: column;
@@ -378,21 +378,21 @@
 .hoverTitle {
   font-size: 14px;
   line-height: 20px;
-  color: #FFFFFF;
+  color: var(--dsw-alias-label-primary, #1d1d1f);
   overflow-wrap: break-word;
 }
 
 .hoverPath {
   font-size: 12px;
   line-height: 16px;
-  color: #CFD3D6;
+  color: var(--dsw-alias-label-secondary, #6e6e73);
   word-break: break-all;
 }
 
 .hoverTime {
   font-size: 12px;
   line-height: 16px;
-  color: #CFD3D6;
+  color: var(--dsw-alias-label-tertiary, #86868b);
 }
 
 .hoverStatus {
@@ -401,6 +401,22 @@
   gap: 8px;
   font-size: 12px;
   line-height: 20px;
+  color: var(--dsw-alias-label-secondary, #6e6e73);
+}
+
+:global(body[data-ds-dark-theme]) .hoverTitle {
+  color: #FFFFFF;
+}
+
+:global(body[data-ds-dark-theme]) .hoverPath {
+  color: #CFD3D6;
+}
+
+:global(body[data-ds-dark-theme]) .hoverTime {
+  color: #CFD3D6;
+}
+
+:global(body[data-ds-dark-theme]) .hoverStatus {
   color: #ADB2B8;
 }
 

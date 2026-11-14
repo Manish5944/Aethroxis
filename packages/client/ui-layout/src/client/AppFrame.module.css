@@ -274,6 +274,7 @@
   position: relative;
   min-width: 0;
   overflow: visible;
+  background: var(--dsw-alias-bg-base);
 }
 
 .bottomRow {

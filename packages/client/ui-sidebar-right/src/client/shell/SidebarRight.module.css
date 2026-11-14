@@ -174,14 +174,14 @@
   overflow: hidden;
 }
 
-/* Right sidebar dark mode styles */
+/* Right sidebar dark mode styles matching base app background */
 :global(body[data-ds-dark-theme]) .panel :global([data-dockkit-host='dock']),
 :global(body[data-ds-dark-theme]) .panel :global([data-dockkit-pane]),
 :global(body[data-ds-dark-theme]) .panel :global([data-dockkit-empty]),
 :global(body[data-ds-dark-theme]) .panel :global([data-dockkit-strip]),
 :global(body[data-ds-dark-theme]) .panelBody,
 :global(body[data-ds-dark-theme]) .tabBody {
-  background: #111218 !important;
+  background: var(--dsw-alias-bg-base) !important;
   color: #f8fafc !important;
 }
 

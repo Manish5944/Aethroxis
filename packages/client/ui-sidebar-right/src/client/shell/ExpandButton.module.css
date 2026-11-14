@@ -2,13 +2,22 @@
 .button {
   flex: none;
   width: 28px;
+  height: 28px;
   padding: 0;
-  color: var(--dsw-alias-label-secondary);
+  color: var(--dsw-alias-label-primary);
+  opacity: 0.85;
+  transition: opacity 150ms ease, color 150ms ease, background-color 150ms ease;
+}
+
+.button:hover {
+  opacity: 1;
+  color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-interactive-bg-hover);
 }
 
 .button svg {
-  width: 15px;
-  height: 15px;
+  width: 16px;
+  height: 16px;
 }
 
 /* The left sidebar's panel icon, mirrored: the divider moves to the right side. */

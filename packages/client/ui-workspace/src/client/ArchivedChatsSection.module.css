@@ -1,9 +1,28 @@
 .section {
+  --dsh-color-surface-base: var(--dsw-alias-bg-layer-1, #ffffff);
+  --dsh-color-surface-elevated: var(--dsw-alias-bg-layer-2, #ffffff);
+  --dsh-color-surface-subtle: var(--dsw-alias-button-neutral-fill, #f3f4f6);
+  --dsh-color-surface-hover: var(--dsw-alias-interactive-bg-hover, #e5e7eb);
+  --dsh-color-border-subtle: var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.1));
+  --dsh-color-border-base: var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.2));
+  --dsh-color-text-primary: var(--dsw-alias-label-primary, #111827);
+  --dsh-color-text-muted: var(--dsw-alias-label-secondary, #6b7280);
   display: flex;
   flex-direction: column;
   width: 100%;
   box-sizing: border-box;
   padding: 4px 0 32px;
+}
+
+:global(body[data-ds-dark-theme]) .section {
+  --dsh-color-surface-base: var(--dsw-alias-bg-layer-1, #1a1a1e);
+  --dsh-color-surface-elevated: var(--dsw-alias-bg-layer-2, #242429);
+  --dsh-color-surface-subtle: rgba(255, 255, 255, 0.06);
+  --dsh-color-surface-hover: rgba(255, 255, 255, 0.1);
+  --dsh-color-border-subtle: rgba(255, 255, 255, 0.1);
+  --dsh-color-border-base: rgba(255, 255, 255, 0.18);
+  --dsh-color-text-primary: var(--dsw-alias-label-primary, #f3f4f6);
+  --dsh-color-text-muted: var(--dsw-alias-label-secondary, #9ca3af);
 }
 
 .headerRow {
@@ -378,4 +397,97 @@
 .archiveActionBtn:hover {
   background: var(--dsh-color-surface-hover, #f3f4f6);
   border-color: var(--dsh-color-border-base, rgba(0, 0, 0, 0.25));
+}
+
+:global(body[data-ds-dark-theme]) .heading {
+  color: #f3f4f6;
+}
+
+:global(body[data-ds-dark-theme]) .searchInput {
+  background: var(--dsw-alias-bg-layer-1, #1a1a1e);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f3f4f6;
+}
+
+:global(body[data-ds-dark-theme]) .dropdownTrigger {
+  background: var(--dsw-alias-bg-layer-1, #1a1a1e);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f3f4f6;
+}
+
+:global(body[data-ds-dark-theme]) .dropdownTrigger:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:global(body[data-ds-dark-theme]) .dropdownMenu {
+  background: var(--dsw-alias-bg-layer-2, #242429);
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+:global(body[data-ds-dark-theme]) .menuItem {
+  color: #f3f4f6;
+}
+
+:global(body[data-ds-dark-theme]) .menuItem:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:global(body[data-ds-dark-theme]) .menuItemCheck {
+  color: #f3f4f6;
+}
+
+:global(body[data-ds-dark-theme]) .menuDivider {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+:global(body[data-ds-dark-theme]) .cardContainer {
+  background: var(--dsw-alias-bg-layer-1, #1a1a1e);
+  border-color: rgba(255, 255, 255, 0.1);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+:global(body[data-ds-dark-theme]) .chatRow {
+  border-bottom-color: rgba(255, 255, 255, 0.07);
+}
+
+:global(body[data-ds-dark-theme]) .chatRow:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+:global(body[data-ds-dark-theme]) .chatTitle,
+:global(body[data-ds-dark-theme]) .chatTitleBtn,
+:global(body[data-ds-dark-theme]) .emptyTitle {
+  color: #f3f4f6;
+}
+
+:global(body[data-ds-dark-theme]) .chatMeta,
+:global(body[data-ds-dark-theme]) .emptyDesc {
+  color: #9ca3af;
+}
+
+:global(body[data-ds-dark-theme]) .archiveActionBtn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f3f4f6;
+}
+
+:global(body[data-ds-dark-theme]) .archiveActionBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+:global(body[data-ds-dark-theme]) .unarchiveBtn {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.12);
+  color: #f3f4f6;
+}
+
+:global(body[data-ds-dark-theme]) .unarchiveBtn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+:global(body[data-ds-dark-theme]) .archiveBadgeArchived {
+  background: rgba(255, 255, 255, 0.1);
+  color: #9ca3af;
 }
