@@ -37,7 +37,7 @@ describe('OmniSearchModal', () => {
     expect(container.firstChild).toBeNull()
   })
 
-  it('renders actions by default and runs New chat', () => {
+  it('renders all by default and runs New chat', () => {
     const startSession = vi.fn()
     const onClose = vi.fn()
 
@@ -49,7 +49,7 @@ describe('OmniSearchModal', () => {
       />,
     )
 
-    expect(screen.getByPlaceholderText('Search actions')).toBeTruthy()
+    expect(screen.getByPlaceholderText('Search actions, chats...')).toBeTruthy()
     expect(screen.getByText('Quick actions')).toBeTruthy()
     expect(screen.getByText('New chat')).toBeTruthy()
     expect(screen.getByText('Open folder')).toBeTruthy()

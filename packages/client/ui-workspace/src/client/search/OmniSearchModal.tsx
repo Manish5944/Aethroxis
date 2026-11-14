@@ -110,7 +110,7 @@ export function OmniSearchModal({
   listDirectory,
   sessions,
 }: OmniSearchModalProps): ReactNode {
-  const [activeTab, setActiveTab] = useState<OmniTab>('actions')
+  const [activeTab, setActiveTab] = useState<OmniTab>('all')
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
 
@@ -132,6 +132,7 @@ export function OmniSearchModal({
   // Reset state on open
   useEffect(() => {
     if (open) {
+      setActiveTab('all')
       setQuery('')
       setSelectedIndex(0)
       setShowFolderDropdown(false)
