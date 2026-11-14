@@ -154,24 +154,22 @@ function SidebarSettingsNav({
         </button>
       </div>
       {wide && (
-        <div
-          className={css.sidebarSearchWrap}
-          onClick={() => {
-            window.dispatchEvent(new CustomEvent('dsh:open-omni-search'))
-          }}
-        >
+        <div className={css.sidebarSearchWrap}>
           <span className={css.searchIcon} aria-hidden="true">
-            <IconSearchOutlineRegular size={20} />
+            <IconSearchOutlineRegular size={16} />
           </span>
           <input
             type="text"
             className={css.sidebarSearchField}
             value={search}
-            onClick={(e) => {
-              e.stopPropagation()
-              window.dispatchEvent(new CustomEvent('dsh:open-omni-search'))
-            }}
             onChange={(e) => { setSearch(e.target.value) }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && filteredRows[0]) {
+                onSelect(filteredRows[0].id)
+              } else if (e.key === 'Escape') {
+                setSearch('')
+              }
+            }}
             placeholder={t('search')}
             aria-label={t('search')}
           />

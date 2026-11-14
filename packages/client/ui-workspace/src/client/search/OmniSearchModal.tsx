@@ -55,28 +55,6 @@ function IconArrowUp({ size = 16 }: { readonly size?: number }): ReactNode {
 
 /** Document file icon for regular files */
 
-/** Worktrees branching icon matching settings navigation */
-function IconWorktrees({ size = 18 }: { readonly size?: number | undefined }): ReactNode {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M2.5 9.2h3c1.5 0 3.2-1.2 6-4.7" />
-      <path d="M7.5 4.5h4v4" />
-      <path d="M8 10.5l3.5 3.5" />
-      <path d="M11.5 10.5v3.5h-3.5" />
-    </svg>
-  )
-}
-
 function IconFileDocument({ size = 16 }: { readonly size?: number }): ReactNode {
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -379,24 +357,6 @@ export function OmniSearchModal({
       run: () => {
         onClose()
         openSettingsSection?.('plugin-manager')
-      },
-    },
-    {
-      id: 'storage',
-      label: 'Storage',
-      icon: <IconFolderCloseRegular size={18} />,
-      run: () => {
-        onClose()
-        openSettingsSection?.('storage')
-      },
-    },
-    {
-      id: 'worktrees',
-      label: 'Worktrees',
-      icon: <IconWorktrees size={18} />,
-      run: () => {
-        onClose()
-        openSettingsSection?.('worktrees')
       },
     },
   ], [onClose, openSettingsSection])

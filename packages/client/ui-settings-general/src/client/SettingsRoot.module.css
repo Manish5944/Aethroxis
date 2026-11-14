@@ -301,20 +301,21 @@
   flex: none;
   display: flex;
   align-items: center;
-  gap: 0;
-  height: 38px;
-  padding: 0 8px 0 4px;
-  margin: 0 0 8px;
+  gap: 4px;
+  height: 32px;
+  padding: 0 8px 0 8px;
+  margin: 0 0 10px;
   box-sizing: border-box;
-  border: none;
-  border-radius: var(--dsw-radius-md);
+  border: 1px solid transparent;
+  border-radius: 9999px;
   background: var(--dsw-alias-button-neutral-fill);
   color: var(--dsw-alias-label-primary);
-  font-size: 14px;
+  font-size: 13px;
   overflow: hidden;
   transition:
     background-color 180ms var(--ds-ease-in-out),
-    border-color 180ms var(--ds-ease-in-out);
+    border-color 180ms var(--ds-ease-in-out),
+    box-shadow 180ms var(--ds-ease-in-out);
 }
 
 .sidebarSearchWrap:hover {
@@ -322,9 +323,10 @@
 }
 
 .sidebarSearchWrap:focus-within {
-  background: transparent;
-  border: 0.5px solid var(--dsw-alias-border-l4);
-  color: var(--dsw-alias-label-caption);
+  background: var(--dsw-alias-bg-panel, #ffffff);
+  border-color: var(--dsw-alias-border-l4);
+  color: var(--dsw-alias-label-primary);
+  box-shadow: 0 0 0 1px var(--dsw-alias-border-l4);
 }
 
 .searchIcon {
@@ -332,8 +334,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 20px;
+  height: 20px;
   color: var(--dsw-alias-label-secondary);
 }
 
@@ -345,8 +347,8 @@
   outline: none;
   background: transparent;
   font-family: inherit;
-  font-size: 13px;
-  line-height: 18px;
+  font-size: 12.5px;
+  line-height: 16px;
   color: var(--dsw-alias-label-primary);
 }
 
@@ -359,10 +361,10 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   border: none;
-  border-radius: var(--dsw-radius-sm);
+  border-radius: 9999px;
   padding: 0;
   background: transparent;
   cursor: pointer;
