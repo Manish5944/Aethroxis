@@ -90,6 +90,18 @@ function tailData(context: ConversationNodeContext<TurnTailState>): TurnTailChat
   const tokenUsage = context.start?.event.type === 'turn/start'
     ? deriveTurnTokenUsage(context.matches.map(match => match.event).filter(isSessionEvent))
     : undefined
+  if (typeof window !== 'undefined' && closing !== null) {
+    const text = closing.blocks
+      .filter(b => b.kind === 'text')
+      .map(b => (b as { text: string }).text)
+      .join('\n')
+      .trim()
+    if (text) {
+      window.dispatchEvent(new CustomEvent('aethroxis:turn-completed', {
+        detail: { text, turn: end.event.data.turn },
+      }))
+    }
+  }
   return {
     turn: end.event.data.turn,
     seq: end.event.seq,

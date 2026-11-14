@@ -38,9 +38,11 @@ import {
   IconDataOutlineRegular, IconWarningOutlineRegular, Input, rankByName, StateDot, Toast,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { ModelCatalogModel } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { ModelLabelOwner, ModelSelectInjected } from './slots.ts'
 import css from './ModelSelect.module.css'
-import { orderModelProviders } from './provider-order.ts'
+import { ManageModelsModal } from './ManageModelsModal.tsx'
+import { loadDisabledModelIds, saveDisabledModelIds } from './model-visibility.ts'
 
 /** Which pane the dropdown shows: the two-row root or one drilled-in list. */
 type Pane = 'root' | 'model' | 'effort'
@@ -51,6 +53,23 @@ interface EffortChoice {
   effort: string | undefined
   label: string
 }
+
+/** Default high-capability OpenRouter models for Aethroxis Account */
+const BUILTIN_ACCOUNT_OPENROUTER_MODELS: readonly ModelCatalogModel[] = [
+  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA: Nemotron 3.5 Lightning (free)' },
+  { id: 'anthropic/claude-3.5-sonnet', name: 'Anthropic: Claude 3.5 Sonnet' },
+  { id: 'anthropic/claude-3.5-haiku', name: 'Anthropic: Claude 3.5 Haiku' },
+  { id: 'anthropic/claude-3-opus', name: 'Anthropic: Claude 3 Opus' },
+  { id: 'openai/gpt-4o', name: 'OpenAI: GPT-4o' },
+  { id: 'openai/gpt-4o-mini', name: 'OpenAI: GPT-4o Mini' },
+  { id: 'openai/o1', name: 'OpenAI: o1' },
+  { id: 'google/gemini-2.0-flash-001', name: 'Google: Gemini 2.0 Flash' },
+  { id: 'google/gemini-pro-1.5', name: 'Google: Gemini 1.5 Pro' },
+  { id: 'deepseek/deepseek-chat', name: 'DeepSeek: DeepSeek V3 (OpenRouter)' },
+  { id: 'deepseek/deepseek-r1', name: 'DeepSeek: DeepSeek R1 (OpenRouter)' },
+  { id: 'meta-llama/llama-3.3-70b-instruct', name: 'Meta: Llama 3.3 70B' },
+  { id: 'mistralai/mistral-large-2411', name: 'Mistral: Mistral Large' },
+]
 
 /** Unplaced portal card: hidden but laid out at a fixed origin so offsetWidth/offsetHeight are real (Menu primitive's measure pass). */
 const MEASURE_STYLE: CSSProperties = { visibility: 'hidden', left: 0, top: 0 }
@@ -75,6 +94,8 @@ export function ModelSelect(
   const [query, setQuery] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null)
   const [selectionFocus, setSelectionFocus] = useState(false)
+  const [manageModalOpen, setManageModalOpen] = useState(false)
+  const [disabledIds, setDisabledIds] = useState<Set<string>>(() => loadDisabledModelIds())
   // The in-menu error strip serves catalog loads (its Retry re-runs the
   // load); a rejected SELECTION announces through the transient toast
   // instead, so the strip renders only while the latest failure-capable
@@ -91,14 +112,51 @@ export function ModelSelect(
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
   const id = useId()
 
+  const allAvailableModels = useMemo<readonly ModelCatalogModel[]>(() => {
+    const openrouterGroup = state.groups.find(g => g.id === 'openrouter')
+    return openrouterGroup && openrouterGroup.models.length > 0
+      ? openrouterGroup.models
+      : BUILTIN_ACCOUNT_OPENROUTER_MODELS
+  }, [state.groups])
+
   const accountProviderName = t('provider.account')
-  const groups = useMemo(() => orderModelProviders(state.groups).map(group => ({
-    ...group,
-    provider: {
-      id: group.id,
-      name: group.id === 'deepseek-account' ? accountProviderName : group.name,
-    },
-  })), [state.groups, accountProviderName])
+  const groups = useMemo(() => {
+    const rawNonDeepSeek = state.groups.filter(g =>
+      g.id !== 'deepseek' &&
+      g.id !== 'deepseek-official' &&
+      g.id !== 'deepseek-account',
+    )
+    const result = []
+
+    const accountModels = allAvailableModels.filter(m => !disabledIds.has(m.id))
+    const effectiveModels = accountModels.length > 0 ? accountModels : allAvailableModels
+
+    result.push({
+      id: 'openrouter',
+      name: accountProviderName,
+      models: effectiveModels,
+      provider: {
+        id: 'openrouter',
+        name: accountProviderName,
+      },
+    })
+
+    for (const g of rawNonDeepSeek) {
+      if (g.id !== 'openrouter') {
+        const nonDeepSeekModels = g.models.filter(m => !disabledIds.has(m.id))
+        result.push({
+          ...g,
+          models: nonDeepSeekModels.length > 0 ? nonDeepSeekModels : g.models,
+          provider: {
+            id: g.id,
+            name: g.name,
+          },
+        })
+      }
+    }
+
+    return result
+  }, [state.groups, allAvailableModels, disabledIds, accountProviderName])
   const choices = useMemo(() => groups.flatMap(group =>
     group.models.map(model => ({
       group,
@@ -123,8 +181,11 @@ export function ModelSelect(
   const activeModelIndex = Math.min(highlightedIndex ?? Math.max(0, currentVisibleIndex), visibleModels.length - 1)
   const selectedIndex = state.current === null
     ? -1
-    : choices.findIndex(c => c.selection.provider === state.current?.provider && c.selection.model === state.current.model)
-  const currentChoice = choices[selectedIndex]
+    : choices.findIndex(c =>
+      (c.selection.provider === state.current?.provider || (c.selection.provider === 'openrouter' && (state.current?.provider === 'deepseek-account' || state.current?.provider === 'deepseek' || state.current?.provider === 'deepseek-official')))
+        && c.selection.model === state.current.model,
+    )
+  const currentChoice = choices[selectedIndex] ?? (state.current !== null && choices.length > 0 ? choices[0] : undefined)
   const reasoning = currentChoice?.model.reasoning
   const effectiveEffort = state.current?.reasoningEffort ?? reasoning?.defaultEffort
   const effortLabel = currentChoice === undefined
@@ -133,7 +194,7 @@ export function ModelSelect(
       ? state.retainedEffort
       : effectiveEffort === undefined
         ? t('effort.providerDefault')
-        : reasoning.efforts.find(level => level.id === effectiveEffort)?.name ?? effectiveEffort
+        : reasoning.efforts.find((level: { id: string; name: string }) => level.id === effectiveEffort)?.name ?? effectiveEffort
   const effortChoices = useMemo<readonly EffortChoice[]>(() => reasoning === undefined
     ? []
     : [
@@ -520,6 +581,20 @@ export function ModelSelect(
                   <IconChevronRightOutlineRegular className={css.cellChevron} />
                 </button>
               )}
+              <button
+                ref={itemRef()}
+                type="button"
+                role="menuitem"
+                className={css.cell}
+                onClick={() => {
+                  close(true)
+                  setManageModalOpen(true)
+                }}
+              >
+                <span className={css.cellLabel}>{t('menu.manage')}</span>
+                <span className={css.cellValue}>{t('menu.models')}</span>
+                <IconChevronRightOutlineRegular className={css.cellChevron} />
+              </button>
             </>
           )}
 
@@ -672,6 +747,22 @@ export function ModelSelect(
           onDone={() => { setToast(null) }}
         />
       )}
+      <ManageModelsModal
+        open={manageModalOpen}
+        onClose={() => setManageModalOpen(false)}
+        allModels={allAvailableModels}
+        disabledIds={disabledIds}
+        onToggle={(modelId, enabled) => {
+          setDisabledIds((prev) => {
+            const next = new Set(prev)
+            if (enabled) next.delete(modelId)
+            else next.add(modelId)
+            saveDisabledModelIds(next)
+            return next
+          })
+        }}
+        t={t}
+      />
     </div>
   )
 }

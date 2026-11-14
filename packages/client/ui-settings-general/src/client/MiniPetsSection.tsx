@@ -87,6 +87,14 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
     }
   })
 
+  const [isSidebarMode, setIsSidebarMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('dsh.mini-pets.sidebar-mode') === 'true'
+    } catch {
+      return false
+    }
+  })
+
   const [isRefreshing, setIsRefreshing] = useState(false)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
   const [isCustomizeOpen, setIsCustomizeOpen] = useState(false)
@@ -118,7 +126,7 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
         companionWindowRef.current = window.open(
           `/dlp3d/viewer.html?model=${modelId}&mode=companion&scale=${petScale}`,
           'AethroxisMiniPetCompanion',
-          'width=440,height=620,menubar=no,toolbar=no,location=no,status=no',
+          'width=240,height=540,menubar=no,toolbar=no,location=no,status=no',
         )
         try {
           localStorage.setItem('dsh.mini-pets.window-open', 'true')
@@ -152,6 +160,7 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
           setActiveModelId(storedModel)
         }
         setIsMiniVisible(localStorage.getItem('dsh.mini-pets.visible') === 'true')
+        setIsSidebarMode(localStorage.getItem('dsh.mini-pets.sidebar-mode') === 'true')
         const s = localStorage.getItem('dsh.mini-pets.scale')
         if (s) {
           const parsed = parseFloat(s)
@@ -211,8 +220,37 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
     handleScaleChange(1.0)
   }
 
+  const handleToggleSidebarMode = () => {
+    const nextState = !isSidebarMode
+    setIsSidebarMode(nextState)
+    try {
+      localStorage.setItem('dsh.mini-pets.sidebar-mode', String(nextState))
+      localStorage.setItem('dsh.mini-pets.activeModel', activeModelId)
+      window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
+        detail: { sidebarMode: nextState, model: activeModelId },
+      }))
+      if (nextState) {
+        window.dispatchEvent(new CustomEvent('sidebar.right.toggle-open', { detail: { open: true } }))
+      }
+    } catch {}
+  }
+
   const handleSelectModel = (modelId: MiniPetModelId) => {
     setActiveModelId(modelId)
+    try {
+      localStorage.setItem('dsh.mini-pets.activeModel', modelId)
+    } catch {}
+
+    if (isSidebarMode) {
+      try {
+        window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
+          detail: { sidebarMode: true, model: modelId },
+        }))
+        window.dispatchEvent(new CustomEvent('sidebar.right.toggle-open', { detail: { open: true } }))
+      } catch {}
+      return
+    }
+
     setIsMiniVisible(true)
     if (companionWindowRef.current && !companionWindowRef.current.closed) {
       companionWindowRef.current.postMessage({ type: 'SET_MODEL', modelId }, '*')
@@ -221,7 +259,6 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
       openDesktopWindow(modelId)
     }
     try {
-      localStorage.setItem('dsh.mini-pets.activeModel', modelId)
       localStorage.setItem('dsh.mini-pets.visible', 'true')
       localStorage.setItem('dsh.mini-pets.window-open', 'true')
       window.dispatchEvent(new CustomEvent('dsh:mini-pets-changed', {
@@ -317,6 +354,16 @@ export function MiniPetsSection({ t }: MiniPetsSectionProps) {
             title={t('miniPets.customize')}
           >
             {t('miniPets.customize')}
+          </button>
+
+          {/* Select Sidebar Button */}
+          <button
+            type="button"
+            className={`${css.actionPillBtn} ${isSidebarMode ? css.actionPillBtnActive : ''}`}
+            onClick={handleToggleSidebarMode}
+            title={t('miniPets.selectSidebar')}
+          >
+            {isSidebarMode ? t('miniPets.selectSidebarActive') : t('miniPets.selectSidebar')}
           </button>
         </div>
       </div>

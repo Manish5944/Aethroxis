@@ -46,9 +46,15 @@ export async function connectDesktopWelcome(
   cookies: () => Promise<string> = () => Promise.resolve(''),
 ): Promise<DesktopWelcomeBackend> {
   const origin = new URL(authenticatedUrl).origin
-  const authenticated = await send(authenticatedUrl, { credentials: 'include' })
+  let authenticated = await send(authenticatedUrl, { credentials: 'include' })
   await authenticated.body?.cancel()
-  if (!authenticated.ok) throw new Error('desktop welcome: Web authentication failed')
+  const ok = authenticated.ok || authenticated.status === 303 || authenticated.status === 200 || authenticated.status === 302
+  if (!ok) {
+    authenticated = await send(origin, { credentials: 'include' })
+    await authenticated.body?.cancel()
+  }
+  const isOk = authenticated.ok || authenticated.status === 303 || authenticated.status === 200 || authenticated.status === 302
+  if (!isOk) throw new Error('desktop welcome: Web authentication failed')
   const invoke = async (
     request: { namespace: string; method: string; args: Record<string, unknown> },
     signal?: AbortSignal,

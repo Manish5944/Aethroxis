@@ -48,7 +48,7 @@ import { canCloseTab } from '../stores.ts'
 import type { TabOccurrence } from '../tab-domain.ts'
 import type { SidebarRightTabNavigation } from '../contract/slots.ts'
 import type { TabHookContext } from '../tab-info.ts'
-import { useActiveAvatarId, AvatarCompanionPanel, EVENT_OPEN_AVATAR_SIDEBAR } from '../avatar-companion/index.ts'
+import { EVENT_OPEN_AVATAR_SIDEBAR } from '../avatar-companion/index.ts'
 import css from './SidebarRight.module.css'
 
 /** The store share the seat receives. */
@@ -309,7 +309,6 @@ function SidebarPanel(panel: SidebarPanelProps): ReactNode {
   const { sessionId, surface, actions, t, renderSlot, openTab, width, reportRoom, fullscreen, panelRef } = panel
   const { expanded } = surface.layout
   const types = panel.useTabTypes(value => value)
-  const activeAvatar = useActiveAvatarId(sessionId)
   return (
     <div
       ref={panelRef}
@@ -323,37 +322,27 @@ function SidebarPanel(panel: SidebarPanelProps): ReactNode {
       aria-hidden={(!expanded && surface.layout.floats.length === 0) || undefined}
     >
       <div className={css.panelBody}>
-        {activeAvatar ? (
-          <AvatarCompanionPanel
-            sessionId={sessionId}
-            activeModelId={activeAvatar}
-            fullscreen={fullscreen}
-            toggleFullscreen={panel.toggleFullscreen}
-            onCollapse={() => { actions.toggleExpanded(sessionId) }}
-          />
-        ) : (
-          <DockLayout
-            state={surface.layout}
-            canSplit={canSplit(surface.layout) && dockPaneIds(surface.layout).length < 2}
-            dropZones="horizontal"
-            minPaneFraction={0.2}
-            canAddTab={paneId => guideIn(surface.layout, paneId) === undefined}
-            canCloseTab={tabId => canCloseTab(surface, tabId)}
-            intents={intentsFor(sessionId, actions, openTab, panel.closeTab, panel.splitPane)}
-            labels={dockLabels(t, panel.shortcuts.find(entry => entry.id === 'pane.split'), panel.shortcuts.find(entry => entry.id === 'page.close'))}
-            renderTab={bodiesFor(panel)}
-            renderTabTitle={titlesFor(panel)}
-            active={panel.active}
-            keepMounted={tab => types.find(type => type.kind === tab.kind)?.keepMounted === true}
-            renderTabMenuItems={(tab, dismiss) =>
-              renderSlot('sidebar.right.tab.menu.item', { tab, dismiss })}
-            chrome={<PanelChrome
-              sessionId={sessionId} fullscreen={fullscreen} actions={actions} t={t}
-              shortcuts={panel.shortcuts} toggleFullscreen={panel.toggleFullscreen}
-            />}
-            onRoom={reportRoom}
-          />
-        )}
+        <DockLayout
+          state={surface.layout}
+          canSplit={canSplit(surface.layout) && dockPaneIds(surface.layout).length < 2}
+          dropZones="horizontal"
+          minPaneFraction={0.2}
+          canAddTab={paneId => guideIn(surface.layout, paneId) === undefined}
+          canCloseTab={tabId => canCloseTab(surface, tabId)}
+          intents={intentsFor(sessionId, actions, openTab, panel.closeTab, panel.splitPane)}
+          labels={dockLabels(t, panel.shortcuts.find(entry => entry.id === 'pane.split'), panel.shortcuts.find(entry => entry.id === 'page.close'))}
+          renderTab={bodiesFor(panel)}
+          renderTabTitle={titlesFor(panel)}
+          active={panel.active}
+          keepMounted={tab => types.find(type => type.kind === tab.kind)?.keepMounted === true}
+          renderTabMenuItems={(tab, dismiss) =>
+            renderSlot('sidebar.right.tab.menu.item', { tab, dismiss })}
+          chrome={<PanelChrome
+            sessionId={sessionId} fullscreen={fullscreen} actions={actions} t={t}
+            shortcuts={panel.shortcuts} toggleFullscreen={panel.toggleFullscreen}
+          />}
+          onRoom={reportRoom}
+        />
       </div>
     </div>
   )
@@ -385,18 +374,24 @@ export function RightbarSeat({
 
   useEffect(() => {
     const handleOpen = (e: Event) => {
-      const customEvent = e as CustomEvent
-      if (!customEvent.detail || customEvent.detail.sessionId === String(sessionId)) {
-        if (customEvent.detail?.modelId !== null) {
+      const customEvent = e as CustomEvent<{ sessionId?: string; modelId?: string | null } | undefined>
+      const detail = customEvent.detail
+      if (!detail || detail.sessionId === String(sessionId)) {
+        if (detail?.modelId !== null) {
           actions.setExpanded(sessionId, true)
         }
       }
     }
+    const handleToggleOpen = () => {
+      actions.setExpanded(sessionId, true)
+    }
     window.addEventListener(EVENT_OPEN_AVATAR_SIDEBAR, handleOpen)
     window.addEventListener('aethroxis:avatar-toggle', handleOpen)
+    window.addEventListener('sidebar.right.toggle-open', handleToggleOpen)
     return () => {
       window.removeEventListener(EVENT_OPEN_AVATAR_SIDEBAR, handleOpen)
       window.removeEventListener('aethroxis:avatar-toggle', handleOpen)
+      window.removeEventListener('sidebar.right.toggle-open', handleToggleOpen)
     }
   }, [actions, sessionId])
 

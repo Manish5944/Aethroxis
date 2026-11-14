@@ -167,6 +167,18 @@ function settleMessage(
   event: SessionEvent<'assistant/message'>,
 ): AssistantState {
   const blocks = toAssistantBlocks(event.data.message.content)
+  if (typeof window !== 'undefined') {
+    const text = blocks
+      .filter(b => b.kind === 'text')
+      .map(b => (b as { text: string }).text)
+      .join('\n')
+      .trim()
+    if (text) {
+      window.dispatchEvent(new CustomEvent('aethroxis:assistant-message', {
+        detail: { text, seq: event.seq },
+      }))
+    }
+  }
   return {
     ...state,
     blocks,

@@ -13,6 +13,7 @@ import {
   IconNewChatOutlineRegular,
   IconPlusOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives'
+import { speakVoiceText } from './voice/voiceService.ts'
 import css from './DesktopMiniCompanion.module.css'
 
 export interface DesktopMiniCompanionProps {
@@ -25,6 +26,39 @@ interface MiniStatusEventDetail {
   readonly lastAgentError?: string | null
   readonly openError?: string | null
   readonly noticeError?: string | null
+}
+
+interface IWindowSpeech extends Window {
+  readonly SpeechRecognition?: {
+    new (): ISpeechRecognition
+  }
+  readonly webkitSpeechRecognition?: {
+    new (): ISpeechRecognition
+  }
+}
+
+interface ISpeechRecognitionEvent extends Event {
+  readonly results: {
+    readonly [index: number]: {
+      readonly [index: number]: {
+        readonly transcript: string
+      }
+    }
+    readonly length: number
+  }
+  readonly resultIndex: number
+}
+
+interface ISpeechRecognition extends EventTarget {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  start: () => void
+  stop: () => void
+  abort: () => void
+  onresult: ((event: ISpeechRecognitionEvent) => void) | null
+  onerror: ((event: Event) => void) | null
+  onend: (() => void) | null
 }
 
 export type MiniPetModelId =
@@ -79,7 +113,7 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
 
   const [isChatExpanded, setIsChatExpanded] = useState(false)
   const [promptText, setPromptText] = useState('')
-  const [isPlusMenuOpen, setIsPlusMenuOpen] = useState(false)
+  const [isRecording, setIsRecording] = useState(false)
   const [isNotificationOpen, setIsNotificationOpen] = useState(false)
   const [hasUnreadNotification, setHasUnreadNotification] = useState(false)
   const [hasSentChat, setHasSentChat] = useState<boolean>(() => {
@@ -112,6 +146,14 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     }
   })
 
+  const [isSidebarMode, setIsSidebarMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('dsh.mini-pets.sidebar-mode') === 'true'
+    } catch {
+      return false
+    }
+  })
+
   // Mouse hover state for revealing capsule dock buttons
   const [isHovered, setIsHovered] = useState(false)
 
@@ -122,16 +164,54 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
   const [followUpText, setFollowUpText] = useState('')
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const avatarIframeRef = useRef<HTMLIFrameElement | null>(null)
   const isDraggingRef = useRef(false)
   const dragStartOffsetRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 })
+  const hoverTimeoutRef = useRef<number | null>(null)
+
+  const handleMouseEnter = useCallback(() => {
+    if (hoverTimeoutRef.current !== null) {
+      window.clearTimeout(hoverTimeoutRef.current)
+      hoverTimeoutRef.current = null
+    }
+    setIsHovered(true)
+  }, [])
+
+  const handleMouseLeave = useCallback(() => {
+    if (hoverTimeoutRef.current !== null) {
+      window.clearTimeout(hoverTimeoutRef.current)
+    }
+    hoverTimeoutRef.current = window.setTimeout(() => {
+      setIsHovered(false)
+      hoverTimeoutRef.current = null
+    }, 200)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (hoverTimeoutRef.current !== null) {
+        window.clearTimeout(hoverTimeoutRef.current)
+      }
+    }
+  }, [])
 
   // Listen to external events (Settings changes, hotkey Alt+Win+P)
   useEffect(() => {
     const handleSettingsChange = (e: Event) => {
       try {
-        const customEvent = e as CustomEvent<{ visible?: boolean; model?: MiniPetModelId; scale?: number; windowOpen?: boolean }>
+        type SettingsEventDetail = {
+          visible?: boolean
+          model?: MiniPetModelId
+          scale?: number
+          windowOpen?: boolean
+          sidebarMode?: boolean
+        }
+        const customEvent = e as CustomEvent<SettingsEventDetail>
         if (typeof customEvent.detail.visible === 'boolean') {
           setIsVisible(customEvent.detail.visible)
+        }
+        if (typeof customEvent.detail.sidebarMode === 'boolean') {
+          setIsSidebarMode(customEvent.detail.sidebarMode)
         }
         if (customEvent.detail.model) {
           setActiveModelId(customEvent.detail.model)
@@ -175,7 +255,7 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
         setStatus('thinking')
         setStatusMessage('Thinking & executing task...')
         setHasUnreadNotification(false)
-      } else if (status === 'thinking' && !detail.running) {
+      } else if (status === 'thinking') {
         // Turn ended: check if there is any failure before showing done
         const directError = detail.lastAgentError || detail.openError || detail.noticeError || detail.promptError
 
@@ -213,6 +293,29 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
       window.removeEventListener('aethroxis:session-status', handleSessionStatus)
     }
   }, [status])
+
+  // Listen to assistant messages & completed turns from subagent sessions
+  useEffect(() => {
+    const handleAssistantMsg = (e: Event) => {
+      const detail = (e as CustomEvent<{ text: string }>).detail
+      if (!detail.text) return
+      setStatus('done')
+      const msg = detail.text.trim()
+      setStatusMessage(msg.length > 80 ? `${msg.slice(0, 77)}...` : msg)
+      setFollowUpText(msg)
+      setHasUnreadNotification(true)
+
+      // Speak aloud using Voice & Audio settings and animate mouth
+      speakVoiceText(msg, avatarIframeRef)
+    }
+
+    window.addEventListener('aethroxis:assistant-message', handleAssistantMsg)
+    window.addEventListener('aethroxis:turn-completed', handleAssistantMsg)
+    return () => {
+      window.removeEventListener('aethroxis:assistant-message', handleAssistantMsg)
+      window.removeEventListener('aethroxis:turn-completed', handleAssistantMsg)
+    }
+  }, [])
 
   // Listen to events from the standalone companion window (prompt events, window open/closed)
   useEffect(() => {
@@ -306,7 +409,6 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     setStatusMessage(`Thinking:\n"${trimmed.slice(0, 45)}${trimmed.length > 45 ? '...' : ''}"`)
     setPromptText('')
     setIsChatExpanded(false)
-    setIsPlusMenuOpen(false)
     setIsNotificationOpen(false)
 
     // Dispatch prompt to project's active session composer
@@ -323,24 +425,73 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
     setIsNotificationOpen(false)
   }
 
-  const handleAttachOption = (commandToken: string) => {
-    setIsPlusMenuOpen(false)
-    if (commandToken === 'file') {
-      fileInputRef.current?.click()
-    } else {
-      setPromptText(prev => `${prev ? `${prev} ` : ''}${commandToken} `)
+  const recognitionRef = useRef<ISpeechRecognition | null>(null)
+
+  const handleToggleMic = () => {
+    if (isRecording) {
+      recognitionRef.current?.stop()
+      setIsRecording(false)
+      return
+    }
+
+    const win = (typeof window !== 'undefined' ? window : null) as IWindowSpeech | null
+    const SpeechConstructor = win?.SpeechRecognition || win?.webkitSpeechRecognition
+    if (!SpeechConstructor) {
+      return
+    }
+
+    try {
+      const recognition = new SpeechConstructor()
+      recognition.continuous = false
+      recognition.interimResults = true
+      recognition.lang = typeof navigator !== 'undefined' && navigator.language ? navigator.language : 'hi-IN'
+
+      recognition.onresult = (event: ISpeechRecognitionEvent) => {
+        let transcript = ''
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const alt = event.results[i]?.[0]
+          if (alt?.transcript) {
+            transcript += alt.transcript
+          }
+        }
+        if (transcript) {
+          setPromptText(prev => (prev ? `${prev} ${transcript}` : transcript))
+        }
+      }
+
+      recognition.onend = () => {
+        setIsRecording(false)
+        recognitionRef.current = null
+      }
+
+      recognition.onerror = () => {
+        setIsRecording(false)
+        recognitionRef.current = null
+      }
+
+      recognitionRef.current = recognition
+      setIsRecording(true)
+      setIsChatExpanded(true)
+      recognition.start()
+    } catch {
+      setIsRecording(false)
     }
   }
 
   const handleFilePicked = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files
     if (files && files.length > 0) {
-      const names = Array.from(files).map(f => f.name).join(', ')
-      setPromptText(prev => `${prev ? `${prev} ` : ''}@file ${names} `)
+      const fileArray = Array.from(files)
+      window.dispatchEvent(new CustomEvent('aethroxis:avatar-add-files', {
+        detail: { files: fileArray },
+      }))
+      const names = fileArray.map(f => f.name).join(', ')
+      setPromptText(prev => `${prev ? `${prev} ` : ''}Attached: ${names} `)
     }
+    e.target.value = ''
   }
 
-  if (!isVisible || isWindowOpen || typeof document === 'undefined') return null
+  if (!isVisible || isWindowOpen || isSidebarMode || typeof document === 'undefined') return null
 
   const isDockVisible = isHovered || isChatExpanded || isNotificationOpen
 
@@ -356,8 +507,6 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
       <div
         id="aethroxis-mini-pet-container"
         className={css.floatingContainer}
-        onMouseEnter={() => { setIsHovered(true) }}
-        onMouseLeave={() => { setIsHovered(false) }}
       >
         {/* Hidden File Input for '+' attach file menu */}
         <input
@@ -368,39 +517,44 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
           onChange={handleFilePicked}
         />
 
-        {/* Thought / Status Bubble (Image 3) */}
-        {(status === 'thinking' || status === 'error' || status === 'done') && (
-          <div
-            className={`${css.thoughtBubble} ${
-              status === 'thinking' ? css.thoughtBubbleThinking : status === 'error' ? css.thoughtBubbleError : ''
-            }`}
-          >
-            {statusMessage}
-          </div>
-        )}
-
-        {/* 3D Girl Avatar Viewer (Draggable Surface) */}
+        {/* 3D Girl Avatar Viewer */}
         <div
           className={css.avatarWrapper}
           style={{
-            width: `${Math.round(160 * scale)}px`,
-            height: `${Math.round(250 * scale)}px`,
+            width: `${Math.round(120 * scale)}px`,
+            height: `${Math.round(290 * scale)}px`,
           }}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          title="Drag to reposition on PC desktop"
         >
           <iframe
-            key={`${activeModelId}-${scale}`}
+            ref={avatarIframeRef}
+            key={activeModelId}
             src={`/dlp3d/viewer.html?model=${activeModelId}&mode=companion&scale=${scale}`}
             className={css.avatarIframe}
             title="Mini Pet Avatar"
           />
+
+          {/* Dedicated Drag Hitbox hugging the 3D model body closely */}
+          <div
+            className={css.avatarBodyHitBox}
+            style={{
+              width: `${Math.round(76 * scale)}px`,
+              height: `${Math.round(250 * scale)}px`,
+            }}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+            title="Drag to reposition on PC desktop"
+          />
         </div>
 
         {/* Floating Capsule Dock (Revealed on hover, prompt open, or notification open) */}
-        <div className={`${css.dockCapsule} ${isDockVisible ? css.dockCapsuleVisible : ''}`}>
+        <div
+          className={`${css.dockCapsule} ${isDockVisible ? css.dockCapsuleVisible : ''}`}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+        >
           {/* Chat / New Task button */}
           <button
             type="button"
@@ -417,11 +571,13 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
 
           <div className={css.dockDivider} />
 
-          {/* Voice Waveform button (display only, non-clickable as requested) */}
-          <div
-            className={css.voiceButtonDisplay}
-            title="Voice mode"
-            aria-label="Voice mode"
+          {/* Voice Waveform button (Toggles speech recognition live conversation) */}
+          <button
+            type="button"
+            className={`${css.dockButton} ${isRecording ? css.dockButtonActive : ''}`}
+            onClick={handleToggleMic}
+            title={isRecording ? 'Listening... Click to stop' : 'Live voice conversation'}
+            aria-label="Live voice conversation"
           >
             <svg width="15" height="15" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
               <rect x="2" y="5" width="2" height="6" rx="1" />
@@ -429,7 +585,7 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
               <rect x="10" y="4" width="2" height="8" rx="1" />
               <rect x="14" y="6" width="2" height="4" rx="1" />
             </svg>
-          </div>
+          </button>
 
           {/* Arrow / Notification button: only visible AFTER a chat has been sent (Image 5 vs Image 1) */}
           {hasSentChat && (
@@ -470,122 +626,19 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
 
         {/* Expanded Inline Prompt Bar (Image 2) */}
         {isChatExpanded && (
-          <div className={css.promptBarWrapper}>
-            {/* '+' Actions popup matching Image 4 (Add + Commands) */}
-            {isPlusMenuOpen && (
-              <div className={css.plusMenu}>
-                <div className={css.plusSectionHeader}>Add</div>
-                <button
-                  type="button"
-                  className={css.plusMenuItem}
-                  onClick={() => { handleAttachOption('file') }}
-                >
-                  <span className={css.plusItemIcon}>📎</span>
-                  <div className={css.plusItemContent}>
-                    <div className={css.plusItemTitle}>File</div>
-                    <div className={css.plusItemDesc}>Attach files to the prompt</div>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className={css.plusMenuItem}
-                  onClick={() => { handleAttachOption('/goal') }}
-                >
-                  <span className={css.plusItemIcon}>🎯</span>
-                  <div className={css.plusItemContent}>
-                    <div className={css.plusItemTitle}>Goal</div>
-                    <div className={css.plusItemDesc}>Set or view the goal for a long-running task</div>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className={css.plusMenuItem}
-                  onClick={() => { handleAttachOption('/plan') }}
-                >
-                  <span className={css.plusItemIcon}>📝</span>
-                  <div className={css.plusItemContent}>
-                    <div className={css.plusItemTitle}>Plan</div>
-                    <div className={css.plusItemDesc}>Enter or leave plan mode</div>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className={css.plusMenuItem}
-                  onClick={() => {
-                    setIsPlusMenuOpen(false)
-                    window.dispatchEvent(new CustomEvent('dsh:open-feedback'))
-                  }}
-                >
-                  <span className={css.plusItemIcon}>📣</span>
-                  <div className={css.plusItemContent}>
-                    <div className={css.plusItemTitle}>Feedback</div>
-                    <div className={css.plusItemDesc}>Record feedback about this session</div>
-                  </div>
-                </button>
-
-                <div className={css.plusSectionDivider} />
-                <div className={css.plusSectionHeader}>Commands</div>
-
-                <button
-                  type="button"
-                  className={css.plusMenuItem}
-                  onClick={() => { handleAttachOption('/compact') }}
-                >
-                  <span className={css.plusItemIcon}>🔄</span>
-                  <div className={css.plusItemContent}>
-                    <div className={css.plusItemTitle}>Compact</div>
-                    <div className={css.plusItemDesc}>Compact older conversation history</div>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className={css.plusMenuItem}
-                  onClick={() => { handleAttachOption('/permission') }}
-                >
-                  <span className={css.plusItemIcon}>🛡️</span>
-                  <div className={css.plusItemContent}>
-                    <div className={css.plusItemTitle}>Permission</div>
-                    <div className={css.plusItemDesc}>Switch permission preset (sandbox + approval)</div>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className={css.plusMenuItem}
-                  onClick={() => {
-                    setIsPlusMenuOpen(false)
-                    window.dispatchEvent(new CustomEvent('dsh:open-model-selector'))
-                  }}
-                >
-                  <span className={css.plusItemIcon}>⚙️</span>
-                  <div className={css.plusItemContent}>
-                    <div className={css.plusItemTitle}>Model</div>
-                    <div className={css.plusItemDesc}>Select the model for this conversation</div>
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  className={css.plusMenuItem}
-                  onClick={() => {
-                    setIsPlusMenuOpen(false)
-                    window.dispatchEvent(new CustomEvent('dsh:export-session'))
-                  }}
-                >
-                  <span className={css.plusItemIcon}>📥</span>
-                  <div className={css.plusItemContent}>
-                    <div className={css.plusItemTitle}>Export</div>
-                    <div className={css.plusItemDesc}>Download session log as a ZIP archive</div>
-                  </div>
-                </button>
-              </div>
-            )}
-
+          <div
+            className={css.promptBarWrapper}
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+          >
             <div className={css.promptBar}>
-              {/* '+' button */}
+              {/* '+' real file attachment button */}
               <button
                 type="button"
                 className={css.plusButton}
-                onClick={() => { setIsPlusMenuOpen(prev => !prev) }}
-                title="Commands and attachments"
+                onClick={() => { fileInputRef.current?.click() }}
+                title="Attach files to session"
+                aria-label="Attach files"
               >
                 <IconPlusOutlineMedium size={14} />
               </button>
@@ -601,20 +654,27 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault()
-                    handleSubmitPrompt(promptText)
+                    if (promptText.trim()) {
+                      handleSubmitPrompt(promptText)
+                    }
                   }
                 }}
               />
 
-              {/* Project style Send Button (Up Arrow) */}
+              {/* Circular Send Button with Up Arrow matching Image 1 & Image 8 */}
               <button
                 type="button"
                 className={css.sendButton}
                 disabled={!promptText.trim()}
-                onClick={() => { handleSubmitPrompt(promptText) }}
+                onClick={() => {
+                  if (promptText.trim()) {
+                    handleSubmitPrompt(promptText)
+                  }
+                }}
                 title="Send to session"
+                aria-label="Send"
               >
-                <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true">
+                <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
                   <path
                     d="M8.3125 0.980183C8.66767 1.0531 8.97902 1.20418 9.2627 1.43233C9.48724 1.61297 9.73029 1.85793 9.97949 2.10714L14.707 6.83468L13.293 8.24874L9 3.95577V15.0417H7V3.95577L2.70703 8.24874L1.29297 6.83468L6.02051 2.10714C6.26971 1.85793 6.51277 1.61297 6.7373 1.43233C6.97662 1.23986 7.28445 1.04402 7.6875 0.980183C7.8973 0.947006 8.1031 0.95516 8.3125 0.980183Z"
                     fill="currentColor"
@@ -627,7 +687,11 @@ export function DesktopMiniCompanion({ initialVisible = false }: DesktopMiniComp
 
         {/* Floating Notification / Error Follow-up Card (Image 4 & Image 5) */}
         {isNotificationOpen && (
-          <div className={css.notificationCard}>
+          <div
+            className={css.notificationCard}
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
+          >
             <div className={css.notificationHeader}>
               <div className={css.notificationTitleRow}>
                 {status === 'error' ? (

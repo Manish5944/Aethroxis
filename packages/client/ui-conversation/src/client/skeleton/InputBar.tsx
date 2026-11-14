@@ -358,10 +358,10 @@ export const InputBar = memo(function InputBar({
     if (!empty && !disabled && !machineBusy && !uploadsPending) keyboard.submit(primarySubmitMode, 'click')
   }
 
-  // Support prompt dispatch from floating desktop mini pet companion
+  // Support prompt and file attachment dispatch from avatar companions
   useEffect(() => {
     const handleAvatarPrompt = (event: Event) => {
-      const customEvent = event as CustomEvent<{ text: string }>
+      const customEvent = event as CustomEvent<{ text?: string } | undefined>
       const text = customEvent.detail?.text
       if (!text) return
       inputActions?.setDraft(text)
@@ -369,11 +369,25 @@ export const InputBar = memo(function InputBar({
         keyboard?.submit(primarySubmitMode, 'click')
       }, 60)
     }
+    const handleAvatarStop = () => {
+      stop?.()
+    }
+    const handleAvatarFiles = (event: Event) => {
+      const customEvent = event as CustomEvent<{ files?: File[] } | undefined>
+      const files = customEvent.detail?.files
+      if (files && files.length > 0) {
+        intakeFiles(files)
+      }
+    }
     window.addEventListener('aethroxis:avatar-user-prompt', handleAvatarPrompt)
+    window.addEventListener('aethroxis:avatar-stop-task', handleAvatarStop)
+    window.addEventListener('aethroxis:avatar-add-files', handleAvatarFiles)
     return () => {
       window.removeEventListener('aethroxis:avatar-user-prompt', handleAvatarPrompt)
+      window.removeEventListener('aethroxis:avatar-stop-task', handleAvatarStop)
+      window.removeEventListener('aethroxis:avatar-add-files', handleAvatarFiles)
     }
-  }, [inputActions, keyboard, primarySubmitMode])
+  }, [inputActions, keyboard, primarySubmitMode, stop, intakeFiles])
 
   // Broadcast session execution state to desktop mini pet companion
   useEffect(() => {
@@ -382,7 +396,7 @@ export const InputBar = memo(function InputBar({
         running,
         promptError: promptError ? String(promptError) : null,
         lastAgentError,
-        openError: openError ? String(openError.message || openError.code) : null,
+        openError: openError ? String(openError.message || openError.code || '') : null,
         noticeError: notice?.level === 'error' ? notice.text : null,
       },
     }))

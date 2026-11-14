@@ -351,12 +351,12 @@
 /* Customize Pet Card Modal (Matching Image 1) */
 .customizeCard {
   width: 100%;
-  max-width: 440px;
+  max-width: 350px;
   background: #ffffff;
-  border-radius: 20px;
+  border-radius: 18px;
   border: 1px solid #e2e8f0;
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.12);
-  padding: 24px;
+  padding: 16px 20px;
   animation: modalScale 0.2s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -367,7 +367,7 @@
 }
 
 .customizeTitle {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   color: #1e293b;
   margin: 0;
@@ -377,8 +377,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
   border: none;
   background: transparent;
@@ -393,14 +393,14 @@
 }
 
 .customizeBody {
-  margin-top: 20px;
+  margin-top: 14px;
 }
 
 .customizeRow {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 12px;
 }
 
 .customizeLabelCol {
@@ -410,26 +410,26 @@
 }
 
 .customizeFieldTitle {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   color: #1e293b;
 }
 
 .customizeFieldDesc {
-  font-size: 12px;
+  font-size: 11px;
   color: #94a3b8;
 }
 
 .customizeControlCol {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
 }
 
 .sliderWrapper {
   display: flex;
   align-items: center;
-  width: 130px;
+  width: 100px;
 }
 
 .sliderInput {

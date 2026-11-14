@@ -15,7 +15,6 @@ import {
   powerMonitor,
   nativeImage,
   nativeTheme,
-  net,
   protocol,
   session,
   shell,
@@ -246,9 +245,8 @@ function createWindow(preload: string, show = false, primary = false): BrowserWi
       return {
         action: 'allow' as const,
         overrideBrowserWindowOptions: {
-          parent: undefined,
-          width: 440,
-          height: 620,
+          width: 240,
+          height: 540,
           frame: false,
           transparent: true,
           alwaysOnTop: true,
@@ -498,7 +496,33 @@ async function main(): Promise<void> {
         hostUrl = ready.url
         if (ready.injections === undefined) throw new Error('Desktop Host did not provide boot injections')
         injections = ready.injections
-        welcomeBackend = await connectDesktopWelcome(ready.url, (input, init) => net.fetch(input, init), async () => (await session.defaultSession.cookies.get({ url: ready.url })).map(cookie => `${cookie.name}=${cookie.value}`).join('; '))
+        const equalIdx = hostCookie.indexOf('=')
+        const cleanOrigin = new URL(ready.url).origin
+        if (equalIdx > 0) {
+          const cookieName = hostCookie.slice(0, equalIdx).trim()
+          const cookieValue = hostCookie.slice(equalIdx + 1).trim()
+          await session.defaultSession.cookies.set({
+            url: cleanOrigin,
+            name: cookieName,
+            value: cookieValue,
+            path: '/',
+            httpOnly: true,
+          }).catch((err: unknown) => { console.warn('desktop: failed to store host cookie into defaultSession:', err) })
+        }
+        welcomeBackend = await connectDesktopWelcome(
+          ready.url,
+          (input, init) => {
+            const headers = new Headers(init?.headers)
+            if (hostCookie !== undefined && !headers.has('cookie')) {
+              headers.set('cookie', hostCookie)
+            }
+            return fetch(input, { ...init, headers })
+          },
+          async () => {
+            const defaultCookies = (await session.defaultSession.cookies.get({ url: cleanOrigin })).map(cookie => `${cookie.name}=${cookie.value}`).join('; ')
+            return defaultCookies || hostCookie || ''
+          },
+        )
         analyticsEnabled = await welcomeBackend.analyticsEnabled().catch(() => false)
         if (!reportedLaunch) { reportedLaunch = true; void track('desktop_app_launch', {}) }
         stopAccount?.()

@@ -3,6 +3,7 @@
   z-index: 999990;
   user-select: none;
   touch-action: none;
+  pointer-events: none !important;
 }
 
 .floatingContainer {
@@ -11,21 +12,14 @@
   align-items: center;
   position: relative;
   filter: drop-shadow(0 8px 24px rgba(0, 0, 0, 0.18));
+  pointer-events: none !important;
 }
 
 /* Floating Avatar 3D Viewport */
 .avatarWrapper {
-  width: 160px;
-  height: 250px;
   position: relative;
-  cursor: grab;
-  border-radius: 20px;
   overflow: visible;
-  transition: transform 0.15s ease;
-}
-
-.avatarWrapper:active {
-  cursor: grabbing;
+  pointer-events: none !important;
 }
 
 .avatarIframe {
@@ -33,7 +27,25 @@
   height: 100%;
   border: none;
   background: transparent;
-  pointer-events: none;
+  pointer-events: none !important;
+}
+
+/* Dedicated Drag Hitbox hugging the 3D model body closely */
+.avatarBodyHitBox {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  cursor: grab;
+  pointer-events: auto !important;
+  background: transparent;
+  z-index: 5;
+  touch-action: none;
+}
+
+.avatarBodyHitBox:active {
+  cursor: grabbing;
 }
 
 /* Thought / Status Bubble */
@@ -196,6 +208,7 @@
   position: relative;
   z-index: 30;
   animation: slideDown 0.2s ease-out;
+  pointer-events: auto !important;
 }
 
 @keyframes slideDown {
@@ -261,12 +274,12 @@
 }
 
 .sendButton {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
   border: none;
-  background: #0f172a;
-  color: #ffffff;
+  background: var(--dsw-alias-button-primary-fill, #0f172a);
+  color: var(--dsw-alias-label-primary-foreground, #ffffff);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -276,108 +289,46 @@
 }
 
 .sendButton:hover:not(:disabled) {
-  background: #1e293b;
+  background: var(--dsw-alias-button-primary-hover, #1e293b);
   transform: translateY(-1px);
 }
 
 .sendButton:disabled {
-  background: #e2e8f0;
-  color: #94a3b8;
+  opacity: 0.4;
   cursor: not-allowed;
   transform: none;
 }
 
-/* Plus Menu Actions Popup (Matching Image 4) */
-.plusMenu {
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 0;
-  width: 260px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
-  padding: 8px 6px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  z-index: 50;
-  animation: slideUp 0.15s ease-out;
-}
-
-@keyframes slideUp {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.plusSectionHeader {
-  font-size: 11px;
-  font-weight: 700;
-  color: #94a3b8;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 4px 8px 2px;
-}
-
-.plusSectionDivider {
-  height: 1px;
-  background: #f1f5f9;
-  margin: 4px 6px;
-}
-
-.plusMenuItem {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 6px 8px;
-  border-radius: 8px;
+.actionRoundButton {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
   border: none;
   background: transparent;
-  color: #1e293b;
-  cursor: pointer;
-  text-align: left;
-  transition: background 0.15s ease;
-  width: 100%;
-}
-
-.plusMenuItem:hover {
-  background: #f8fafc;
-}
-
-.plusItemIcon {
-  font-size: 16px;
+  color: #64748b;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
+  cursor: pointer;
   flex-shrink: 0;
+  transition: all 0.15s ease;
 }
 
-.plusItemContent {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.plusItemTitle {
-  font-size: 13px;
-  font-weight: 600;
+.actionRoundButton:hover {
+  background: #f1f5f9;
   color: #0f172a;
 }
 
-.plusItemDesc {
-  font-size: 11px;
-  color: #64748b;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.micRecording {
+  background: #fee2e2 !important;
+  color: #ef4444 !important;
+  animation: pulseRecording 1.2s infinite;
+}
+
+@keyframes pulseRecording {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.1); }
+  100% { transform: scale(1); }
 }
 
 /* Floating Notification / Error Popup */
@@ -395,6 +346,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  pointer-events: auto !important;
 }
 
 .notificationHeader {
