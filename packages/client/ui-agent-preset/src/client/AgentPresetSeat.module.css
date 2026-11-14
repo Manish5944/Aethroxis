@@ -11,6 +11,7 @@
    paddings + 16px icon + two 4px gaps + 14px chevron — so the glyphs never
    crush once the label has ellipsized away to nothing. */
 .menuAnchor {
+  display: none !important;
   min-width: 54px;
   max-width: 100%;
 }
