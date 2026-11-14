@@ -382,6 +382,14 @@
   gap: 4px;
 }
 
+.sidebarNavFooter {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  padding-top: 8px;
+}
+
 /* Main content page area */
 .mainContainer {
   width: 100%;

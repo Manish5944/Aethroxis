@@ -10,7 +10,7 @@
  * sessions-derived empty-Hero fact is active. Visible dialog chrome belongs
  * to the step, so a mounted-but-deciding step paints nothing here.
  */
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
 import {
@@ -121,6 +121,7 @@ function SidebarSettingsNav({
   onSelect,
   onBack,
   t,
+  footer,
 }: {
   rows: readonly SettingsSectionRow[]
   activeId: string | undefined
@@ -128,6 +129,7 @@ function SidebarSettingsNav({
   onSelect: (id: string) => void
   onBack?: (() => void) | undefined
   t: SettingsRootComponentProps['t']
+  footer?: ReactNode
 }) {
   const [search, setSearch] = useState('')
   const active = rows.find(r => r.id === activeId)?.id ?? rows[0]?.id
@@ -200,6 +202,11 @@ function SidebarSettingsNav({
           </Tooltip>
         ))}
       </div>
+      {footer && (
+        <div className={css.sidebarNavFooter}>
+          {footer}
+        </div>
+      )}
     </nav>
   )
 }
@@ -319,6 +326,56 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
     connectionIndicator = 'recovered'
   }
 
+  const isSettingsOpen = Boolean(open || inSettings)
+
+  const renderTriggerRow = () => (
+    <div className={clsx(css.triggerRow, !wide && css.railRow)}>
+      {renderSlot('settings.launcher', {
+        wide, settingsOpen: isSettingsOpen, openSettings: inSettings ? () => actions.select('account') : (onOpenSettings ?? actions.open),
+        ...(shortcut?.keys.length ? { settingsShortcut: { keys: shortcut.keys, aria: shortcut.aria } } : {}),
+        openOnboarding: (id) => { close(); setRequestedOnboarding(id) },
+      }, { fallback: <Tooltip disabled={isSettingsOpen} label={t('trigger')} shortcutKeys={shortcut?.keys}>
+        <button
+          type="button"
+          className={clsx(css.trigger, !wide && css.rail)}
+          aria-label={t('trigger')}
+          aria-keyshortcuts={shortcut?.aria}
+          aria-haspopup="dialog"
+          aria-expanded={isSettingsOpen}
+          onClick={() => {
+            if (inSettings) actions.select('account')
+            else if (onOpenSettings) onOpenSettings()
+            else actions.open()
+          }}
+        >
+          {renderSlot('settings.trigger', { wide })}
+        </button>
+      </Tooltip> })}
+      {onOpenChannels && (
+        <button
+          type="button"
+          className={clsx(css.mobileButton, channelsActive && css.mobileButtonActive, !wide && css.mobileButtonRail)}
+          aria-label={t('channels.title')}
+          aria-pressed={channelsActive}
+          onClick={onOpenChannels}
+        >
+          <IconMobilePhone size={22} />
+        </button>
+      )}
+      <ConnectionIndicator
+        state={wide && desktopUpdate.presentation?.phase !== 'installing' ? connectionIndicator : undefined}
+        disconnectedLabel={t('connection.error')}
+        connectingLabel={t('connection.connecting')}
+        recoveredLabel={t('connection.connected')}
+        reconnectActionLabel={t('connection.reconnect')}
+        restartActionLabel={t('connection.restart')}
+        onReconnect={reconnect}
+      />
+      <DesktopUpdateIndicator wide={wide} hidden={connectionIndicator !== undefined && desktopUpdate.presentation?.phase !== 'installing'}
+        t={t} view={desktopUpdate} onOpen={openDesktopUpdate} />
+    </div>
+  )
+
   // When rendered in the sidebar during settings panel mode, render the sidebar nav
   // and portal the active settings section into the center main container.
   if (inSettings) {
@@ -333,6 +390,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
           onSelect={actions.select}
           onBack={onBack}
           t={t}
+          footer={renderTriggerRow()}
         />
         {portalTarget && createPortal(
           <div className={css.mainScrollArea}>
@@ -359,50 +417,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
 
   return (
     <>
-      <div className={clsx(css.triggerRow, !wide && css.railRow)}>
-        {renderSlot('settings.launcher', {
-          wide, settingsOpen: open, openSettings: onOpenSettings ?? actions.open,
-          ...(shortcut?.keys.length ? { settingsShortcut: { keys: shortcut.keys, aria: shortcut.aria } } : {}),
-          openOnboarding: (id) => { close(); setRequestedOnboarding(id) },
-        }, { fallback: <Tooltip disabled={open} label={t('trigger')} shortcutKeys={shortcut?.keys}>
-          <button
-            type="button"
-            className={clsx(css.trigger, !wide && css.rail)}
-            aria-label={t('trigger')}
-            aria-keyshortcuts={shortcut?.aria}
-            aria-haspopup="dialog"
-            aria-expanded={open}
-            onClick={() => {
-              if (onOpenSettings) onOpenSettings()
-              else actions.open()
-            }}
-          >
-            {renderSlot('settings.trigger', { wide })}
-          </button>
-        </Tooltip> })}
-        {onOpenChannels && (
-          <button
-            type="button"
-            className={clsx(css.mobileButton, channelsActive && css.mobileButtonActive, !wide && css.mobileButtonRail)}
-            aria-label={t('channels.title')}
-            aria-pressed={channelsActive}
-            onClick={onOpenChannels}
-          >
-            <IconMobilePhone size={22} />
-          </button>
-        )}
-        <ConnectionIndicator
-          state={wide && desktopUpdate.presentation?.phase !== 'installing' ? connectionIndicator : undefined}
-          disconnectedLabel={t('connection.error')}
-          connectingLabel={t('connection.connecting')}
-          recoveredLabel={t('connection.connected')}
-          reconnectActionLabel={t('connection.reconnect')}
-          restartActionLabel={t('connection.restart')}
-          onReconnect={reconnect}
-        />
-        <DesktopUpdateIndicator wide={wide} hidden={connectionIndicator !== undefined && desktopUpdate.presentation?.phase !== 'installing'}
-          t={t} view={desktopUpdate} onOpen={openDesktopUpdate} />
-      </div>
+      {renderTriggerRow()}
       {open && (
         <SettingsPanel
           rows={panelRows}

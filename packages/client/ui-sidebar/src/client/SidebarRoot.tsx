@@ -454,6 +454,15 @@ export function SidebarRoot({
             wide,
             inSettings: true,
             onBack: () => { selectPanel(null as never) },
+            onOpenSettings: () => { selectPanel('settings' as never) },
+            onOpenChannels: () => {
+              if (isChannels) {
+                selectPanel(null as never)
+              } else {
+                selectPanel('channels' as never)
+              }
+            },
+            channelsActive: isChannels,
           })}
           <div style={{ display: 'none' }} aria-hidden="true">
             {renderSlot('sidebar.search', {
