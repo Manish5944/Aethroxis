@@ -45,8 +45,6 @@ import { SettingsDocumentAction } from './SettingsDocumentAction.tsx'
 import type { SettingsDocumentActionInjected } from './SettingsDocumentAction.tsx'
 import { SettingsDocumentStore } from './settings-document-store.ts'
 import { HostReleasePrompt, type HostReleasePromptInjected } from './HostReleasePrompt.tsx'
-import { DesktopMiniCompanion } from './DesktopMiniCompanion.tsx'
-import { VoiceSettingsSection } from './VoiceSettingsSection.tsx'
 import { en, zh, type SettingsKey } from './locales.ts'
 
 export type {
@@ -59,21 +57,6 @@ export type { SettingsDocumentActionInjected, SettingsDocumentActionProps } from
 export type { SettingsDocumentState } from './settings-document-store.ts'
 export { SettingsDocumentStore } from './settings-document-store.ts'
 export type { SettingsKey } from './locales.ts'
-export {
-  speakVoiceText,
-  stopVoiceSpeaking,
-  getVoiceConfig,
-  saveVoiceConfig,
-  VOICE_CHARACTER_PRESETS,
-  ELEVENLABS_POPULAR_VOICES,
-  validateElevenLabsKey,
-} from './voice/voiceService.ts'
-export type {
-  VoiceSettingsConfig,
-  VoiceCharacterPreset,
-  TtsEngineProvider,
-  ElevenLabsValidationResult,
-} from './voice/voiceService.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
@@ -298,13 +281,6 @@ export function apply(ctx: ClientContext): void {
     locale: NS,
     children: { 'settings.general.item': { kind: 'list', scope: 'root' } },
   }, GeneralSection))
-  ctx.slots.inject('settings.section', () => ctx.slots.register({
-    name: 'settings.section',
-    id: 'voice',
-    order: 11,
-    label: () => t('voice.nav'),
-    locale: NS,
-  }, VoiceSettingsSection))
   // The page's module system applies no plugin update from another Host release; this dialog offers the reload.
   const releasePromptInjected = (): HostReleasePromptInjected => ({
     dismissRelease: () => { ctx.modules.entries.dismissRelease() },
@@ -314,7 +290,4 @@ export function apply(ctx: ClientContext): void {
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'host-release-change', locale: NS, inject: releasePromptInjected,
   }, HostReleasePrompt))
-  ctx.slots.inject('shell.overlay', () => ctx.slots.register({
-    name: 'shell.overlay', id: 'desktop-mini-pet', locale: NS,
-  }, DesktopMiniCompanion))
 }

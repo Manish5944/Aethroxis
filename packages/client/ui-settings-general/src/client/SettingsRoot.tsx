@@ -16,7 +16,6 @@ import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
-  IconFolderCloseRegular,
   IconSettingsOutlineMedium, IconUserOutlineMedium,
   IconSearchOutlineRegular, IconKeyboardOutlineMedium, IconPluginPinwheelOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -26,96 +25,10 @@ import { settingsPortalStore } from './settings-portal.ts'
 import css from './SettingsRoot.module.css'
 import { DesktopUpdateIndicator } from './DesktopUpdateIndicator.tsx'
 import { IconMobilePhone } from './channels/channelIcons.tsx'
-import { StorageSection } from './StorageSection.tsx'
-import { WorktreesSection } from './WorktreesSection.tsx'
-import { MemorySection } from './MemorySection.tsx'
-import { MiniPetsSection } from './MiniPetsSection.tsx'
-import { BRAIN_CIRCUIT_D } from './memoryIconData.ts'
-
 const RECOVERY_CONFIRMATION_MS = 2_000
 
 /** Minimum visible time for the connecting pill; shorter attempts read as flicker. */
 const CONNECTING_MIN_VISIBLE_MS = 800
-
-/** Worktrees branching icon matching settings navigation */
-export function IconWorktrees({ size = 20, className }: { readonly size?: number | undefined; readonly className?: string | undefined }) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d="M2.5 9.2h3c1.5 0 3.2-1.2 6-4.7" />
-      <path d="M7.5 4.5h4v4" />
-      <path d="M8 10.5l3.5 3.5" />
-      <path d="M11.5 10.5v3.5h-3.5" />
-    </svg>
-  )
-}
-
-/** Exact AI Brain Circuit Network vector icon matching VectorStock 24535500 */
-export function IconMemory({
-  size = 20,
-  className,
-}: {
-  readonly size?: number | undefined
-  readonly className?: string | undefined
-}) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="currentColor"
-      stroke="currentColor"
-      strokeWidth={0.8}
-      strokeLinejoin="round"
-      strokeLinecap="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path fillRule="evenodd" clipRule="evenodd" d={BRAIN_CIRCUIT_D} />
-    </svg>
-  )
-}
-
-/** Mini & Pets icon matching Codex robot / pet companion */
-export function IconMiniPets({
-  size = 20,
-  className,
-}: {
-  readonly size?: number | undefined
-  readonly className?: string | undefined
-}) {
-  return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.4}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <rect x="3" y="6" width="18" height="14" rx="4" />
-      <path d="M12 2v4" />
-      <circle cx="12" cy="2" r="1" fill="currentColor" />
-      <circle cx="8.5" cy="12.5" r="1.2" fill="currentColor" stroke="none" />
-      <circle cx="15.5" cy="12.5" r="1.2" fill="currentColor" stroke="none" />
-      <path d="M10 16c1 0.8 3 0.8 4 0" />
-    </svg>
-  )
-}
 
 /** Nav glyph by section id; unknown ids fall back to the settings gear. */
 function navIcon(id: string) {
@@ -126,10 +39,6 @@ function navIcon(id: string) {
   if (id === 'archived-sessions') return <IconArchiveOutlineMedium className={css.navIcon} size={20} />
   if (id === 'shortcuts') return <IconKeyboardOutlineMedium className={css.navIcon} size={20} />
   if (id === 'plugin-manager') return <IconPluginPinwheelOutlineMedium className={css.navIcon} size={20} />
-  if (id === 'storage') return <IconFolderCloseRegular className={css.navIcon} size={20} />
-  if (id === 'worktrees') return <IconWorktrees className={css.navIcon} size={20} />
-  if (id === 'memory' || id === 'personalization') return <IconMemory className={css.navIcon} size={20} />
-  if (id === 'mini-pets') return <IconMiniPets className={css.navIcon} size={20} />
   return <IconSettingsOutlineMedium className={css.navIcon} size={20} />
 }
 
@@ -139,8 +48,6 @@ type PanelProps = {
   activeId: string | undefined
   onSelect: (id: string) => void
   onClose: () => void
-  t: SettingsRootComponentProps['t']
-  useSessions?: SettingsRootComponentProps['useSessions']
 }
 
 /**
@@ -148,7 +55,7 @@ type PanelProps = {
  * header button, a mask click, and document-level Escape (mounted only while
  * open, so the listener lifetime is the panel's).
  */
-function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose, t, useSessions }: PanelProps) {
+function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose }: PanelProps) {
   // Entries can unmount underneath the requested id, so the render-time
   // projection falls back to the first row when the id is gone.
   const active = rows.find(r => r.id === activeId)?.id ?? rows[0]?.id
@@ -193,19 +100,7 @@ function SettingsPanel({ rows, renderSlot, activeId, onSelect, onClose, t, useSe
             </button>
           </div>
           <div className={css.options}>
-            {active === 'storage' && (
-              <StorageSection t={t} onNavigate={onSelect} useSessions={useSessions} />
-            )}
-            {active === 'worktrees' && (
-              <WorktreesSection t={t} />
-            )}
-            {active === 'memory' && (
-              <MemorySection t={t} />
-            )}
-            {active === 'mini-pets' && (
-              <MiniPetsSection t={t} />
-            )}
-            {active !== 'storage' && active !== 'worktrees' && active !== 'memory' && active !== 'mini-pets' && active !== undefined && (
+            {active !== undefined && (
               renderSlot('settings.section', { close: onClose }, { only: active })
             )}
           </div>
@@ -427,20 +322,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
   // When rendered in the sidebar during settings panel mode, render the sidebar nav
   // and portal the active settings section into the center main container.
   if (inSettings) {
-    const sidebarRows = [...visibleRows]
-    if (!sidebarRows.some(r => r.id === 'storage')) {
-      sidebarRows.push({ id: 'storage', order: 36, label: t('storage.nav') })
-    }
-    if (!sidebarRows.some(r => r.id === 'worktrees')) {
-      sidebarRows.push({ id: 'worktrees', order: 37, label: t('worktrees.nav') })
-    }
-    if (!sidebarRows.some(r => r.id === 'memory')) {
-      sidebarRows.push({ id: 'memory', order: 38, label: t('memory.nav') })
-    }
-    if (!sidebarRows.some(r => r.id === 'mini-pets')) {
-      sidebarRows.push({ id: 'mini-pets', order: 39, label: t('miniPets.nav') })
-    }
-    sidebarRows.sort((a, b) => a.order - b.order)
+    const sidebarRows = [...visibleRows].sort((a, b) => a.order - b.order)
     const active = sidebarRows.find(r => r.id === activeId)?.id ?? sidebarRows[0]?.id
     return (
       <>
@@ -455,26 +337,14 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
         {portalTarget && createPortal(
           <div className={css.mainScrollArea}>
             <div className={css.mainContentInner}>
-              {active !== 'general' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && active !== 'storage' && active !== 'worktrees' && active !== 'memory' && active !== 'mini-pets' && (
+              {active !== 'general' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && (
                 <div className={css.mainContentHeader}>
                   <div className={css.mainContentActions}>
                     {renderSlot('settings.action', {})}
                   </div>
                 </div>
               )}
-              {active === 'storage' && (
-                <StorageSection t={t} onNavigate={actions.select} useSessions={useSessions} />
-              )}
-              {active === 'worktrees' && (
-                <WorktreesSection t={t} />
-              )}
-              {active === 'memory' && (
-                <MemorySection t={t} />
-              )}
-              {active === 'mini-pets' && (
-                <MiniPetsSection t={t} />
-              )}
-              {active !== 'storage' && active !== 'worktrees' && active !== 'memory' && active !== 'mini-pets' && active !== undefined && (
+              {active !== undefined && (
                 renderSlot('settings.section', { close: () => { if (onBack) onBack(); else actions.close() } }, { only: active })
               )}
             </div>
@@ -485,23 +355,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
     )
   }
 
-  const panelRows = (() => {
-    const list = [...visibleRows]
-    if (!list.some(r => r.id === 'storage')) {
-      list.push({ id: 'storage', order: 36, label: t('storage.nav') })
-    }
-    if (!list.some(r => r.id === 'worktrees')) {
-      list.push({ id: 'worktrees', order: 37, label: t('worktrees.nav') })
-    }
-    if (!list.some(r => r.id === 'memory')) {
-      list.push({ id: 'memory', order: 38, label: t('memory.nav') })
-    }
-    if (!list.some(r => r.id === 'mini-pets')) {
-      list.push({ id: 'mini-pets', order: 39, label: t('miniPets.nav') })
-    }
-    list.sort((a, b) => a.order - b.order)
-    return list
-  })()
+  const panelRows = [...visibleRows].sort((a, b) => a.order - b.order)
 
   return (
     <>
@@ -556,8 +410,6 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
           activeId={activeId}
           onSelect={actions.select}
           onClose={close}
-          t={t}
-          useSessions={useSessions}
         />
       )}
       {/* Dialog chrome and `#root` inert ownership live inside each step's

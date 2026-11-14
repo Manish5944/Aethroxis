@@ -48,7 +48,6 @@ import { canCloseTab } from '../stores.ts'
 import type { TabOccurrence } from '../tab-domain.ts'
 import type { SidebarRightTabNavigation } from '../contract/slots.ts'
 import type { TabHookContext } from '../tab-info.ts'
-import { EVENT_OPEN_AVATAR_SIDEBAR } from '../avatar-companion/index.ts'
 import css from './SidebarRight.module.css'
 
 /** The store share the seat receives. */
@@ -371,29 +370,6 @@ export function RightbarSeat({
     measureRoom(paneId => fits.get(paneId)?.row !== false)
   }, [measureRoom])
   const track = shown && !autoFullscreen
-
-  useEffect(() => {
-    const handleOpen = (e: Event) => {
-      const customEvent = e as CustomEvent<{ sessionId?: string; modelId?: string | null } | undefined>
-      const detail = customEvent.detail
-      if (!detail || detail.sessionId === String(sessionId)) {
-        if (detail?.modelId !== null) {
-          actions.setExpanded(sessionId, true)
-        }
-      }
-    }
-    const handleToggleOpen = () => {
-      actions.setExpanded(sessionId, true)
-    }
-    window.addEventListener(EVENT_OPEN_AVATAR_SIDEBAR, handleOpen)
-    window.addEventListener('aethroxis:avatar-toggle', handleOpen)
-    window.addEventListener('sidebar.right.toggle-open', handleToggleOpen)
-    return () => {
-      window.removeEventListener(EVENT_OPEN_AVATAR_SIDEBAR, handleOpen)
-      window.removeEventListener('aethroxis:avatar-toggle', handleOpen)
-      window.removeEventListener('sidebar.right.toggle-open', handleToggleOpen)
-    }
-  }, [actions, sessionId])
 
   useEffect(() => {
     if (active && surface === undefined) actions.open(sessionId)
