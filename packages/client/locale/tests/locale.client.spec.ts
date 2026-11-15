@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { stubConfigForm, type StubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
 import type { LocaleSettings, LocaleSnapshot } from '@deepseek-ai/dsh-client-locale/client'
-import { FALLBACK_LOCALE, LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
+import {
+  FALLBACK_LOCALE, LocaleRuntime, SUPPORTED_LOCALES,
+} from '@deepseek-ai/dsh-client-locale/client'
 const make = (host?: StubConfigForm<LocaleSettings>): {
   ctx: Context
   svc: LocaleRuntime
@@ -393,6 +395,15 @@ describe('LocaleRuntime', () => {
     expect(svc.getLocale().locales).toEqual([
       { id: 'zh', label: '中文', fallback: 'en' },
       { id: 'en', label: 'English' },
+    ])
+  })
+
+  it('supports all 16 international locales in display order', () => {
+    const ctx = new Context()
+    const svc = new LocaleRuntime(ctx, undefined, undefined, SUPPORTED_LOCALES)
+    expect(svc.getLocale().locales).toEqual(SUPPORTED_LOCALES)
+    expect(svc.getLocale().locales.map(l => l.id)).toEqual([
+      'en', 'ja', 'ko', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'de', 'ru', 'id', 'it', 'pl', 'tr',
     ])
   })
 })

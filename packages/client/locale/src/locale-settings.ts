@@ -17,6 +17,14 @@ export const LOCALE_IDS = ['zh', 'en'] as const
 /** Locale identifier shipped by the browser client. */
 export type BuiltInLocaleId = typeof LOCALE_IDS[number]
 
+/** Supported 16 international locale identifiers in display order. */
+export const SUPPORTED_LOCALE_IDS = [
+  'en', 'ja', 'ko', 'zh', 'hi', 'es', 'ar', 'fr', 'bn', 'pt', 'de', 'ru', 'id', 'it', 'pl', 'tr',
+] as const
+
+/** Supported locale identifier. */
+export type SupportedLocaleId = typeof SUPPORTED_LOCALE_IDS[number]
+
 /** Open locale identifier accepted from language-pack plugins. */
 export type LocaleId = string
 

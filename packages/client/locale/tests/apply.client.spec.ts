@@ -7,7 +7,7 @@ import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
 import { apply as settingsApply, inject as settingsInject } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { TestRemote } from '@deepseek-ai/dsh-client-test-runtime'
 import {
-  apply, inject, SETTINGS_NS,
+  apply, inject, SETTINGS_NS, SUPPORTED_LOCALE_IDS,
 } from '@deepseek-ai/dsh-client-locale/client'
 import type { LanguageRowInjected, LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { LOCALE_SETTINGS_NAMESPACE, LocaleSettingsSchema } from '../src/locale-settings.ts'
@@ -155,7 +155,7 @@ describe('locale apply', () => {
     const { entry, instance, face } = faceOf(b.slots)
     // The inject-time re-sync sealed the init window: the mirror is current.
     expect(instance.getSnapshot().active).toBe('en')
-    expect(instance.getSnapshot().options.map(o => o.id)).toEqual(['zh', 'en'])
+    expect(instance.getSnapshot().options.map(o => o.id)).toEqual([...SUPPORTED_LOCALE_IDS])
     // Copy rides the standard locale seat: the entry declares the namespace.
     expect(entry.locale).toBe(SETTINGS_NS)
     expect(locale.bind(SETTINGS_NS)('language.title')).toBe('Language')
@@ -176,19 +176,15 @@ describe('locale apply', () => {
     const languagePack = b.ctx.plugin({
       inject: ['locale'],
       apply: packCtx => packCtx.effect(
-        () => packCtx.locale.addLanguage({ id: 'ja', label: '日本語', fallback: 'en' }),
+        () => packCtx.locale.addLanguage({ id: 'fr-CA', label: 'Français (Canada)', fallback: 'en' }),
         'test language pack registration',
       ),
     })
     await languagePack.await()
-    expect(instance.getSnapshot().options).toEqual([
-      { id: 'zh', label: '中文' },
-      { id: 'en', label: 'English' },
-      { id: 'ja', label: '日本語' },
-    ])
+    expect(instance.getSnapshot().options.map(o => o.id)).toEqual([...SUPPORTED_LOCALE_IDS, 'fr-CA'])
 
     await languagePack.dispose()
-    expect(instance.getSnapshot().options.map(option => option.id)).toEqual(['zh', 'en'])
+    expect(instance.getSnapshot().options.map(option => option.id)).toEqual([...SUPPORTED_LOCALE_IDS])
   })
 
   it('loads and refreshes the explicit Host preference after nonblocking activation', async () => {

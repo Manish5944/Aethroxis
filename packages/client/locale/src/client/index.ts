@@ -24,6 +24,7 @@ import { en, zh, type CommonKey } from '../locales/index.ts'
 import {
   en as settingsEn, zh as settingsZh, type SettingsLocaleKey,
 } from '../locales/settings.ts'
+import { LANGUAGE_PACKS } from '../locales/languages/index.ts'
 import type { LanguageRowInjected } from './LanguageRow.tsx'
 import { LanguageRow } from './LanguageRow.tsx'
 import { createLanguageRowStore } from './settings-store.ts'
@@ -31,7 +32,8 @@ import { createLanguageRowStore } from './settings-store.ts'
 export type { LanguageRowComponentProps, LanguageRowInjected } from './LanguageRow.tsx'
 export type { LanguageOptionRow, LanguageRowState } from './settings-store.ts'
 export type { CommonKey } from '../locales/index.ts'
-export type { BuiltInLocaleId, LocaleId, LocaleSettings } from '../locale-settings.ts'
+export type { BuiltInLocaleId, LocaleId, LocaleSettings, SupportedLocaleId } from '../locale-settings.ts'
+export { SUPPORTED_LOCALE_IDS } from '../locale-settings.ts'
 
 // The translate currency lives in ui-slots (the render machinery synthesizes
 // the seat); re-exported here so dictionary owners import one package.
@@ -114,14 +116,34 @@ export const COMMON_NS = 'common'
 /** Namespace owning this feature's settings-row copy. */
 export const SETTINGS_NS = 'settings.locale'
 
-/** The two locales and dictionaries shipped by this package. */
+/** The two baseline locales shipped by this package. */
 const BUILT_IN_LOCALE_METADATA = {
   zh: { label: '中文', fallback: 'en' },
   en: { label: 'English' },
 } as const satisfies Record<BuiltInLocaleId, Omit<LocaleDefinition, 'id'>>
-const BUILT_IN_LOCALES: readonly LocaleDefinition[] = Object.freeze(
+export const BUILT_IN_LOCALES: readonly LocaleDefinition[] = Object.freeze(
   LOCALE_IDS.map(id => Object.freeze({ id, ...BUILT_IN_LOCALE_METADATA[id] })),
 )
+
+/** All 16 supported locales in display order. */
+export const SUPPORTED_LOCALES: readonly LocaleDefinition[] = Object.freeze([
+  Object.freeze({ id: 'en', label: '🇬🇧 English' }),
+  Object.freeze({ id: 'ja', label: '🇯🇵 日本語', fallback: 'en' }),
+  Object.freeze({ id: 'ko', label: '🇰🇷 한국어', fallback: 'en' }),
+  Object.freeze({ id: 'zh', label: '🇨🇳 简体中文', fallback: 'en' }),
+  Object.freeze({ id: 'hi', label: '🇮🇳 हिन्दी', fallback: 'en' }),
+  Object.freeze({ id: 'es', label: '🇪🇸 Español', fallback: 'en' }),
+  Object.freeze({ id: 'ar', label: '🇸🇦 العربية', fallback: 'en' }),
+  Object.freeze({ id: 'fr', label: '🇫🇷 Français', fallback: 'en' }),
+  Object.freeze({ id: 'bn', label: '🇧🇩 বাংলা', fallback: 'en' }),
+  Object.freeze({ id: 'pt', label: '🇵🇹 Português', fallback: 'en' }),
+  Object.freeze({ id: 'de', label: '🇩🇪 Deutsch', fallback: 'en' }),
+  Object.freeze({ id: 'ru', label: '🇷🇺 Русский', fallback: 'en' }),
+  Object.freeze({ id: 'id', label: '🇮🇩 Bahasa Indonesia', fallback: 'en' }),
+  Object.freeze({ id: 'it', label: '🇮🇹 Italiano', fallback: 'en' }),
+  Object.freeze({ id: 'pl', label: '🇵🇱 Polski', fallback: 'en' }),
+  Object.freeze({ id: 'tr', label: '🇹🇷 Türkçe', fallback: 'en' }),
+])
 
 /** Case-insensitive key for BCP 47-style ids. */
 function localeKey(value: string): string {
@@ -150,6 +172,8 @@ function syncDocumentLanguage(snapshot: LocaleSnapshot): void {
   if (typeof document === 'undefined') return
   const language = snapshot.active === 'zh' ? 'zh-CN' : snapshot.active
   if (document.documentElement.lang !== language) document.documentElement.lang = language
+  const dir = snapshot.active === 'ar' ? 'rtl' : 'ltr'
+  if (document.documentElement.dir !== dir) document.documentElement.dir = dir
 }
 
 /**
@@ -182,11 +206,17 @@ export class LocaleRuntime {
    * @param host - durable preference scope owned by the providing plugin;
    * absent compositions (standalone dictionary registries) stay process-local.
    * @param bootstrap - native initialization; absent in ordinary browsers.
+   * @param initialLocales - catalog locales; defaults to {@link BUILT_IN_LOCALES}.
    */
-  constructor(ctx: ClientContext, host?: ConfigForm<LocaleSettings>, private readonly bootstrap?: LocaleBootstrap) {
+  constructor(
+    ctx: ClientContext,
+    host?: ConfigForm<LocaleSettings>,
+    private readonly bootstrap?: LocaleBootstrap,
+    initialLocales: readonly LocaleDefinition[] = BUILT_IN_LOCALES,
+  ) {
     this.ctx = ctx
     this.host = host
-    for (const locale of BUILT_IN_LOCALES) this.catalog.set(localeKey(locale.id), locale)
+    for (const locale of initialLocales) this.catalog.set(localeKey(locale.id), locale)
     const locales = this.localeList()
     this.provisional = resolveInitialLocale(locales, bootstrap?.languages)
     this.preference = bootstrap?.preference ?? undefined
@@ -575,9 +605,14 @@ export async function apply(ctx: ClientContext): Promise<void> {
     bootstrap = parseLocaleBootstrap(value)
   }
   const host = ctx.configForms.get<LocaleSettings>(LOCALE_SETTINGS_NAMESPACE)
-  const locale = new LocaleRuntime(ctx, host, bootstrap)
+  const locale = new LocaleRuntime(ctx, host, bootstrap, SUPPORTED_LOCALES)
   locale.register(COMMON_NS, { zh, en })
   locale.register(SETTINGS_NS, { zh: settingsZh, en: settingsEn })
+  for (const [langId, namespaces] of Object.entries(LANGUAGE_PACKS)) {
+    for (const [ns, dict] of Object.entries(namespaces)) {
+      locale.register(ns, langId, dict)
+    }
+  }
   ctx.provide('locale', locale)
   if (bridge !== undefined) {
     ctx.on('locale/change', (snapshot) => { bridge.onChange(snapshot.active) })
