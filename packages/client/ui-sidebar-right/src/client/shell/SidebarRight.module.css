@@ -174,22 +174,21 @@
   overflow: hidden;
 }
 
-/* Right sidebar dark mode styles matching base app background */
-:global(body[data-ds-dark-theme]) .panel :global([data-dockkit-host='dock']),
-:global(body[data-ds-dark-theme]) .panel :global([data-dockkit-pane]),
-:global(body[data-ds-dark-theme]) .panel :global([data-dockkit-empty]),
-:global(body[data-ds-dark-theme]) .panel :global([data-dockkit-strip]),
-:global(body[data-ds-dark-theme]) .panelBody,
-:global(body[data-ds-dark-theme]) .tabBody {
+/* Right sidebar dark mode styles matching base app background when open */
+:global(body[data-ds-dark-theme]) .panel[data-sidebar-right-open] :global([data-dockkit-host='dock']),
+:global(body[data-ds-dark-theme]) .panel[data-sidebar-right-open] :global([data-dockkit-pane]),
+:global(body[data-ds-dark-theme]) .panel[data-sidebar-right-open] :global([data-dockkit-empty]),
+:global(body[data-ds-dark-theme]) .panel[data-sidebar-right-open] :global([data-dockkit-strip]),
+:global(body[data-ds-dark-theme]) .panel[data-sidebar-right-open] .tabBody {
   background: var(--dsw-alias-bg-base) !important;
   color: #f8fafc !important;
 }
 
-:global(body[data-ds-dark-theme]) .panel :global([data-dockkit-tab]) {
+:global(body[data-ds-dark-theme]) .panel[data-sidebar-right-open] :global([data-dockkit-tab]) {
   color: #f8fafc !important;
 }
 
-:global(body[data-ds-dark-theme]) .panel :global([data-dockkit-tab][aria-selected='true']) {
+:global(body[data-ds-dark-theme]) .panel[data-sidebar-right-open] :global([data-dockkit-tab][aria-selected='true']) {
   background: rgba(255, 255, 255, 0.08) !important;
   color: #ffffff !important;
 }
