@@ -1265,6 +1265,13 @@ export const hi: Record<string, Record<string, string>> = {
     'secret.hide': 'रहस्य छिपाओ',
     'secret.reveal': 'रहस्य दिखाओ',
   },
+  'settings.locale': {
+    'language.title': 'भाषा',
+    'timezone.title': 'समय क्षेत्र',
+    'timezone.desc': 'आपका स्थानीय समय क्षेत्र। डिफ़ॉल्ट रूप से यह इस डिवाइस का अनुसरण करता है।',
+    'timezone.device': 'डिवाइस का समय क्षेत्र इस्तेमाल करें ({zone})',
+    'timezone.unknown': 'अज्ञात',
+  },
   'settings': {
     'archivedChats.allProjects': 'सभी परियोजनाएँ',
     'archivedChats.chats': 'चैट',

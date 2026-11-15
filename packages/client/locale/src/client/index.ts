@@ -18,6 +18,7 @@ import { parseLocaleBootstrap, type LocaleBootstrap, type LocaleBridge } from '.
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import {
   LOCALE_ID_PATTERN, LOCALE_IDS, LOCALE_PREFERENCE_FIELD, LOCALE_SETTINGS_NAMESPACE,
+  TIMEZONE_PREFERENCE_FIELD,
   type BuiltInLocaleId, type LocaleId, type LocaleSettings,
 } from '../locale-settings.ts'
 import { en, zh, type CommonKey } from '../locales/index.ts'
@@ -28,12 +29,17 @@ import { LANGUAGE_PACKS } from '../locales/languages/index.ts'
 import type { LanguageRowInjected } from './LanguageRow.tsx'
 import { LanguageRow } from './LanguageRow.tsx'
 import { createLanguageRowStore } from './settings-store.ts'
+import type { TimezoneRowInjected } from './TimezoneRow.tsx'
+import { TimezoneRow } from './TimezoneRow.tsx'
+import { createTimezoneRowStore } from './timezone-store.ts'
 
 export type { LanguageRowComponentProps, LanguageRowInjected } from './LanguageRow.tsx'
 export type { LanguageOptionRow, LanguageRowState } from './settings-store.ts'
+export type { TimezoneRowComponentProps, TimezoneRowInjected } from './TimezoneRow.tsx'
+export type { TimezoneRowState } from './timezone-store.ts'
 export type { CommonKey } from '../locales/index.ts'
 export type { BuiltInLocaleId, LocaleId, LocaleSettings, SupportedLocaleId } from '../locale-settings.ts'
-export { SUPPORTED_LOCALE_IDS } from '../locale-settings.ts'
+export { SUPPORTED_LOCALE_IDS, TIMEZONE_PREFERENCE_FIELD } from '../locale-settings.ts'
 
 // The translate currency lives in ui-slots (the render machinery synthesizes
 // the seat); re-exported here so dictionary owners import one package.
@@ -199,6 +205,8 @@ export class LocaleRuntime {
   private provisional: LocaleId
   /** Last explicit selection, including one awaiting an external registration. */
   private preference: LocaleId | undefined
+  /** Explicit timezone preference (undefined delegates to device). */
+  private timezonePreference: string | undefined
 
   /**
    * @param ctx - owning context (change events are emitted on it; the scope
@@ -291,6 +299,29 @@ export class LocaleRuntime {
   }
 
   /**
+   * Read the explicit timezone preference (undefined delegates to device).
+   * @returns IANA timezone or undefined.
+   */
+  getTimezone(): string | undefined {
+    return this.timezonePreference
+  }
+
+  /**
+   * Set the timezone preference.
+   * @param timezone - IANA timezone or undefined to delegate to device.
+   */
+  setTimezone(timezone: string | undefined): void {
+    const next = timezone?.trim() || undefined
+    if (this.timezonePreference === next) return
+    this.timezonePreference = next
+    if (typeof globalThis !== 'undefined') {
+      (globalThis as { __DSH_CLIENT_TIMEZONE__?: string | undefined }).__DSH_CLIENT_TIMEZONE__ = next
+    }
+    this.publish(this.snapshot.active, false)
+    void this.host?.set(TIMEZONE_PREFERENCE_FIELD, next ?? '')
+  }
+
+  /**
    * Add one selectable language to the shared catalog. Its fallback must
    * already be registered, and following fallback definitions must terminate
    * at English. Dictionaries may register before or after this definition.
@@ -335,8 +366,17 @@ export class LocaleRuntime {
     const section = host.getSnapshot().value
     if (section === undefined) return
     this.preference = section.preference
+    const tz = section.timezone?.trim() || undefined
+    const tzChanged = this.timezonePreference !== tz
+    this.timezonePreference = tz
+    if (typeof globalThis !== 'undefined') {
+      (globalThis as { __DSH_CLIENT_TIMEZONE__?: string | undefined }).__DSH_CLIENT_TIMEZONE__ = tz
+    }
     const target = this.resolveActive()
-    if (this.snapshot.active === target) return
+    if (this.snapshot.active === target) {
+      if (tzChanged) this.publish(target, false)
+      return
+    }
     this.publish(target, true)
   }
 
@@ -655,4 +695,28 @@ export async function apply(ctx: ClientContext): Promise<void> {
     locale: SETTINGS_NS,
     inject: injected,
   }, LanguageRow))
+
+  const timezoneStore = createTimezoneRowStore()
+  let boundTimezone: BoundActions<typeof timezoneStore> | undefined
+  const syncTimezone = (): void => {
+    const snapshot = locale.getSnapshot()
+    boundTimezone?.sync(locale.getTimezone(), snapshot.revision)
+  }
+  ctx.effect(() => locale.subscribe(syncTimezone), 'locale: timezone row synchronization')
+  syncTimezone()
+  const timezoneInjected = (actions: BoundActions<typeof timezoneStore>): TimezoneRowInjected => {
+    boundTimezone = actions
+    syncTimezone()
+    return {
+      setTimezone: (zone) => { locale.setTimezone(zone) },
+    }
+  }
+  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    name: 'settings.general.item',
+    id: 'timezone',
+    order: 5,
+    store: timezoneStore,
+    locale: SETTINGS_NS,
+    inject: timezoneInjected,
+  }, TimezoneRow))
 }

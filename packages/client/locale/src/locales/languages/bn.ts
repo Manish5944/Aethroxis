@@ -1265,6 +1265,13 @@ export const bn: Record<string, Record<string, string>> = {
     'secret.hide': 'গোপন লুকান',
     'secret.reveal': 'গোপন দেখান',
   },
+  'settings.locale': {
+    'language.title': 'ভাষা',
+    'timezone.title': 'সময় অঞ্চল',
+    'timezone.desc': 'আপনার স্থানীয় সময় অঞ্চল। ডিফল্টভাবে এটি এই ডিভাইসের সময় অঞ্চল অনুসরণ করে।',
+    'timezone.device': 'ডিভাইসের সময় অঞ্চল ব্যবহার করুন ({zone})',
+    'timezone.unknown': 'অজানা',
+  },
   'settings': {
     'archivedChats.allProjects': 'সমস্ত প্রকল্প',
     'archivedChats.chats': 'চ্যাট',

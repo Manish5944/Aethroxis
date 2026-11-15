@@ -8,6 +8,9 @@ export const LOCALE_SETTINGS_NAMESPACE = 'locale'
 /** Field carrying an explicit locale selection; absence delegates to the browser. */
 export const LOCALE_PREFERENCE_FIELD = 'preference'
 
+/** Field carrying an explicit timezone selection; absence delegates to the device. */
+export const TIMEZONE_PREFERENCE_FIELD = 'timezone'
+
 /** Accepted BCP 47-style language ids. */
 export const LOCALE_ID_PATTERN = /^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/u
 
@@ -32,11 +35,14 @@ export type LocaleId = string
 export interface LocaleSettings {
   /** Explicit locale selection; absence delegates to the browser. */
   preference?: LocaleId
+  /** Explicit timezone selection; absence delegates to the device. */
+  timezone?: string
 }
 
 /** Durable locale schema; also the wire envelope the browser scope validates against. */
 export const LocaleSettingsFields = {
   [LOCALE_PREFERENCE_FIELD]: z.string().pattern(LOCALE_ID_PATTERN).required(false),
+  [TIMEZONE_PREFERENCE_FIELD]: z.string().required(false),
 }
 
 /** Schema for the shared locale preference. */

@@ -1265,6 +1265,13 @@ export const id: Record<string, Record<string, string>> = {
     'secret.hide': 'Sembunyikan rahasia',
     'secret.reveal': 'Tunjukkan rahasia',
   },
+  'settings.locale': {
+    'language.title': 'Bahasa',
+    'timezone.title': 'Zona waktu',
+    'timezone.desc': 'Zona waktu lokal Anda. Secara default mengikuti perangkat ini.',
+    'timezone.device': 'Gunakan zona waktu perangkat ({zone})',
+    'timezone.unknown': 'tidak diketahui',
+  },
   'settings': {
     'archivedChats.allProjects': 'Semua proyek',
     'archivedChats.chats': 'Obrolan',

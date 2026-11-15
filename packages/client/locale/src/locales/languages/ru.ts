@@ -1265,6 +1265,13 @@ export const ru: Record<string, Record<string, string>> = {
     'secret.hide': 'Скрыть секрет',
     'secret.reveal': 'Показать секрет',
   },
+  'settings.locale': {
+    'language.title': 'Язык',
+    'timezone.title': 'Часовой пояс',
+    'timezone.desc': 'Ваш местный часовой пояс. По умолчанию совпадает с поясом этого устройства.',
+    'timezone.device': 'Использовать часовой пояс устройства ({zone})',
+    'timezone.unknown': 'неизвестно',
+  },
   'settings': {
     'archivedChats.allProjects': 'Все проекты',
     'archivedChats.chats': 'Чаты',

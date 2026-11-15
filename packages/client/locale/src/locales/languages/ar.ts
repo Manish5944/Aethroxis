@@ -1265,6 +1265,13 @@ export const ar: Record<string, Record<string, string>> = {
     'secret.hide': 'إخفاء السر',
     'secret.reveal': 'أظهر السر',
   },
+  'settings.locale': {
+    'language.title': 'اللغة',
+    'timezone.title': 'المنطقة الزمنية',
+    'timezone.desc': 'منطقتك الزمنية المحلية. تتبع افتراضيًا منطقة هذا الجهاز.',
+    'timezone.device': 'استخدام المنطقة الزمنية للجهاز ({zone})',
+    'timezone.unknown': 'غير معروف',
+  },
   'settings': {
     'archivedChats.allProjects': 'جميع المشاريع',
     'archivedChats.chats': 'الدردشات',

@@ -1265,6 +1265,13 @@ export const it: Record<string, Record<string, string>> = {
     'secret.hide': 'Nascondi il segreto',
     'secret.reveal': 'Mostra segreto',
   },
+  'settings.locale': {
+    'language.title': 'Lingua',
+    'timezone.title': 'Fuso orario',
+    'timezone.desc': 'Il tuo fuso orario locale. Per impostazione predefinita segue quello di questo dispositivo.',
+    'timezone.device': 'Usa il fuso orario del dispositivo ({zone})',
+    'timezone.unknown': 'sconosciuto',
+  },
   'settings': {
     'archivedChats.allProjects': 'Tutti i progetti',
     'archivedChats.chats': 'Chat',

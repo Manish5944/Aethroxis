@@ -1265,6 +1265,13 @@ export const tr: Record<string, Record<string, string>> = {
     'secret.hide': 'Hide secret',
     'secret.reveal': 'Show secret',
   },
+  'settings.locale': {
+    'language.title': 'Dil',
+    'timezone.title': 'Saat dilimi',
+    'timezone.desc': 'Yerel saat diliminiz. Varsayılan olarak bu cihazınkini izler.',
+    'timezone.device': 'Cihazın saat dilimini kullan ({zone})',
+    'timezone.unknown': 'bilinmiyor',
+  },
   'settings': {
     'archivedChats.allProjects': 'Tüm projeler',
     'archivedChats.chats': 'Chats',

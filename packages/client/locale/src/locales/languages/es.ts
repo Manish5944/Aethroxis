@@ -1265,6 +1265,13 @@ export const es: Record<string, Record<string, string>> = {
     'secret.hide': 'Ocultar secreto',
     'secret.reveal': 'Mostrar secreto',
   },
+  'settings.locale': {
+    'language.title': 'Idioma',
+    'timezone.title': 'Zona horaria',
+    'timezone.desc': 'Tu zona horaria local. De forma predeterminada sigue la de este dispositivo.',
+    'timezone.device': 'Usar la zona horaria del dispositivo ({zone})',
+    'timezone.unknown': 'desconocido',
+  },
   'settings': {
     'archivedChats.allProjects': 'Todos los proyectos',
     'archivedChats.chats': 'Charlas',

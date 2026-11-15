@@ -1265,6 +1265,13 @@ export const ko: Record<string, Record<string, string>> = {
     'secret.hide': '비밀 숨기기',
     'secret.reveal': '비밀 표시',
   },
+  'settings.locale': {
+    'language.title': '언어',
+    'timezone.title': '시간대',
+    'timezone.desc': '현지 시간대입니다. 기본적으로 이 기기의 시간대를 따릅니다.',
+    'timezone.device': '기기 시간대 사용 ({zone})',
+    'timezone.unknown': '알 수 없음',
+  },
   'settings': {
     'archivedChats.allProjects': '모든 프로젝트',
     'archivedChats.chats': '채팅',

@@ -1265,6 +1265,13 @@ export const ja: Record<string, Record<string, string>> = {
     'secret.hide': '秘密を隠す',
     'secret.reveal': 'シークレットを表示',
   },
+  'settings.locale': {
+    'language.title': '言語',
+    'timezone.title': 'タイムゾーン',
+    'timezone.desc': '現地のタイムゾーンです。既定ではこのデバイスに従います。',
+    'timezone.device': 'デバイスのタイムゾーンを使う（{zone}）',
+    'timezone.unknown': '不明',
+  },
   'settings': {
     'archivedChats.allProjects': 'すべてのプロジェクト',
     'archivedChats.chats': 'チャット',
