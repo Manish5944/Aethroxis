@@ -129,6 +129,16 @@ export interface UiWorkspace {
    * @returns created absolute path.
    */
   createDirectory(path: string, name: string): Promise<string>
+  /**
+   * The currently active main Session id, if any.
+   * @returns the selected Session id or undefined when no Session is selected.
+   */
+  getCurrentSessionId?(): SessionId | undefined
+  /**
+   * Resolve the active Workspace corresponding to the current selection or recency.
+   * @returns the active WorkspaceView or undefined when the catalog is empty.
+   */
+  getActiveWorkspace?(): WorkspaceView | undefined
 }
 
 declare module '@deepseek-ai/cordis' {
@@ -271,6 +281,38 @@ class UiWorkspaceService extends Service implements UiWorkspace {
       if (code !== 'agent-preset/not-found' && code !== 'agent-preset/invalid') throw error
       return this.createNamed(request)
     }
+  }
+
+  getCurrentSessionId(): SessionId | undefined {
+    return this.mainReference?.sessionId ?? this.selection.getSnapshot().sessionId
+  }
+
+  getActiveWorkspace(): WorkspaceView | undefined {
+    const currentSessionId = this.getCurrentSessionId()
+    const wsSnapshot = this.workspaces.list.getSnapshot()
+    if (currentSessionId !== undefined) {
+      const bySession = wsSnapshot.items.find(w => w.sessionIds.includes(currentSessionId))
+      if (bySession !== undefined) return bySession
+
+      const sessionSummary = this.sessions.list.getSnapshot().byId?.[currentSessionId]
+      if (sessionSummary?.cwd !== undefined) {
+        const scwd = sessionSummary.cwd.toLowerCase()
+        const byCwd = wsSnapshot.items.find(w => w.path && (
+          w.path.toLowerCase() === scwd || scwd.startsWith(w.path.toLowerCase())
+        ))
+        if (byCwd !== undefined) return byCwd
+      }
+    }
+
+    const sessions = this.sessions.list.getSnapshot()
+    const recent = wsSnapshot.phase === 'ready' && sessions.phase === 'ready'
+      ? recentWorkspace(wsSnapshot.items, sessions.byId)
+      : undefined
+    if (recent !== undefined) {
+      const found = wsSnapshot.items.find(w => w.workspaceId === recent)
+      if (found !== undefined) return found
+    }
+    return wsSnapshot.items[0]
   }
 
   openSession(target: SessionTarget): void {

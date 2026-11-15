@@ -29,12 +29,56 @@ interface TelegramUpdate {
 }
 
 interface ChatState {
-  lastSessionId?: string
-  lastCreatedFolder?: string
-  lastCreatedLink?: string
+  lastSessionId?: string | undefined
+  lastCreatedFolder?: string | undefined
+  lastCreatedLink?: string | undefined
+  workspaceId?: string | undefined
 }
 
-function extractAssistantText(event: any): string | null {
+interface AssistantEventLike {
+  type?: string
+  data?: {
+    content?: unknown
+    message?: {
+      content?: unknown
+    }
+  }
+  event?: AssistantEventLike
+}
+
+interface WorkspaceItemLike {
+  workspaceId?: string
+  path?: string
+  title?: string
+  sessionIds?: readonly string[]
+}
+
+interface ClientContextLike {
+  get?: (name: string) => unknown
+  root?: ClientContextLike
+  [key: string]: unknown
+}
+
+interface SessionRefLike {
+  ready?: Promise<void>
+  binding?: {
+    session?: {
+      rename: (title: string) => Promise<unknown>
+      prompt: (parts: Array<{ type: string; text: string }>, mode: string) => Promise<unknown>
+    }
+    eventSource?: {
+      getSnapshot?: () => {
+        entries?: Array<{
+          type?: string
+          event?: AssistantEventLike
+        }>
+      }
+      subscribe?: (listener: () => void) => () => void
+    }
+  }
+}
+
+function extractAssistantText(event: AssistantEventLike | undefined): string | null {
   if (!event || !event.data) return null
   const content = event.data.message?.content ?? event.data.content
   if (typeof content === 'string' && content.trim()) {
@@ -42,8 +86,9 @@ function extractAssistantText(event: any): string | null {
   }
   if (Array.isArray(content)) {
     const textBlocks = content
-      .filter((b: any) => b && (b.type === 'text' || typeof b.text === 'string'))
-      .map((b: any) => b.text || '')
+      .filter((b): b is { type?: string; text?: string } => typeof b === 'object' && b !== null)
+      .filter(b => b.type === 'text' || typeof b.text === 'string')
+      .map(b => (typeof b.text === 'string' ? b.text : ''))
       .join('')
       .trim()
     if (textBlocks) return textBlocks
@@ -56,37 +101,38 @@ class TelegramBotService {
   private running = false
   private offset = 0
   private currentToken: string | null = null
-  private clientContext: any = null
-  private chatStates = new Map<number, ChatState>()
+  private clientContext: ClientContextLike | null = null
+  private chatStates = new Map<string, ChatState>()
   private activeTurns = new Set<number>()
 
   /** Set the Cordis client context for real sessions and workspaces access */
-  public setClientContext(ctx: any): void {
+  public setClientContext(ctx: ClientContextLike): void {
     this.clientContext = ctx
   }
 
-  public getContext(): any {
+  public getContext(): ClientContextLike | null {
     if (this.clientContext) return this.clientContext
-    if (typeof window !== 'undefined' && (window as any).__DSH_CLIENT_CONTEXT__) {
-      return (window as any).__DSH_CLIENT_CONTEXT__
+    if (typeof window !== 'undefined') {
+      const g = window as unknown as { __DSH_CLIENT_CONTEXT__?: ClientContextLike }
+      if (g.__DSH_CLIENT_CONTEXT__) return g.__DSH_CLIENT_CONTEXT__
     }
     return null
   }
 
-  private getService<T = any>(name: string): T | undefined {
+  private getService<T>(name: string): T | undefined {
     const ctx = this.getContext()
     if (!ctx) return undefined
     if (typeof ctx.get === 'function') {
-      const s = ctx.get(name)
+      const s = ctx.get(name) as T | undefined
       if (s) return s
     }
-    if (ctx[name]) return ctx[name]
+    if (ctx[name]) return ctx[name] as T | undefined
     if (ctx.root) {
       if (typeof ctx.root.get === 'function') {
-        const s = ctx.root.get(name)
+        const s = ctx.root.get(name) as T | undefined
         if (s) return s
       }
-      if (ctx.root[name]) return ctx.root[name]
+      if (ctx.root[name]) return ctx.root[name] as T | undefined
     }
     return undefined
   }
@@ -144,39 +190,118 @@ class TelegramBotService {
     }
   }
 
-  private getChatState(chatId: number): ChatState {
-    let state = this.chatStates.get(chatId)
+  private getChatState(chatId: number, workspaceId?: string): ChatState {
+    const key = workspaceId ? `${chatId}.${workspaceId}` : `${chatId}`
+    let state = this.chatStates.get(key)
     if (!state) {
       state = {}
       if (typeof localStorage !== 'undefined') {
-        const savedSessionId = localStorage.getItem(`dsh.channels.telegram.session.${chatId}`)
+        const savedSessionId = workspaceId
+          ? localStorage.getItem(`dsh.channels.telegram.session.${chatId}.${workspaceId}`)
+          : localStorage.getItem(`dsh.channels.telegram.session.${chatId}`)
         if (savedSessionId) {
           state.lastSessionId = savedSessionId
         }
       }
-      this.chatStates.set(chatId, state)
+      this.chatStates.set(key, state)
     }
     return state
   }
 
-  private saveChatSessionId(chatId: number, sessionId: string): void {
-    const state = this.getChatState(chatId)
+  private saveChatSessionId(chatId: number, sessionId: string, workspaceId?: string): void {
+    const state = this.getChatState(chatId, workspaceId)
     state.lastSessionId = sessionId
+    state.workspaceId = workspaceId
     if (typeof localStorage !== 'undefined') {
       try {
+        if (workspaceId) {
+          localStorage.setItem(`dsh.channels.telegram.session.${chatId}.${workspaceId}`, sessionId)
+        }
         localStorage.setItem(`dsh.channels.telegram.session.${chatId}`, sessionId)
       } catch {}
     }
   }
 
   /**
+   * Resolves the currently active or selected workspace in the application.
+   */
+  private getActiveWorkspace(): { workspaceId?: string; cwd?: string; title?: string } | null {
+    const uiWorkspace = this.getService('uiWorkspace')
+    const workspaces = this.getService('workspaces')
+    const sessions = this.getService('sessions')
+
+    // 1. Try uiWorkspace.getActiveWorkspace() directly
+    if (uiWorkspace && typeof uiWorkspace.getActiveWorkspace === 'function') {
+      try {
+        const ws = uiWorkspace.getActiveWorkspace()
+        if (ws) {
+          return { workspaceId: ws.workspaceId, cwd: ws.path, title: ws.title }
+        }
+      } catch (err) {
+        console.warn('[telegram-bot] error calling uiWorkspace.getActiveWorkspace:', err)
+      }
+    }
+
+    // 2. Try resolving via active sessionId from uiWorkspace or localStorage
+    let currentSessionId: string | undefined
+    if (uiWorkspace && typeof uiWorkspace.getCurrentSessionId === 'function') {
+      try {
+        currentSessionId = uiWorkspace.getCurrentSessionId()
+      } catch {}
+    }
+    if (!currentSessionId && typeof localStorage !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('dsh.sessions.current')
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if (parsed && typeof parsed.sessionId === 'string') {
+            currentSessionId = parsed.sessionId
+          }
+        }
+      } catch {}
+    }
+
+    if (workspaces) {
+      const wsSnapshot = workspaces.list?.getSnapshot?.()
+      const items = wsSnapshot?.items ?? []
+
+      if (currentSessionId && items.length > 0) {
+        const found = items.find((w: WorkspaceItemLike) => Array.isArray(w.sessionIds) && w.sessionIds.includes(currentSessionId))
+        if (found) {
+          return { workspaceId: found.workspaceId, cwd: found.path, title: found.title }
+        }
+
+        if (sessions) {
+          const sessionSummary = sessions.list?.getSnapshot?.()?.byId?.[currentSessionId]
+          const scwd = sessionSummary?.cwd?.toLowerCase()
+          if (scwd) {
+            const byCwd = items.find((w: WorkspaceItemLike) => {
+              const p = w.path?.toLowerCase()
+              return Boolean(p && (p === scwd || scwd.startsWith(p)))
+            })
+            if (byCwd) {
+              return { workspaceId: byCwd.workspaceId, cwd: byCwd.path, title: byCwd.title }
+            }
+          }
+        }
+      }
+
+      if (items.length > 0) {
+        return { workspaceId: items[0].workspaceId, cwd: items[0].path, title: items[0].title }
+      }
+    }
+
+    return null
+  }
+
+  /**
    * Resolves or creates a dedicated session titled "telegram · <chatId>"
-   * exactly matching OpenHuman's thread naming and routing.
+   * targeted to the currently active workspace selected on the platform/home page.
    */
   private async getOrCreateSession(
     chatId: number,
     _senderName?: string,
-  ): Promise<{ sessionId: string; ref: any; isNew: boolean } | null> {
+  ): Promise<{ sessionId: string; ref: SessionRefLike; isNew: boolean } | null> {
     const sessions = this.getService('sessions')
     const workspaces = this.getService('workspaces')
     const uiWorkspace = this.getService('uiWorkspace')
@@ -186,14 +311,41 @@ class TelegramBotService {
       return null
     }
 
-    const state = this.getChatState(chatId)
+    const activeWorkspace = this.getActiveWorkspace()
+    const targetWorkspaceId = activeWorkspace?.workspaceId
+    const targetCwd = activeWorkspace?.cwd
+
+    const state = this.getChatState(chatId, targetWorkspaceId)
     const expectedTitle = `telegram · ${chatId}`
 
-    // 1. Check if state has lastSessionId and it's still alive in sessions catalog
+    const isSessionInTargetWorkspace = (sessionId: string): boolean => {
+      if (!targetWorkspaceId && !targetCwd) return true
+      const wsSnapshot = workspaces?.list?.getSnapshot?.()
+      const items = wsSnapshot?.items ?? []
+      if (targetWorkspaceId) {
+        const ws = items.find((w: WorkspaceItemLike) => w.workspaceId === targetWorkspaceId)
+        if (ws && Array.isArray(ws.sessionIds) && ws.sessionIds.includes(sessionId)) {
+          return true
+        }
+      }
+      if (targetCwd) {
+        const sessionSummary = sessions.list?.getSnapshot?.()?.byId?.[sessionId]
+        if (sessionSummary?.cwd) {
+          const scwd = sessionSummary.cwd.toLowerCase()
+          const tcwd = targetCwd.toLowerCase()
+          if (scwd === tcwd || scwd.startsWith(tcwd)) {
+            return true
+          }
+        }
+      }
+      return false
+    }
+
+    // 1. Check if state has lastSessionId that belongs to the current active workspace and is still alive
     if (state.lastSessionId) {
       try {
         const snapshot = sessions.list?.getSnapshot?.()
-        if (snapshot?.ids?.includes(state.lastSessionId)) {
+        if (snapshot?.ids?.includes(state.lastSessionId) && isSessionInTargetWorkspace(state.lastSessionId)) {
           const ref = sessions.retain(state.lastSessionId, { source: 'gateway' })
           await ref.ready
           if (ref.binding?.session) {
@@ -211,14 +363,14 @@ class TelegramBotService {
       }
     }
 
-    // 2. Check if a session already titled "telegram · <chatId>" exists in sessions catalog
+    // 2. Check if a session already titled "telegram · <chatId>" belongs to the active target workspace
     try {
       const snapshot = sessions.list?.getSnapshot?.()
       if (snapshot?.ids) {
         for (const id of snapshot.ids) {
           const item = snapshot.byId?.[id]
-          if (item?.displayTitle === expectedTitle || item?.title === expectedTitle) {
-            this.saveChatSessionId(chatId, id)
+          if ((item?.displayTitle === expectedTitle || item?.title === expectedTitle) && isSessionInTargetWorkspace(id)) {
+            this.saveChatSessionId(chatId, id, targetWorkspaceId)
             const ref = sessions.retain(id, { source: 'gateway' })
             await ref.ready
             if (ref.binding?.session) {
@@ -236,27 +388,15 @@ class TelegramBotService {
       console.warn('[telegram-bot] error searching existing session catalog:', err)
     }
 
-    // 3. Create a fresh session in the active workspace
+    // 3. Create a fresh session in the active target workspace
     try {
-      let workspaceId: string | undefined
-      let cwd: string | undefined
-
-      if (workspaces) {
-        const wsSnapshot = workspaces.list?.getSnapshot?.()
-        const firstWorkspace = wsSnapshot?.items?.[0]
-        if (firstWorkspace) {
-          workspaceId = firstWorkspace.workspaceId
-          cwd = firstWorkspace.path
-        }
-      }
-
-      const sessionId = await sessions.create({ workspaceId, cwd })
+      const sessionId = await sessions.create({ workspaceId: targetWorkspaceId, cwd: targetCwd })
       if (!sessionId) {
         console.warn('[telegram-bot] failed to create new session from host')
         return null
       }
 
-      this.saveChatSessionId(chatId, sessionId)
+      this.saveChatSessionId(chatId, sessionId, targetWorkspaceId)
       const ref = sessions.retain(sessionId, { source: 'gateway' })
       await ref.ready
 
@@ -319,13 +459,13 @@ class TelegramBotService {
         botToken,
         chatId,
         `👋 <b>नमस्ते ${senderName}!</b>\n\n` +
-          `आपका Telegram चैनल सीधे <b>Aethroxis</b> और आपके चयनित AI मॉडल से जुड़ा हुआ है।\n\n` +
+          'आपका Telegram चैनल सीधे <b>Aethroxis</b> और आपके चयनित AI मॉडल से जुड़ा हुआ है।\n\n' +
           `📂 <b>सत्र (Session):</b> <code>${sessionDisplay}</code>\n\n` +
-          `💬 <b>आप जो भी संदेश यहाँ भेजेंगे:</b>\n` +
+          '💬 <b>आप जो भी संदेश यहाँ भेजेंगे:</b>\n' +
           `• वह सीधे आपके Aethroxis ऐप के चैट पेज (Sidebar में <code>${sessionDisplay}</code>) में दिखेगा।\n` +
-          `• आपका चयनित AI मॉडल उस पर कार्य करेगा, टूल्स चलाएगा या फ़ाइलें/फ़ोल्डर बनाएगा।\n` +
-          `• उसका उत्तर तुरंत यहाँ Telegram पर वापस भेजा जाएगा।\n\n` +
-          `अब आप कोई भी प्रश्न पूछ सकते हैं या कार्य दे सकते हैं (जैसे: <i>"मुझे एक वेबसाइट बना करके दे एप्पल जैसे डिजाइन सिस्टम के साथ"</i>)!`,
+          '• आपका चयनित AI मॉडल उस पर कार्य करेगा, टूल्स चलाएगा या फ़ाइलें/फ़ोल्डर बनाएगा।\n' +
+          '• उसका उत्तर तुरंत यहाँ Telegram पर वापस भेजा जाएगा।\n\n' +
+          'अब आप कोई भी प्रश्न पूछ सकते हैं या कार्य दे सकते हैं (जैसे: <i>"मुझे एक वेबसाइट बना करके दे एप्पल जैसे डिजाइन सिस्टम के साथ"</i>)!',
         'HTML',
       )
       return
@@ -336,7 +476,7 @@ class TelegramBotService {
       await this.sendMessage(
         botToken,
         chatId,
-        `⏳ <i>पिछला कार्य प्रोसेस हो रहा है, कृपया कुछ क्षण प्रतीक्षा करें...</i>`,
+        '⏳ <i>पिछला कार्य प्रोसेस हो रहा है, कृपया कुछ क्षण प्रतीक्षा करें...</i>',
         'HTML',
       )
       return
@@ -357,7 +497,7 @@ class TelegramBotService {
         await this.sendMessage(
           botToken,
           chatId,
-          `⚠️ <b>Aethroxis सत्र कनेक्ट नहीं हो सका।</b>\nकृपया सुनिश्चित करें कि Aethroxis ऐप खुला है।`,
+          '⚠️ <b>Aethroxis सत्र कनेक्ट नहीं हो सका।</b>\nकृपया सुनिश्चित करें कि Aethroxis ऐप खुला है।',
           'HTML',
         )
         return
@@ -402,13 +542,14 @@ class TelegramBotService {
           'HTML',
         )
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       clearInterval(typingInterval)
       console.error('[telegram-bot] error processing turn:', err)
+      const message = err instanceof Error ? err.message : String(err)
       await this.sendMessage(
         botToken,
         chatId,
-        `❌ संदेश प्रोसेस करते समय त्रुटि आई: ${err?.message || 'अज्ञात त्रुटि'}`,
+        `❌ संदेश प्रोसेस करते समय त्रुटि आई: ${message || 'अज्ञात त्रुटि'}`,
       )
     } finally {
       clearInterval(typingInterval)
@@ -420,7 +561,7 @@ class TelegramBotService {
    * Watches the SessionEventSource for the assistant response and turn completion.
    */
   private async waitForAssistantResponse(
-    ref: any,
+    ref: SessionRefLike,
     initialCount: number,
     timeoutMs: number,
   ): Promise<string | null> {
