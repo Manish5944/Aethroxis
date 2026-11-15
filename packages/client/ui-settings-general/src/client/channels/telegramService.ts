@@ -1,3 +1,5 @@
+import type { Context } from '@deepseek-ai/cordis'
+
 /**
  * Real Telegram Bot service connected directly to Aethroxis:
  * - Mirrors OpenHuman channel behavior: creates/maps a dedicated session titled "telegram · <chatId>".
@@ -53,10 +55,35 @@ interface WorkspaceItemLike {
   sessionIds?: readonly string[]
 }
 
-interface ClientContextLike {
-  get?: (name: string) => unknown
-  root?: ClientContextLike
-  [key: string]: unknown
+interface ServiceWorkspaces {
+  list?: {
+    getSnapshot?: () => {
+      items?: WorkspaceItemLike[]
+    }
+  }
+}
+
+interface ServiceSessionSummary {
+  cwd?: string
+  displayTitle?: string
+  title?: string
+}
+
+interface ServiceSessions {
+  list?: {
+    getSnapshot?: () => {
+      ids?: string[]
+      byId?: Record<string, ServiceSessionSummary | undefined>
+    }
+  }
+  create?: (opts?: { workspaceId?: string | undefined; cwd?: string | undefined }) => Promise<string>
+  retain: (sessionId: string, opts: { source: string }) => SessionRefLike
+}
+
+interface ServiceUiWorkspace {
+  openSession?: (sessionId: string) => void
+  getCurrentSessionId?: () => string | undefined
+  getActiveWorkspace?: () => WorkspaceItemLike | undefined
 }
 
 interface SessionRefLike {
@@ -101,38 +128,40 @@ class TelegramBotService {
   private running = false
   private offset = 0
   private currentToken: string | null = null
-  private clientContext: ClientContextLike | null = null
+  private clientContext: Context | null = null
   private chatStates = new Map<string, ChatState>()
   private activeTurns = new Set<number>()
 
   /** Set the Cordis client context for real sessions and workspaces access */
-  public setClientContext(ctx: ClientContextLike): void {
+  public setClientContext(ctx: Context): void {
     this.clientContext = ctx
   }
 
-  public getContext(): ClientContextLike | null {
+  public getContext(): Context | null {
     if (this.clientContext) return this.clientContext
     if (typeof window !== 'undefined') {
-      const g = window as unknown as { __DSH_CLIENT_CONTEXT__?: ClientContextLike }
+      const g = window as unknown as { __DSH_CLIENT_CONTEXT__?: Context }
       if (g.__DSH_CLIENT_CONTEXT__) return g.__DSH_CLIENT_CONTEXT__
     }
     return null
   }
 
-  private getService<T>(name: string): T | undefined {
+  private getService<T = Record<string, unknown>>(name: string): T | undefined {
     const ctx = this.getContext()
     if (!ctx) return undefined
     if (typeof ctx.get === 'function') {
       const s = ctx.get(name) as T | undefined
       if (s) return s
     }
-    if (ctx[name]) return ctx[name] as T | undefined
+    const record = ctx as unknown as Record<string, unknown>
+    if (record[name]) return record[name] as T | undefined
     if (ctx.root) {
       if (typeof ctx.root.get === 'function') {
         const s = ctx.root.get(name) as T | undefined
         if (s) return s
       }
-      if (ctx.root[name]) return ctx.root[name] as T | undefined
+      const rootRecord = ctx.root as unknown as Record<string, unknown>
+      if (rootRecord[name]) return rootRecord[name] as T | undefined
     }
     return undefined
   }
@@ -225,10 +254,10 @@ class TelegramBotService {
   /**
    * Resolves the currently active or selected workspace in the application.
    */
-  private getActiveWorkspace(): { workspaceId?: string; cwd?: string; title?: string } | null {
-    const uiWorkspace = this.getService('uiWorkspace')
-    const workspaces = this.getService('workspaces')
-    const sessions = this.getService('sessions')
+  private getActiveWorkspace(): { workspaceId?: string | undefined; cwd?: string | undefined; title?: string | undefined } | null {
+    const uiWorkspace = this.getService<ServiceUiWorkspace>('uiWorkspace')
+    const workspaces = this.getService<ServiceWorkspaces>('workspaces')
+    const sessions = this.getService<ServiceSessions>('sessions')
 
     // 1. Try uiWorkspace.getActiveWorkspace() directly
     if (uiWorkspace && typeof uiWorkspace.getActiveWorkspace === 'function') {
@@ -253,7 +282,7 @@ class TelegramBotService {
       try {
         const raw = localStorage.getItem('dsh.sessions.current')
         if (raw) {
-          const parsed = JSON.parse(raw)
+          const parsed = JSON.parse(raw) as { sessionId?: unknown }
           if (parsed && typeof parsed.sessionId === 'string') {
             currentSessionId = parsed.sessionId
           }
@@ -271,8 +300,8 @@ class TelegramBotService {
           return { workspaceId: found.workspaceId, cwd: found.path, title: found.title }
         }
 
-        if (sessions) {
-          const sessionSummary = sessions.list?.getSnapshot?.()?.byId?.[currentSessionId]
+        if (sessions?.list?.getSnapshot) {
+          const sessionSummary = sessions.list.getSnapshot()?.byId?.[currentSessionId]
           const scwd = sessionSummary?.cwd?.toLowerCase()
           if (scwd) {
             const byCwd = items.find((w: WorkspaceItemLike) => {
@@ -286,8 +315,9 @@ class TelegramBotService {
         }
       }
 
-      if (items.length > 0) {
-        return { workspaceId: items[0].workspaceId, cwd: items[0].path, title: items[0].title }
+      const first = items[0]
+      if (first) {
+        return { workspaceId: first.workspaceId, cwd: first.path, title: first.title }
       }
     }
 
@@ -302,11 +332,11 @@ class TelegramBotService {
     chatId: number,
     _senderName?: string,
   ): Promise<{ sessionId: string; ref: SessionRefLike; isNew: boolean } | null> {
-    const sessions = this.getService('sessions')
-    const workspaces = this.getService('workspaces')
-    const uiWorkspace = this.getService('uiWorkspace')
+    const sessions = this.getService<ServiceSessions>('sessions')
+    const workspaces = this.getService<ServiceWorkspaces>('workspaces')
+    const uiWorkspace = this.getService<ServiceUiWorkspace>('uiWorkspace')
 
-    if (!sessions) {
+    if (!sessions || typeof sessions.retain !== 'function') {
       console.warn('[telegram-bot] sessions service not found in context')
       return null
     }
@@ -328,8 +358,8 @@ class TelegramBotService {
           return true
         }
       }
-      if (targetCwd) {
-        const sessionSummary = sessions.list?.getSnapshot?.()?.byId?.[sessionId]
+      if (targetCwd && sessions.list?.getSnapshot) {
+        const sessionSummary = sessions.list.getSnapshot()?.byId?.[sessionId]
         if (sessionSummary?.cwd) {
           const scwd = sessionSummary.cwd.toLowerCase()
           const tcwd = targetCwd.toLowerCase()
@@ -390,6 +420,10 @@ class TelegramBotService {
 
     // 3. Create a fresh session in the active target workspace
     try {
+      if (typeof sessions.create !== 'function') {
+        console.warn('[telegram-bot] sessions.create is not available')
+        return null
+      }
       const sessionId = await sessions.create({ workspaceId: targetWorkspaceId, cwd: targetCwd })
       if (!sessionId) {
         console.warn('[telegram-bot] failed to create new session from host')
@@ -504,8 +538,12 @@ class TelegramBotService {
       }
 
       const { ref, sessionId } = sessionInfo
-      const session = ref.binding.session
-      const eventSource = ref.binding.eventSource
+      const session = ref.binding?.session
+      const eventSource = ref.binding?.eventSource
+      if (!session) {
+        clearInterval(typingInterval)
+        return
+      }
 
       // Count existing entries to detect new response events from this turn
       const initialEntryCount = eventSource?.getSnapshot?.()?.entries?.length ?? 0
@@ -520,7 +558,7 @@ class TelegramBotService {
       await session.prompt([{ type: 'text', text }], 'queue')
 
       // Ensure the chat is focused in the UI
-      const uiWorkspace = this.getService('uiWorkspace')
+      const uiWorkspace = this.getService<ServiceUiWorkspace>('uiWorkspace')
       if (uiWorkspace && typeof uiWorkspace.openSession === 'function') {
         try {
           uiWorkspace.openSession(sessionId)
