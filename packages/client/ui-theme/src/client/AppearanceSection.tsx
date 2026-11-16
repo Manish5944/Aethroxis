@@ -1,15 +1,37 @@
 /**
- * Appearance settings section: full appearance control matching Image 3.
- * Includes Theme preset, Mode (Light/Dark/System), Accent colors, Background wallpaper,
- * Font size, Latin/CJK Fonts, Terminal theme, Shortcuts launcher toggle, Tool short names,
- * and Theme packs curated for Aethroxis Harness.
+ * Appearance settings section.
+ * Directly adapted from the PenguinHarness appearance implementation:
+ * - ThemePicker with built-in and imported theme packs
+ * - Color Mode (Light, Dark, System)
+ * - Dynamic Theme Accent SwatchPicker (theme's own neutral + theme presets)
+ * - Complete BackgroundControls (live preview, transparency slider, display mode, alignment)
+ * - Font size (XS, S, M, L, XL)
+ * - Dual Font Selectors (Latin and CJK)
+ * - Terminal Theme (App, Light, Dark)
+ * - Shortcuts launcher toggle
+ * - Tool short names toggle
+ * - Complete ThemePacksSection with 3-dot swatches, badges, export, and import.
  */
-import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import clsx from 'clsx'
 import { Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type { ThemeRuntime, ThemeSnapshot } from './index.ts'
 import type { ThemePreference } from '../theme-settings.ts'
+import {
+  findTheme,
+  getAllThemes,
+  accentSwatches,
+  effectiveAccent,
+  type ThemePackManifest,
+} from './theme-manifests.ts'
+import {
+  readBackground,
+  applyBackgroundToDom,
+  type BackgroundSettings,
+} from './background-state.ts'
+import { BackgroundControls } from './BackgroundControls.tsx'
+import { ThemePacksSection } from './ThemePacksSection.tsx'
 import css from './AppearanceSection.module.css'
 
 export interface AppearanceSectionInjected {
@@ -20,16 +42,6 @@ export interface AppearanceSectionInjected {
 export type AppearanceSectionProps =
   Partial<PropsRuntime<'settings.section'>> & PropsLocale<'settings.theme'> & AppearanceSectionInjected
 
-const ACCENT_COLORS = [
-  { id: 'slate', hex: '#1e293b' },
-  { id: 'green', hex: '#15803d' },
-  { id: 'blue', hex: '#2563eb' },
-  { id: 'orange', hex: '#ea580c' },
-  { id: 'purple', hex: '#7c3aed' },
-  { id: 'gold', hex: '#ca8a04' },
-  { id: 'gray', hex: '#475569' },
-] as const
-
 const FONT_SIZES = [
   { label: 'XS', px: 12 },
   { label: 'S', px: 13 },
@@ -39,111 +51,47 @@ const FONT_SIZES = [
 ] as const
 
 const LATIN_FONTS = [
-  { value: 'default', isKey: true },
+  { value: 'theme', isKey: true },
+  { value: 'system', isSystem: true },
+  { value: 'Mona Sans Variable, sans-serif', name: 'Mona Sans' },
+  { value: 'IBM Plex Sans Variable, sans-serif', name: 'IBM Plex Sans' },
   { value: 'Inter, -apple-system, sans-serif', name: 'Inter' },
-  { value: 'Montserrat, -apple-system, sans-serif', name: 'Montserrat' },
   { value: 'Roboto, -apple-system, sans-serif', name: 'Roboto' },
   { value: "'Segoe UI', -apple-system, sans-serif", name: 'Segoe UI' },
   { value: 'Arial, sans-serif', name: 'Arial' },
 ] as const
 
 const CJK_FONTS = [
-  { value: 'default', isKey: true },
+  { value: 'theme', isKey: true },
+  { value: 'system', isSystem: true },
+  { value: 'MiSans, sans-serif', name: 'MiSans' },
+  { value: "'Noto Sans SC', sans-serif", name: 'Noto Sans SC' },
   { value: "'PingFang SC', 'Hiragino Sans GB', sans-serif", name: 'PingFang SC' },
   { value: "'Microsoft YaHei', sans-serif", name: 'Microsoft YaHei' },
-  { value: "'Noto Sans SC', sans-serif", name: 'Noto Sans SC' },
-  { value: 'SimSun, serif', name: 'SimSun' },
+  { value: 'LXGW WenKai GB Screen, sans-serif', name: 'LXGW WenKai GB Screen' },
 ] as const
 
-const THEME_OPTIONS = [
-  { id: 'frost', name: 'Frost' },
-  { id: 'classic', name: 'Aethroxis Classic' },
-  { id: 'cyber', name: 'DeepSeek Cyber' },
-  { id: 'emerald', name: 'Emerald Studio' },
-  { id: 'sunset', name: 'Sunset Orange' },
-  { id: 'midnight', name: 'Midnight Amethyst' },
-] as const
-
-const THEME_PACKS = [
-  {
-    id: 'classic',
-    titleKey: 'appearance.pack.classic.title' as const,
-    descKey: 'appearance.pack.classic.desc' as const,
-    swatches: ['#ffffff', '#f1f5f9', '#2563eb'],
-    accent: '#2563eb',
-    mode: 'light' as const,
-  },
-  {
-    id: 'frost',
-    titleKey: 'appearance.pack.frost.title' as const,
-    descKey: 'appearance.pack.frost.desc' as const,
-    swatches: ['#f0f9ff', '#e0f2fe', '#0284c7'],
-    accent: '#0284c7',
-    mode: 'light' as const,
-  },
-  {
-    id: 'cyber',
-    titleKey: 'appearance.pack.cyber.title' as const,
-    descKey: 'appearance.pack.cyber.desc' as const,
-    swatches: ['#0f172a', '#1e293b', '#06b6d4'],
-    accent: '#06b6d4',
-    mode: 'dark' as const,
-  },
-  {
-    id: 'emerald',
-    titleKey: 'appearance.pack.emerald.title' as const,
-    descKey: 'appearance.pack.emerald.desc' as const,
-    swatches: ['#f0fdf4', '#dcfce7', '#15803d'],
-    accent: '#15803d',
-    mode: 'light' as const,
-  },
-  {
-    id: 'sunset',
-    titleKey: 'appearance.pack.sunset.title' as const,
-    descKey: 'appearance.pack.sunset.desc' as const,
-    swatches: ['#fff7ed', '#ffedd5', '#ea580c'],
-    accent: '#ea580c',
-    mode: 'light' as const,
-  },
-  {
-    id: 'midnight',
-    titleKey: 'appearance.pack.midnight.title' as const,
-    descKey: 'appearance.pack.midnight.desc' as const,
-    swatches: ['#09090b', '#18181b', '#7c3aed'],
-    accent: '#7c3aed',
-    mode: 'dark' as const,
-  },
-] as const
-
-function applyCustomBackground(dataUrl: string | null): void {
-  if (typeof document === 'undefined') return
-  let layer = document.getElementById('aethroxis-custom-bg-layer')
-  if (!dataUrl) {
-    if (layer) layer.remove()
-    document.documentElement.style.removeProperty('--aethroxis-bg-image')
-    return
-  }
-  document.documentElement.style.setProperty('--aethroxis-bg-image', `url(${dataUrl})`)
-  if (!layer) {
-    layer = document.createElement('div')
-    layer.id = 'aethroxis-custom-bg-layer'
-    layer.style.position = 'fixed'
-    layer.style.top = '0'
-    layer.style.left = '0'
-    layer.style.width = '100vw'
-    layer.style.height = '100vh'
-    layer.style.pointerEvents = 'none'
-    layer.style.zIndex = '0'
-    layer.style.backgroundSize = 'cover'
-    layer.style.backgroundPosition = 'center'
-    layer.style.backgroundRepeat = 'no-repeat'
-    layer.style.opacity = '0.14'
-    document.body.prepend(layer)
-  }
-  layer.style.backgroundImage = `url(${dataUrl})`
+function InfoIcon() {
+  return (
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <circle cx="12" cy="12" r="10" />
+      <line x1="12" y1="16" x2="12" y2="12" />
+      <line x1="12" y1="8" x2="12.01" y2="8" />
+    </svg>
+  )
 }
 
-function applyAccentColor(theme: ThemeRuntime, color: string): void {
+function applyAccentToDom(theme: ThemeRuntime, color: string): void {
   if (typeof document === 'undefined') return
   document.documentElement.style.setProperty('--dsw-alias-brand-primary', color)
   document.documentElement.style.setProperty('--dsw-accent-color', color)
@@ -157,150 +105,148 @@ function applyAccentColor(theme: ThemeRuntime, color: string): void {
   }
 }
 
-function InfoIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" />
-      <line x1="12" y1="16" x2="12" y2="12" />
-      <line x1="12" y1="8" x2="12.01" y2="8" />
-    </svg>
-  )
-}
-
 export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps) {
   const initialSnapshot = getTheme()
   const [preference, setPreference] = useState<ThemePreference>(initialSnapshot.preference)
+  const isDark =
+    preference === 'dark' ||
+    (preference === 'system' &&
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches)
+
   const [currentFontSize, setCurrentFontSize] = useState<number>(initialSnapshot.fontSizes.text)
+
   const [activeThemeId, setActiveThemeId] = useState<string>(() => {
-    return (typeof localStorage !== 'undefined' && localStorage.getItem('aethroxis_theme_preset')) || 'frost'
+    return (
+      (typeof localStorage !== 'undefined' && localStorage.getItem('aethroxis_theme_preset')) ||
+      'frost'
+    )
   })
+
   const [accentColor, setAccentColor] = useState<string>(() => {
-    return (typeof localStorage !== 'undefined' && localStorage.getItem('aethroxis_accent')) || '#2563eb'
+    return (typeof localStorage !== 'undefined' && localStorage.getItem('aethroxis_accent')) || ''
   })
-  const [bgImage, setBgImage] = useState<string | null>(() => {
-    return typeof localStorage !== 'undefined' ? localStorage.getItem('aethroxis_appearance_bg') : null
-  })
+
+  // Background state
+  const [bgData, setBgData] = useState<{ image: string | null; settings: BackgroundSettings }>(
+    readBackground,
+  )
+
   const [latinFont, setLatinFont] = useState<string>(() => {
-    return (typeof localStorage !== 'undefined' && localStorage.getItem('aethroxis_font_latin')) || 'default'
+    return (
+      (typeof localStorage !== 'undefined' && localStorage.getItem('aethroxis_font_latin')) ||
+      'theme'
+    )
   })
   const [cjkFont, setCjkFont] = useState<string>(() => {
-    return (typeof localStorage !== 'undefined' && localStorage.getItem('aethroxis_font_cjk')) || 'default'
+    return (
+      (typeof localStorage !== 'undefined' && localStorage.getItem('aethroxis_font_cjk')) ||
+      'theme'
+    )
   })
+
   const [terminalTheme, setTerminalTheme] = useState<string>(() => {
-    return (typeof localStorage !== 'undefined' && localStorage.getItem('aethroxis_terminal_theme')) || 'app'
+    return (
+      (typeof localStorage !== 'undefined' && localStorage.getItem('aethroxis_terminal_theme')) ||
+      'app'
+    )
   })
+
   const [shortcutsLauncher, setShortcutsLauncher] = useState<boolean>(() => {
     if (typeof localStorage === 'undefined') return true
     const saved = localStorage.getItem('aethroxis_shortcuts_launcher')
     return saved !== null ? saved === 'true' : true
   })
+
   const [toolShortNames, setToolShortNames] = useState<boolean>(() => {
     if (typeof localStorage === 'undefined') return false
     return localStorage.getItem('aethroxis_tool_short_names') === 'true'
   })
 
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  // Current theme pack manifest
+  const currentPack: ThemePackManifest = findTheme(activeThemeId)
+  const activeAccent = effectiveAccent(currentPack, accentColor, isDark)
+  const themeSwatches = accentSwatches(currentPack, isDark)
 
-  // Sync with ThemeRuntime snapshot changes
+  // Sync with theme snapshot changes
   useEffect(() => {
-    const handleSnapshot = () => {
-      const snap = getTheme()
-      setPreference(snap.preference)
-      setCurrentFontSize(snap.fontSizes.text)
-    }
-    // Re-read on mount
-    handleSnapshot()
+    const snap = getTheme()
+    setPreference(snap.preference)
+    setCurrentFontSize(snap.fontSizes.text)
   }, [getTheme])
 
-  // Initial apply of saved accent and background
+  // Initial and reactive application of accent, background, and terminal theme
   useEffect(() => {
-    applyAccentColor(theme, accentColor)
-    applyCustomBackground(bgImage)
+    applyAccentToDom(theme, activeAccent)
+    applyBackgroundToDom(bgData.image, bgData.settings)
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-terminal-theme', terminalTheme)
     }
-  }, [theme, accentColor, bgImage, terminalTheme])
+  }, [theme, activeAccent, bgData, terminalTheme])
 
-  const handleThemePresetChange = useCallback((id: string) => {
-    setActiveThemeId(id)
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('aethroxis_theme_preset', id)
-    }
-    const pack = THEME_PACKS.find(p => p.id === id)
-    if (pack) {
-      theme.setTheme(pack.mode)
-      setPreference(pack.mode)
-      setAccentColor(pack.accent)
+  const handleThemeChange = useCallback(
+    (id: string) => {
+      setActiveThemeId(id)
       if (typeof localStorage !== 'undefined') {
-        localStorage.setItem('aethroxis_accent', pack.accent)
+        localStorage.setItem('aethroxis_theme_preset', id)
       }
-      applyAccentColor(theme, pack.accent)
-    }
-  }, [theme])
-
-  const handleModeChange = useCallback((mode: ThemePreference) => {
-    theme.setTheme(mode)
-    setPreference(mode)
-  }, [theme])
-
-  const handleAccentChange = useCallback((color: string) => {
-    setAccentColor(color)
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('aethroxis_accent', color)
-    }
-    applyAccentColor(theme, color)
-  }, [theme])
-
-  const handleFontSizeChange = useCallback((px: number) => {
-    setCurrentFontSize(px)
-    theme.setFontSize('text', px)
-  }, [theme])
-
-  const handleFileSelect = useCallback((e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    const reader = new FileReader()
-    reader.onload = (event) => {
-      const dataUrl = event.target?.result as string
-      if (dataUrl) {
-        setBgImage(dataUrl)
-        if (typeof localStorage !== 'undefined') {
-          try {
-            localStorage.setItem('aethroxis_appearance_bg', dataUrl)
-          } catch {
-            // Storage quota exceeded fallback
-          }
-        }
-        applyCustomBackground(dataUrl)
+      const pack = findTheme(id)
+      if (pack.defaultMode) {
+        theme.setTheme(pack.defaultMode)
+        setPreference(pack.defaultMode)
       }
-    }
-    reader.readAsDataURL(file)
-  }, [])
+      const defaultHex = isDark ? pack.accent.own.dark : pack.accent.own.light
+      setAccentColor(defaultHex)
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('aethroxis_accent', defaultHex)
+      }
+      applyAccentToDom(theme, defaultHex)
+    },
+    [isDark, theme],
+  )
 
-  const handleClearBg = useCallback(() => {
-    setBgImage(null)
-    if (typeof localStorage !== 'undefined') {
-      localStorage.removeItem('aethroxis_appearance_bg')
-    }
-    applyCustomBackground(null)
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ''
-    }
-  }, [])
+  const handleModeChange = useCallback(
+    (mode: ThemePreference) => {
+      theme.setTheme(mode)
+      setPreference(mode)
+    },
+    [theme],
+  )
 
-  const handleLatinFontChange = useCallback((font: string) => {
-    setLatinFont(font)
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('aethroxis_font_latin', font)
-    }
-    const val = font === 'default' ? '' : font
-    theme.setFontFamily('text', val)
-  }, [theme])
+  const handleAccentChange = useCallback(
+    (hex: string) => {
+      setAccentColor(hex)
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('aethroxis_accent', hex)
+      }
+      applyAccentToDom(theme, hex)
+    },
+    [theme],
+  )
 
-  const handleCjkFontChange = useCallback((font: string) => {
-    setCjkFont(font)
+  const handleFontSizeChange = useCallback(
+    (px: number) => {
+      setCurrentFontSize(px)
+      theme.setFontSize('text', px)
+    },
+    [theme],
+  )
+
+  const handleLatinFontChange = useCallback(
+    (val: string) => {
+      setLatinFont(val)
+      if (typeof localStorage !== 'undefined') {
+        localStorage.setItem('aethroxis_font_latin', val)
+      }
+      theme.setFontFamily('text', val === 'theme' ? '' : val)
+    },
+    [theme],
+  )
+
+  const handleCjkFontChange = useCallback((val: string) => {
+    setCjkFont(val)
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem('aethroxis_font_cjk', font)
+      localStorage.setItem('aethroxis_font_cjk', val)
     }
   }, [])
 
@@ -321,7 +267,9 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
       localStorage.setItem('aethroxis_shortcuts_launcher', String(next))
     }
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('aethroxis:shortcuts-launcher-changed', { detail: { enabled: next } }))
+      window.dispatchEvent(
+        new CustomEvent('aethroxis:shortcuts-launcher-changed', { detail: { enabled: next } }),
+      )
     }
   }, [shortcutsLauncher])
 
@@ -332,9 +280,13 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
       localStorage.setItem('aethroxis_tool_short_names', String(next))
     }
     if (typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent('aethroxis:tool-short-names-changed', { detail: { enabled: next } }))
+      window.dispatchEvent(
+        new CustomEvent('aethroxis:tool-short-names-changed', { detail: { enabled: next } }),
+      )
     }
   }, [toolShortNames])
+
+  const allThemes = getAllThemes()
 
   return (
     <div className={css.section}>
@@ -347,19 +299,23 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
         <div className={css.row}>
           <div className={css.rowLeft}>
             <span className={css.rowLabel}>{t('appearance.theme')}</span>
-            <Tooltip label={t('appearance.themeDesc')}>
-              <span className={css.infoIcon}><InfoIcon /></span>
+            <Tooltip label={t('appearance.themeInfo')}>
+              <span className={css.infoIcon}>
+                <InfoIcon />
+              </span>
             </Tooltip>
           </div>
           <div className={css.rowRight}>
             <select
               className={css.select}
               value={activeThemeId}
-              onChange={e => handleThemePresetChange(e.target.value)}
+              onChange={e => handleThemeChange(e.target.value)}
               aria-label={t('appearance.theme')}
             >
-              {THEME_OPTIONS.map(opt => (
-                <option key={opt.id} value={opt.id}>{opt.name}</option>
+              {allThemes.map(pack => (
+                <option key={pack.id} value={pack.id}>
+                  {pack.names.en || pack.names.zh}
+                </option>
               ))}
             </select>
           </div>
@@ -369,8 +325,10 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
         <div className={css.row}>
           <div className={css.rowLeft}>
             <span className={css.rowLabel}>{t('appearance.mode')}</span>
-            <Tooltip label={t('appearance.modeDesc')}>
-              <span className={css.infoIcon}><InfoIcon /></span>
+            <Tooltip label={t('appearance.colorModeInfo')}>
+              <span className={css.infoIcon}>
+                <InfoIcon />
+              </span>
             </Tooltip>
           </div>
           <div className={css.rowRight}>
@@ -389,74 +347,55 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
           </div>
         </div>
 
-        {/* Row 3: Accent */}
+        {/* Row 3: Accent Swatches */}
         <div className={css.row}>
           <div className={css.rowLeft}>
             <span className={css.rowLabel}>{t('appearance.accent')}</span>
-            <Tooltip label={t('appearance.accentDesc')}>
-              <span className={css.infoIcon}><InfoIcon /></span>
+            <Tooltip label={t('appearance.accentInfo')}>
+              <span className={css.infoIcon}>
+                <InfoIcon />
+              </span>
             </Tooltip>
           </div>
           <div className={css.rowRight}>
             <div className={css.accentGroup}>
-              {ACCENT_COLORS.map(c => (
-                <button
-                  key={c.id}
-                  type="button"
-                  className={clsx(css.colorCircle, accentColor.toLowerCase() === c.hex.toLowerCase() && css.colorCircleActive)}
-                  style={{ backgroundColor: c.hex }}
-                  onClick={() => handleAccentChange(c.hex)}
-                  aria-label={c.id}
-                >
-                  {accentColor.toLowerCase() === c.hex.toLowerCase() && <span className={css.innerDot} />}
-                </button>
-              ))}
+              {themeSwatches.map((s) => {
+                const isSelected = activeAccent.toLowerCase() === s.hex.toLowerCase()
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    className={clsx(css.colorCircle, isSelected && css.colorCircleActive)}
+                    style={{ backgroundColor: s.hex }}
+                    onClick={() => handleAccentChange(s.hex)}
+                    aria-label={s.label}
+                    title={s.label}
+                  >
+                    {isSelected && <span className={css.innerDot} />}
+                  </button>
+                )
+              })}
             </div>
           </div>
         </div>
 
-        {/* Row 4: Background */}
-        <div className={css.row}>
-          <div className={css.rowLeft}>
-            <span className={css.rowLabel}>{t('appearance.background')}</span>
-            <Tooltip label={t('appearance.backgroundDesc')}>
-              <span className={css.infoIcon}><InfoIcon /></span>
-            </Tooltip>
-          </div>
-          <div className={css.rowRight}>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              style={{ display: 'none' }}
-              onChange={handleFileSelect}
-            />
-            <div className={css.bgActions}>
-              {bgImage && (
-                <>
-                  <img src={bgImage} alt="Preview" className={css.bgThumb} />
-                  <button type="button" className={css.btnClear} onClick={handleClearBg}>
-                    {t('appearance.clearImage')}
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                className={css.btnSecondary}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {bgImage ? t('appearance.changeImage') : t('appearance.chooseImage')}
-              </button>
-            </div>
-          </div>
-        </div>
+        {/* Row 4: Background Controls */}
+        <BackgroundControls
+          image={bgData.image}
+          settings={bgData.settings}
+          setImage={image => setBgData(prev => ({ ...prev, image }))}
+          setSettings={settings => setBgData(prev => ({ ...prev, settings }))}
+          t={t}
+        />
 
         {/* Row 5: Font size */}
         <div className={css.row}>
           <div className={css.rowLeft}>
             <span className={css.rowLabel}>{t('appearance.fontSize')}</span>
-            <Tooltip label={t('appearance.fontSizeDesc')}>
-              <span className={css.infoIcon}><InfoIcon /></span>
+            <Tooltip label={t('appearance.fontSizeInfo')}>
+              <span className={css.infoIcon}>
+                <InfoIcon />
+              </span>
             </Tooltip>
           </div>
           <div className={css.rowRight}>
@@ -479,8 +418,10 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
         <div className={css.row}>
           <div className={css.rowLeft}>
             <span className={css.rowLabel}>{t('appearance.fonts')}</span>
-            <Tooltip label={t('appearance.fontsDesc')}>
-              <span className={css.infoIcon}><InfoIcon /></span>
+            <Tooltip label={t('appearance.fontsInfo')}>
+              <span className={css.infoIcon}>
+                <InfoIcon />
+              </span>
             </Tooltip>
           </div>
           <div className={css.rowRight}>
@@ -491,11 +432,15 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
                   className={css.selectSmall}
                   value={latinFont}
                   onChange={e => handleLatinFontChange(e.target.value)}
-                  aria-label={t('appearance.latinFont')}
+                  aria-label={`${t('appearance.fonts')} · ${t('appearance.latinFont')}`}
                 >
                   {LATIN_FONTS.map(f => (
                     <option key={f.value} value={f.value}>
-                      {'isKey' in f ? t('appearance.themeDefault') : f.name}
+                      {'isKey' in f
+                        ? t('appearance.themeDefault')
+                        : 'isSystem' in f
+                          ? t('appearance.fontSystem')
+                          : f.name}
                     </option>
                   ))}
                 </select>
@@ -507,11 +452,15 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
                   className={css.selectSmall}
                   value={cjkFont}
                   onChange={e => handleCjkFontChange(e.target.value)}
-                  aria-label={t('appearance.cjkFont')}
+                  aria-label={`${t('appearance.fonts')} · ${t('appearance.cjkFont')}`}
                 >
                   {CJK_FONTS.map(f => (
                     <option key={f.value} value={f.value}>
-                      {'isKey' in f ? t('appearance.themeDefault') : f.name}
+                      {'isKey' in f
+                        ? t('appearance.themeDefault')
+                        : 'isSystem' in f
+                          ? t('appearance.fontSystem')
+                          : f.name}
                     </option>
                   ))}
                 </select>
@@ -524,8 +473,10 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
         <div className={css.row}>
           <div className={css.rowLeft}>
             <span className={css.rowLabel}>{t('appearance.terminalTheme')}</span>
-            <Tooltip label={t('appearance.terminalThemeDesc')}>
-              <span className={css.infoIcon}><InfoIcon /></span>
+            <Tooltip label={t('appearance.terminalThemeInfo')}>
+              <span className={css.infoIcon}>
+                <InfoIcon />
+              </span>
             </Tooltip>
           </div>
           <div className={css.rowRight}>
@@ -559,8 +510,10 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
         <div className={css.row}>
           <div className={css.rowLeft}>
             <span className={css.rowLabel}>{t('appearance.shortcutsLauncher')}</span>
-            <Tooltip label={t('appearance.shortcutsLauncherDesc')}>
-              <span className={css.infoIcon}><InfoIcon /></span>
+            <Tooltip label={t('appearance.launcherInfo')}>
+              <span className={css.infoIcon}>
+                <InfoIcon />
+              </span>
             </Tooltip>
           </div>
           <div className={css.rowRight}>
@@ -581,8 +534,10 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
         <div className={css.row}>
           <div className={css.rowLeft}>
             <span className={css.rowLabel}>{t('appearance.toolShortNames')}</span>
-            <Tooltip label={t('appearance.toolShortNamesDesc')}>
-              <span className={css.infoIcon}><InfoIcon /></span>
+            <Tooltip label={t('appearance.toolAliasesInfo')}>
+              <span className={css.infoIcon}>
+                <InfoIcon />
+              </span>
             </Tooltip>
           </div>
           <div className={css.rowRight}>
@@ -600,40 +555,13 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
         </div>
       </div>
 
-      {/* Theme packs */}
-      <div className={css.themePacksSection}>
-        <div className={css.themePacksTitle}>{t('appearance.themePacks')}</div>
-        <div className={css.themePacksDesc}>{t('appearance.themePacksDesc')}</div>
-
-        <div className={css.packsGrid}>
-          {THEME_PACKS.map((pack) => {
-            const isActive = activeThemeId === pack.id
-            return (
-              <div
-                key={pack.id}
-                className={clsx(css.packCard, isActive && css.packCardActive)}
-                onClick={() => handleThemePresetChange(pack.id)}
-              >
-                <div className={css.packSwatches}>
-                  {pack.swatches.map((color, i) => (
-                    <div key={i} className={css.packSwatch} style={{ backgroundColor: color }} />
-                  ))}
-                </div>
-                <div className={css.packName}>{t(pack.titleKey)}</div>
-                <div className={css.packDesc}>{t(pack.descKey)}</div>
-                <div className={css.packFooter}>
-                  <button
-                    type="button"
-                    className={clsx(css.packBtn, isActive && css.packBtnActive)}
-                  >
-                    {isActive ? t('appearance.active') : t('appearance.apply')}
-                  </button>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
+      {/* Theme packs section */}
+      <ThemePacksSection
+        dark={isDark}
+        activeThemeId={activeThemeId}
+        onSelectTheme={handleThemeChange}
+        t={t}
+      />
     </div>
   )
 }

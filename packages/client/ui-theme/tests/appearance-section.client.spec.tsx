@@ -1,6 +1,7 @@
+// @vitest-environment jsdom
 /** Unit tests for AppearanceSection component. */
-import { describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { AppearanceSection } from '../src/client/AppearanceSection.tsx'
 import type { ThemeRuntime, ThemeSnapshot } from '../src/client/index.ts'
 import { en } from '../src/client/locales.ts'
@@ -25,6 +26,14 @@ describe('AppearanceSection', () => {
     overrideTokens: vi.fn(() => () => {}),
     getTheme: () => mockSnapshot,
   }
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
 
   const t = (key: keyof typeof en) => en[key] ?? key
 
@@ -54,9 +63,9 @@ describe('AppearanceSection', () => {
     expect(screen.getByText('Theme packs')).toBeDefined()
 
     // Theme packs
-    expect(screen.getByText('Aethroxis Harness Classic')).toBeDefined()
-    expect(screen.getByText('Frost Glass')).toBeDefined()
-    expect(screen.getByText('DeepSeek Cyber')).toBeDefined()
+    expect(screen.getAllByText('Aethroxis Harness Classic').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Frost Glass').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('DeepSeek Cyber').length).toBeGreaterThan(0)
   })
 
   it('triggers setTheme when mode pill is clicked', () => {
@@ -69,8 +78,12 @@ describe('AppearanceSection', () => {
       />,
     )
 
-    const darkPill = screen.getByRole('button', { name: 'Dark' })
-    fireEvent.click(darkPill)
+    const darkPills = screen.getAllByRole('button', { name: 'Dark' })
+    const darkPill = darkPills[0]
+    expect(darkPill).toBeDefined()
+    if (darkPill) {
+      fireEvent.click(darkPill)
+    }
     expect(mockTheme.setTheme).toHaveBeenCalledWith('dark')
   })
 
@@ -99,8 +112,12 @@ describe('AppearanceSection', () => {
       />,
     )
 
-    const cyberCard = screen.getByText('DeepSeek Cyber')
-    fireEvent.click(cyberCard)
+    const cyberCards = screen.getAllByText('DeepSeek Cyber')
+    const cyberCard = cyberCards[cyberCards.length - 1]
+    expect(cyberCard).toBeDefined()
+    if (cyberCard) {
+      fireEvent.click(cyberCard)
+    }
     expect(mockTheme.setTheme).toHaveBeenCalledWith('dark')
   })
 
