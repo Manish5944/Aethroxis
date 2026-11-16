@@ -21,6 +21,8 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type { AppearanceRowInjected } from './AppearanceRow.tsx'
 import { AppearanceRow } from './AppearanceRow.tsx'
+import type { AppearanceSectionInjected } from './AppearanceSection.tsx'
+import { AppearanceSection } from './AppearanceSection.tsx'
 import type { FontSettingsInjected } from './FontSettingsGroup.tsx'
 import { FontSettingsGroup } from './FontSettingsGroup.tsx'
 import { createAppearanceRowStore, createFontRowStore } from './settings-store.ts'
@@ -34,6 +36,7 @@ import {
 } from '../theme-settings.ts'
 
 export type { AppearanceRowComponentProps, AppearanceRowInjected } from './AppearanceRow.tsx'
+export { AppearanceSection, type AppearanceSectionInjected, type AppearanceSectionProps } from './AppearanceSection.tsx'
 export type { FontSettingsGroupProps, FontSettingsInjected } from './FontSettingsGroup.tsx'
 export type { AppearanceRowState, FontRowState } from './settings-store.ts'
 export type { ThemeKey } from './locales.ts'
@@ -591,4 +594,17 @@ export function apply(ctx: ClientContext): void {
       }
     },
   }, FontSettingsGroup))
+
+  const t = ctx.locale.bind(SETTINGS_NS)
+  ctx.slots.inject('settings.section', () => ctx.slots.register({
+    name: 'settings.section',
+    id: 'appearance',
+    order: 5,
+    label: () => t('appearance.title'),
+    locale: SETTINGS_NS,
+    inject: (): AppearanceSectionInjected => ({
+      theme,
+      getTheme: () => theme.getTheme(),
+    }),
+  }, AppearanceSection))
 }

@@ -14,6 +14,7 @@ import {
   IconKeyboardOutlineMedium,
   IconArchiveOutlineMedium,
   IconPluginPinwheelOutlineMedium,
+  IconLightOutlineMedium,
   IconChevronDownOutlineRegular,
   IconCloseOutlineRegular,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -313,6 +314,15 @@ export function OmniSearchModal({
       run: () => {
         onClose()
         openSettingsSection?.('general')
+      },
+    },
+    {
+      id: 'appearance',
+      label: 'Appearance',
+      icon: <IconLightOutlineMedium size={18} />,
+      run: () => {
+        onClose()
+        openSettingsSection?.('appearance')
       },
     },
     {

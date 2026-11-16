@@ -16,7 +16,7 @@ import clsx from 'clsx'
 import {
   ConnectionIndicator, Tooltip, useModalLayer,
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
-  IconSettingsOutlineMedium, IconUserOutlineMedium,
+  IconSettingsOutlineMedium, IconUserOutlineMedium, IconLightOutlineMedium,
   IconSearchOutlineRegular, IconKeyboardOutlineMedium, IconPluginPinwheelOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -33,6 +33,7 @@ const CONNECTING_MIN_VISIBLE_MS = 800
 /** Nav glyph by section id; unknown ids fall back to the settings gear. */
 function navIcon(id: string) {
   if (id === 'account') return <IconUserOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'appearance') return <IconLightOutlineMedium className={css.navIcon} size={20} />
   if (id === 'models') return <IconDataOutlineMedium className={css.navIcon} size={20} />
   if (id === 'agent-presets') return <IconAgentPresetOutlineMedium className={css.navIcon} size={20} />
   if (id === 'plugins') return <IconPluginPinwheelOutlineMedium className={css.navIcon} size={20} />
@@ -393,7 +394,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
         {portalTarget && createPortal(
           <div className={css.mainScrollArea}>
             <div className={css.mainContentInner}>
-              {active !== 'general' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && (
+              {active !== 'general' && active !== 'appearance' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && (
                 <div className={css.mainContentHeader}>
                   <div className={css.mainContentActions}>
                     {renderSlot('settings.action', {})}
