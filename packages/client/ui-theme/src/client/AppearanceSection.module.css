@@ -27,7 +27,7 @@
   display: flex;
   flex-direction: column;
   background: var(--dsw-alias-bg-layer-1, #ffffff);
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
   border-radius: 14px;
   overflow: hidden;
 }
@@ -38,7 +38,7 @@
   justify-content: space-between;
   padding: 13px 18px;
   min-height: 52px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
   box-sizing: border-box;
 }
 
@@ -82,7 +82,7 @@
 .select {
   appearance: none;
   background: var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, 0.04));
-  border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.12));
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.12));
   border-radius: 8px;
   padding: 6px 28px 6px 12px;
   font-size: 13px;
@@ -123,7 +123,7 @@
 .selectSmall {
   appearance: none;
   background: var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, 0.04));
-  border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.12));
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.12));
   border-radius: 8px;
   padding: 5px 24px 5px 10px;
   font-size: 12px;
@@ -142,7 +142,7 @@
   display: inline-flex;
   align-items: center;
   background: var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, 0.04));
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
   border-radius: 8px;
   padding: 3px;
   gap: 2px;
@@ -221,7 +221,7 @@
 }
 
 .btnSecondary {
-  border: 1px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.12));
+  border: 0.5px solid var(--dsw-alias-border-l2, rgba(0, 0, 0, 0.12));
   background: var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, 0.04));
   color: var(--dsw-alias-label-primary);
   font-size: 13px;
@@ -255,7 +255,7 @@
 /* Expandable wallpaper controls */
 .bgExpandableContainer {
   background: var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, 0.02));
-  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
 }
 
 .bgPreviewBox {
@@ -263,7 +263,7 @@
   height: 96px;
   width: 100%;
   overflow: hidden;
-  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
   background: var(--dsw-alias-bg-layer-1, #ffffff);
 }
 
@@ -297,7 +297,7 @@
   font-size: 12px;
   color: var(--dsw-alias-label-secondary);
   background: rgba(225, 29, 72, 0.06);
-  border-bottom: 1px solid var(--dsw-alias-border-l1);
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1);
 }
 
 /* Toggle Switch */
@@ -363,7 +363,7 @@
   display: flex;
   flex-direction: column;
   background: var(--dsw-alias-bg-layer-1, #ffffff);
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
   border-radius: 14px;
   overflow: hidden;
 }
@@ -373,7 +373,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 18px;
-  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
+  border-bottom: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
 }
 
 .packRow:last-child {
@@ -398,7 +398,7 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  border: 1px solid rgba(0, 0, 0, 0.15);
+  border: 0.5px solid rgba(0, 0, 0, 0.15);
   display: inline-block;
 }
 
@@ -418,7 +418,7 @@
   border-radius: 9999px;
   background: var(--dsw-alias-bg-layer-2, rgba(0, 0, 0, 0.05));
   color: var(--dsw-alias-label-secondary);
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.06));
   flex-shrink: 0;
 }
 
@@ -429,7 +429,7 @@
   border-radius: 9999px;
   background: var(--dsw-alias-brand-primary, #2563eb);
   color: #ffffff;
-  border: 1px solid transparent;
+  border: 0.5px solid transparent;
   flex-shrink: 0;
 }
 
@@ -513,7 +513,7 @@
 
 .modalBox {
   background: var(--dsw-alias-bg-layer-1, #ffffff);
-  border: 1px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.1));
+  border: 0.5px solid var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.1));
   border-radius: 14px;
   width: 100%;
   max-width: 440px;

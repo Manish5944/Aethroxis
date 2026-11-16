@@ -42,13 +42,51 @@ export interface AppearanceSectionInjected {
 export type AppearanceSectionProps =
   Partial<PropsRuntime<'settings.section'>> & PropsLocale<'settings.theme'> & AppearanceSectionInjected
 
-const FONT_SIZES = [
-  { label: 'XS', px: 12 },
-  { label: 'S', px: 13 },
-  { label: 'M', px: 14 },
-  { label: 'L', px: 15 },
-  { label: 'XL', px: 16 },
-] as const
+export const TEXT_SIZES = ['xs', 's', 'm', 'l', 'xl'] as const
+export type TextSize = (typeof TEXT_SIZES)[number]
+
+export const TEXT_SIZE_PX: Readonly<Record<TextSize, string>> = {
+  xs: '14px',
+  s: '15px',
+  m: '16px',
+  l: '18px',
+  xl: '20px',
+}
+
+export const TEXT_SIZE_NUM: Readonly<Record<TextSize, number>> = {
+  xs: 14,
+  s: 15,
+  m: 16,
+  l: 18,
+  xl: 20,
+}
+
+function applyTextSizeToDom(size: TextSize, theme?: ThemeRuntime): void {
+  if (typeof document === 'undefined') return
+  const pxStr = TEXT_SIZE_PX[size]
+  const pxNum = TEXT_SIZE_NUM[size]
+  document.documentElement.style.fontSize = pxStr
+  document.documentElement.dataset.textSize = size
+  if (document.body) {
+    document.body.style.fontSize = pxStr
+    document.body.style.setProperty('--dsh-content-font-size', pxStr)
+  }
+  if (theme) {
+    try {
+      theme.setFontSize('text', pxNum)
+    } catch {
+      // Out of bounds or already set
+    }
+  }
+  if (typeof localStorage !== 'undefined') {
+    localStorage.setItem('aethroxis.theme.textSize', size)
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent('aethroxis:text-size-changed', { detail: { size, px: pxNum } }),
+    )
+  }
+}
 
 const LATIN_FONTS = [
   { value: 'theme', isKey: true },
@@ -114,7 +152,19 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-color-scheme: dark)').matches)
 
-  const [currentFontSize, setCurrentFontSize] = useState<number>(initialSnapshot.fontSizes.text)
+  const [textSize, setTextSize] = useState<TextSize>(() => {
+    if (typeof localStorage !== 'undefined') {
+      const saved = localStorage.getItem('aethroxis.theme.textSize')
+      if (saved && (TEXT_SIZES as readonly string[]).includes(saved)) {
+        return saved as TextSize
+      }
+    }
+    const currentPx = initialSnapshot.fontSizes.text
+    const matched = (Object.entries(TEXT_SIZE_NUM) as [TextSize, number][]).find(
+      ([, px]) => px === currentPx,
+    )
+    return matched ? matched[0] : 'm'
+  })
 
   const [activeThemeId, setActiveThemeId] = useState<string>(() => {
     return (
@@ -172,17 +222,17 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
   useEffect(() => {
     const snap = getTheme()
     setPreference(snap.preference)
-    setCurrentFontSize(snap.fontSizes.text)
   }, [getTheme])
 
-  // Initial and reactive application of accent, background, and terminal theme
+  // Initial and reactive application of accent, background, terminal theme, and text size
   useEffect(() => {
     applyAccentToDom(theme, activeAccent)
     applyBackgroundToDom(bgData.image, bgData.settings)
+    applyTextSizeToDom(textSize, theme)
     if (typeof document !== 'undefined') {
       document.documentElement.setAttribute('data-terminal-theme', terminalTheme)
     }
-  }, [theme, activeAccent, bgData, terminalTheme])
+  }, [theme, activeAccent, bgData, terminalTheme, textSize])
 
   const handleThemeChange = useCallback(
     (id: string) => {
@@ -225,9 +275,9 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
   )
 
   const handleFontSizeChange = useCallback(
-    (px: number) => {
-      setCurrentFontSize(px)
-      theme.setFontSize('text', px)
+    (size: TextSize) => {
+      setTextSize(size)
+      applyTextSizeToDom(size, theme)
     },
     [theme],
   )
@@ -400,14 +450,15 @@ export function AppearanceSection({ t, theme, getTheme }: AppearanceSectionProps
           </div>
           <div className={css.rowRight}>
             <div className={css.pillGroup}>
-              {FONT_SIZES.map(f => (
+              {TEXT_SIZES.map(size => (
                 <button
-                  key={f.label}
+                  key={size}
                   type="button"
-                  className={clsx(css.pillButton, currentFontSize === f.px && css.pillButtonActive)}
-                  onClick={() => handleFontSizeChange(f.px)}
+                  className={clsx(css.pillButton, textSize === size && css.pillButtonActive)}
+                  onClick={() => handleFontSizeChange(size)}
+                  aria-label={size.toUpperCase()}
                 >
-                  {f.label}
+                  {size.toUpperCase()}
                 </button>
               ))}
             </div>

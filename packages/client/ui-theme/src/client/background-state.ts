@@ -116,7 +116,7 @@ export function backgroundStyle(
 }
 
 /**
- * Applies wallpaper directly to document body overlay.
+ * Applies wallpaper directly to document body overlay and manages wallpaper visibility.
  */
 export function applyBackgroundToDom(
   image: string | null,
@@ -124,19 +124,24 @@ export function applyBackgroundToDom(
 ): void {
   if (typeof document === 'undefined') return
   let layer = document.getElementById('aethroxis-custom-bg-layer')
+  let styleTag = document.getElementById('aethroxis-wallpaper-styles') as HTMLStyleElement | null
+
   if (!image) {
     if (layer) layer.remove()
+    if (styleTag) styleTag.remove()
     document.documentElement.style.removeProperty('--aethroxis-bg-image')
+    delete document.documentElement.dataset.wallpaper
     return
   }
 
   document.documentElement.style.setProperty('--aethroxis-bg-image', `url("${image}")`)
+  document.documentElement.dataset.wallpaper = 'true'
+
   if (!layer) {
     layer = document.createElement('div')
     layer.id = 'aethroxis-custom-bg-layer'
     layer.style.position = 'fixed'
-    layer.style.top = '0'
-    layer.style.left = '0'
+    layer.style.inset = '0'
     layer.style.width = '100vw'
     layer.style.height = '100vh'
     layer.style.pointerEvents = 'none'
@@ -144,12 +149,34 @@ export function applyBackgroundToDom(
     document.body.prepend(layer)
   }
 
-  layer.style.backgroundImage = `url("${image}")`
-  layer.style.backgroundSize =
-    settings.mode === 'tile' || settings.mode === 'original' ? 'auto' : settings.mode
-  layer.style.backgroundRepeat = settings.mode === 'tile' ? 'repeat' : 'no-repeat'
-  layer.style.backgroundPosition = settings.position
-  layer.style.opacity = String(1 - settings.transparency / 100)
+  const bgStyle = backgroundStyle(image, settings)
+  layer.style.backgroundImage = (bgStyle.backgroundImage as string) || `url("${image}")`
+  layer.style.backgroundSize = (bgStyle.backgroundSize as string) || 'cover'
+  layer.style.backgroundRepeat = (bgStyle.backgroundRepeat as string) || 'no-repeat'
+  layer.style.backgroundPosition = (bgStyle.backgroundPosition as string) || 'center center'
+  layer.style.opacity = String(bgStyle.opacity ?? (1 - settings.transparency / 100))
+
+  if (!styleTag) {
+    styleTag = document.createElement('style')
+    styleTag.id = 'aethroxis-wallpaper-styles'
+    document.head.appendChild(styleTag)
+  }
+  styleTag.textContent = `
+    html[data-wallpaper] body {
+      background-color: transparent !important;
+    }
+    html[data-wallpaper] [class*="frame"] {
+      background-color: transparent !important;
+    }
+    html[data-wallpaper] [class*="centerCol"] {
+      background-color: transparent !important;
+    }
+    html[data-wallpaper] [class*="sidebarCol"] {
+      background-color: color-mix(in srgb, var(--dsw-specific-sidebar-fill, #18181b) 75%, transparent) !important;
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+  `
 }
 
 /**

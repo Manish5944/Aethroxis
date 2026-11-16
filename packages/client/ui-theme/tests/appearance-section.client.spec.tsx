@@ -63,9 +63,10 @@ describe('AppearanceSection', () => {
     expect(screen.getByText('Theme packs')).toBeDefined()
 
     // Theme packs
-    expect(screen.getAllByText('Aethroxis Harness Classic').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Frost Glass').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('DeepSeek Cyber').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Frost').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Primer').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Console').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('Doodle').length).toBeGreaterThan(0)
   })
 
   it('triggers setTheme when mode pill is clicked', () => {
@@ -99,7 +100,9 @@ describe('AppearanceSection', () => {
 
     const lPill = screen.getByRole('button', { name: 'L' })
     fireEvent.click(lPill)
-    expect(mockTheme.setFontSize).toHaveBeenCalledWith('text', 15)
+    expect(mockTheme.setFontSize).toHaveBeenCalledWith('text', 18)
+    expect(document.documentElement.style.fontSize).toBe('18px')
+    expect(document.documentElement.dataset.textSize).toBe('l')
   })
 
   it('applies a theme pack when clicked', () => {
@@ -112,11 +115,11 @@ describe('AppearanceSection', () => {
       />,
     )
 
-    const cyberCards = screen.getAllByText('DeepSeek Cyber')
-    const cyberCard = cyberCards[cyberCards.length - 1]
-    expect(cyberCard).toBeDefined()
-    if (cyberCard) {
-      fireEvent.click(cyberCard)
+    const consoleCards = screen.getAllByText('Console')
+    const consoleCard = consoleCards[consoleCards.length - 1]
+    expect(consoleCard).toBeDefined()
+    if (consoleCard) {
+      fireEvent.click(consoleCard)
     }
     expect(mockTheme.setTheme).toHaveBeenCalledWith('dark')
   })
