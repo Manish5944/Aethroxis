@@ -227,6 +227,20 @@ describe('locale apply', () => {
     expect(b.slots.entries(SLOT).some(e => e.component === LanguageRow)).toBe(true)
   })
 
+  it('registers schedule.manager across international languages', async () => {
+    const b = await bench('hi')
+    declareItems(b.slots)
+    await b.ctx.plugin({ inject: [...inject], apply }).await()
+    const locale = b.ctx.get('locale') as LocaleRuntime
+    expect(locale.bind('schedule.manager')('panel')).toBe('स्वचालन')
+    expect(locale.bind('schedule.manager')('title')).toBe('स्वचालन')
+    expect(locale.bind('schedule.manager')('new.action')).toBe('बनाएं')
+    expect(locale.bind('schedule.manager')('status.active')).toBe('सक्रिय')
+    expect(locale.bind('schedule.manager')('status.inactive')).toBe('निष्क्रिय')
+    expect(locale.bind('schedule.manager')('search.placeholder')).toBe('निर्धारित कार्य खोजें')
+    expect(locale.bind('schedule.manager')('empty.action')).toBe('नया स्वचालन कार्य')
+  })
+
   it('teardown removes the row; teardown without a declaration is quiet', async () => {
     const b = await bench()
     declareItems(b.slots)

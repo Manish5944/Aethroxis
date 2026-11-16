@@ -21,7 +21,7 @@ import { ClockPicker } from './ClockPicker.tsx'
 import { DatePicker } from './DatePicker.tsx'
 import { DeliveryHistory, type DeliveryHistoryInjected } from './DeliveryHistory.tsx'
 import type { CatalogDeleteOutcome, CatalogSnapshot } from './catalog-source.ts'
-import { draftZone, secondPrecision, slashDate, timingDraft, timingError, timingSnapshot, zonedWallClock } from './task-timing.ts'
+import { draftZone, resolveClientTimeZone, secondPrecision, slashDate, timingDraft, timingError, timingSnapshot, zonedWallClock } from './task-timing.ts'
 import type { TaskTimingInjected, TimingDraft } from './task-timing.ts'
 import { useRelativeClock } from './relative-clock.ts'
 import { formatScheduleFrequency, nextRunParts, recordTimeZone, zoneChoices, zoneLabel, zoneName } from './schedule-format.ts'
@@ -1500,7 +1500,7 @@ function RuleCard({
   const [timeOpen, setTimeOpen] = useState(false)
   // The host's own zone is the only zone the card marks and leads with, and the
   // frequency line omits a stored zone equal to it and otherwise names it.
-  const systemZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const systemZone = resolveClientTimeZone()
   const [recentZones, setRecentZones] = useState<readonly string[]>(() => loadRecentTimeZones(systemZone))
   const frequencyZone: FrequencyZone = { system: systemZone, label: zone => zoneLabel(zone, t) }
   const repeatRef = useRef<HTMLButtonElement | null>(null)

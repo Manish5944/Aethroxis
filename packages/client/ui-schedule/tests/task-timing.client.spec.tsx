@@ -146,7 +146,15 @@ describe('timingDraft', () => {
 })
 
 describe('device zone', () => {
-  afterEach(() => { vi.restoreAllMocks() })
+  afterEach(() => {
+    vi.restoreAllMocks()
+    delete (globalThis as { __DSH_CLIENT_TIMEZONE__?: string }).__DSH_CLIENT_TIMEZONE__
+  })
+
+  it('prefers configured client time zone from global when present', () => {
+    (globalThis as { __DSH_CLIENT_TIMEZONE__?: string }).__DSH_CLIENT_TIMEZONE__ = 'Asia/Kolkata'
+    expect(draftZone(at)).toEqual({ zone: 'Asia/Kolkata', stored: false })
+  })
 
   it('falls back to UTC when the runtime reports no device zone', () => {
     // `resolvedOptions().timeZone` may be empty on a runtime that cannot name

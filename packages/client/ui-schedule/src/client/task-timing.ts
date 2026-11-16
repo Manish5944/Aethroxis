@@ -65,9 +65,23 @@ export function timingSnapshot(record: ScheduleRecord): ScheduleRecord {
  */
 const FALLBACK_ZONE = 'UTC'
 
+/**
+ * Resolve the active client time zone, preferring explicit user preference if set.
+ * @returns An IANA time zone identifier.
+ */
+export function resolveClientTimeZone(): string {
+  if (typeof globalThis !== 'undefined') {
+    const custom = (globalThis as { __DSH_CLIENT_TIMEZONE__?: string | undefined }).__DSH_CLIENT_TIMEZONE__
+    if (typeof custom === 'string' && custom.length > 0) {
+      return custom
+    }
+  }
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || FALLBACK_ZONE
+}
+
 /** IANA id the runtime reports for this device, or the explicit fallback. */
 function deviceZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone || FALLBACK_ZONE
+  return resolveClientTimeZone()
 }
 
 /** Zone one rule carries when it stores one, otherwise undefined. */

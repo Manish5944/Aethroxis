@@ -15,7 +15,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
 import { ClockPicker } from './ClockPicker.tsx'
-import { secondPrecision } from './task-timing.ts'
+import { resolveClientTimeZone, secondPrecision } from './task-timing.ts'
 import { en } from './task-manager-locales.ts'
 import css from './ScheduleTaskView.module.css'
 
@@ -26,7 +26,9 @@ type Translate = PropsLocale<'schedule.manager'>['t']
 
 export interface ScheduleTaskViewProps {
   readonly onClose: () => void
-  readonly onCreate: (request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string }) => Promise<{ ok: boolean; error?: string }>
+  readonly onCreate: (
+    request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string },
+  ) => Promise<{ ok: boolean; error?: string }>
   readonly onDelete?: ((id: ScheduleId) => Promise<unknown>) | undefined
   readonly workspaces?: readonly { workspaceId: string; title: string; path?: string }[] | undefined
   readonly fetchModelCatalog?: (() => Promise<ModelCatalog | null>) | undefined
@@ -121,7 +123,9 @@ function parseRecordTime(record?: ScheduleCatalogEntry): string {
   return '09:00:00'
 }
 
-export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetchModelCatalog, editingRecord, t: propT }: ScheduleTaskViewProps) {
+export function ScheduleTaskView(
+  { onClose, onCreate, onDelete, workspaces, fetchModelCatalog, editingRecord, t: propT }: ScheduleTaskViewProps,
+) {
   const t: Translate = propT ?? (((key: string) => (en as Record<string, string>)[key] ?? key) as unknown as Translate)
   const [taskTitle, setTaskTitle] = useState(() => editingRecord?.title ?? '')
   const [instructions, setInstructions] = useState(() => editingRecord?.prompt ?? '')
@@ -261,11 +265,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
   const [modelCatalog, setModelCatalog] = useState<ModelCatalog | null>(null)
 
   const timeZone = useMemo(() => {
-    try {
-      return Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata'
-    } catch {
-      return 'UTC'
-    }
+    return resolveClientTimeZone()
   }, [])
 
   const handleSelectModel = (m: { id: string; name: string; reasoning?: { defaultEffort?: string } | null }, provider: string) => {
@@ -653,9 +653,9 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
                 <path d="M15 18l-6-6 6-6" />
               </svg>
             </button>
-            <h1 className={css.title}>{editingRecord ? 'Edit automation task' : 'Schedule a task'}</h1>
+            <h1 className={css.title}>{editingRecord ? t('detail.label') : t('empty.action')}</h1>
           </div>
-          <p className={css.subtitle}>Configure automated prompts and recurring tasks to run seamlessly on your schedule.</p>
+          <p className={css.subtitle}>{t('intro')}</p>
         </div>
 
         {/* Task Name Card */}
@@ -664,7 +664,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
             type="text"
             className={css.taskNameInput}
             aria-label={t('detail.name')}
-            placeholder="Task name"
+            placeholder={t('detail.name')}
             value={taskTitle}
             onChange={e => setTaskTitle(e.target.value)}
           />
@@ -675,7 +675,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
           <textarea
             className={css.textarea}
             aria-label={t('detail.instruction')}
-            placeholder="Instructions..."
+            placeholder={t('detail.instruction')}
             value={instructions}
             onChange={e => setInstructions(e.target.value)}
             rows={3}
@@ -686,7 +686,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
         <div className={css.settingsCard}>
           {/* Row 1: Repeat selector */}
           <div className={css.settingRow}>
-            <span className={css.settingLabel}>Repeat</span>
+            <span className={css.settingLabel}>{t('rule.repeat')}</span>
             <div className={css.settingControl}>
               <button
                 type="button"
@@ -735,7 +735,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
           {/* Interval Mode */}
           {repeatMode === 'interval' && (
             <div className={css.settingRow}>
-              <span className={css.settingLabel}>Every</span>
+              <span className={css.settingLabel}>{t('timing.interval')}</span>
               <div className={css.settingControl}>
                 <button
                   type="button"
@@ -830,7 +830,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
 
               {/* Every row (plain text inline input) */}
               <div className={css.settingRow}>
-                <span className={css.settingLabel}>Every</span>
+                <span className={css.settingLabel}>{t('timing.interval')}</span>
                 <div className={css.settingControl}>
                   <div className={css.stepperRow}>
                     <input
@@ -840,7 +840,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
                       className={css.inlineNumberInput}
                       style={{ width: `${Math.max(1, (everyStr || '1').length)}ch` }}
                       value={everyStr}
-                      onChange={e => {
+                      onChange={(e) => {
                         const raw = e.target.value.replace(/\D/g, '')
                         setEveryStr(raw)
                         if (raw !== '') {
@@ -875,7 +875,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
                         className={css.inlineNumberInput}
                         style={{ width: `${Math.max(1, (secondStr || '0').length)}ch` }}
                         value={secondStr}
-                        onChange={e => {
+                        onChange={(e) => {
                           const raw = e.target.value.replace(/\D/g, '')
                           setSecondStr(raw)
                           if (raw !== '') {
@@ -908,7 +908,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
                         className={css.inlineNumberInput}
                         style={{ width: `${Math.max(1, (minuteStr || '0').length)}ch` }}
                         value={minuteStr}
-                        onChange={e => {
+                        onChange={(e) => {
                           const raw = e.target.value.replace(/\D/g, '')
                           setMinuteStr(raw)
                           if (raw !== '') {
@@ -985,7 +985,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
                         className={css.inlineNumberInput}
                         style={{ width: `${Math.max(1, (monthDayStr || '1').length)}ch` }}
                         value={monthDayStr}
-                        onChange={e => {
+                        onChange={(e) => {
                           const raw = e.target.value.replace(/\D/g, '')
                           setMonthDayStr(raw)
                           if (raw !== '') {
@@ -1059,7 +1059,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
                           className={css.inlineNumberInput}
                           style={{ width: `${Math.max(1, (yearDayStr || '1').length)}ch` }}
                           value={yearDayStr}
-                          onChange={e => {
+                          onChange={(e) => {
                             const raw = e.target.value.replace(/\D/g, '')
                             setYearDayStr(raw)
                             if (raw !== '') {
@@ -1322,7 +1322,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
                           {modelGroups.map(group => (
                             <div key={group.provider} className={css.menuGroupSection}>
                               <div className={css.menuGroupHeading}>{group.providerName}</div>
-                              {group.models.map(m => {
+                              {group.models.map((m) => {
                                 const displayName = cleanModelDisplayName(m.name)
                                 const isSelected = selectedModel === m.id
                                 const isFlash = isFlashModel(m.id, m.name)
@@ -1363,7 +1363,7 @@ export function ScheduleTaskView({ onClose, onCreate, onDelete, workspaces, fetc
                           <span className={css.menuBackText}>Effort</span>
                         </button>
                         <div className={css.menuListScrollable}>
-                          {effortChoices.map(c => {
+                          {effortChoices.map((c) => {
                             const isSelected = selectedEffort.toLowerCase() === c.id.toLowerCase()
                             return (
                               <button

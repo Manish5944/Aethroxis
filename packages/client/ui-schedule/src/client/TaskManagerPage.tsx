@@ -15,6 +15,7 @@ import { TaskDetail, useTaskDetail, type TaskDetailInjected } from './TaskDetail
 import { useRelativeClock } from './relative-clock.ts'
 import { formatScheduleFrequency, nextRunParts, taskName, zoneLabel } from './schedule-format.ts'
 import type { FrequencyZone } from './schedule-format.ts'
+import { resolveClientTimeZone } from './task-timing.ts'
 import type { ModelCatalog } from '@deepseek-ai/dsh-api-remotes/client'
 import type { ScheduleCreateRequest } from '@deepseek-ai/dsh-schedule/client'
 import { ScheduleTaskView } from './ScheduleTaskView.tsx'
@@ -65,7 +66,9 @@ export interface TaskManagerInjected extends TaskDetailInjected {
   /** Start a new Session or open the task creator with optional initial prompt. */
   readonly onNewTask?: (prompt?: string) => void
   /** Create a new schedule task directly from the UI. */
-  readonly onCreateTask?: (request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string }) => Promise<{ ok: boolean; error?: string }>
+  readonly onCreateTask?: (
+    request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string },
+  ) => Promise<{ ok: boolean; error?: string }>
   /** Read available workspaces snapshot. */
   readonly getWorkspaces?: () => readonly { workspaceId: string; title: string; path?: string }[]
   /** Load model catalog for task model picker. */
@@ -148,7 +151,7 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
     : records.length === 0 ? 'list.empty' : 'list.noMatches'
   // The list's frequency line omits a rule zone equal to the host's and otherwise
   // names it, the same way the detail's Repeat row does.
-  const systemZone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const systemZone = resolveClientTimeZone()
   const frequencyZone: FrequencyZone = { system: systemZone, label: zone => zoneLabel(zone, t) }
   const frequency = (record: ScheduleCatalogEntry): string => formatScheduleFrequency(record, t, frequencyZone)
 
@@ -463,7 +466,7 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
                       >
                         <span className={css.rowTitle}>{taskName(record)}</span>
                         <span className={css.rowSummary}>
-                          {record.status === 'inactive' ? 'Paused' : (nextRun.relative || nextRun.absolute)}
+                          {record.status === 'inactive' ? t('status.inactive') : (nextRun.relative || nextRun.absolute)}
                           {' • '}
                           {frequency(record)}
                         </span>
@@ -479,8 +482,8 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
                           <button
                             type="button"
                             className={clsx(css.rowMoreButton, isMenuOpen && css.rowMoreButtonVisible)}
-                            aria-label="More actions"
-                            title="More actions"
+                            aria-label={t('detail.more')}
+                            title={t('detail.more')}
                             onClick={(e) => {
                               e.stopPropagation()
                               setMenuOpenId(current => current === record.id ? null : record.id)
