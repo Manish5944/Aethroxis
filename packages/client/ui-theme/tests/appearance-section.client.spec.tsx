@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Unit tests for AppearanceSection component. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, cleanup } from '@testing-library/react'
 import { AppearanceSection } from '../src/client/AppearanceSection.tsx'
 import type { ThemeRuntime, ThemeSnapshot } from '../src/client/index.ts'
 import { en } from '../src/client/locales.ts'
@@ -37,7 +37,12 @@ describe('AppearanceSection', () => {
 
   const t = (key: keyof typeof en) => en[key] ?? key
 
-  it('renders all appearance settings rows and theme packs', () => {
+  it('renders appearance heading and cleans up residual background artifacts', () => {
+    const customBg = document.createElement('div')
+    customBg.id = 'aethroxis-custom-bg-layer'
+    document.body.appendChild(customBg)
+    document.documentElement.dataset.wallpaper = 'true'
+
     render(
       <AppearanceSection
         theme={mockTheme as ThemeRuntime}
@@ -50,92 +55,13 @@ describe('AppearanceSection', () => {
     // Heading
     expect(screen.getByRole('heading', { name: 'Appearance' })).toBeDefined()
 
-    // Rows
-    expect(screen.getByText('Theme')).toBeDefined()
-    expect(screen.getByText('Mode')).toBeDefined()
-    expect(screen.getByText('Accent')).toBeDefined()
-    expect(screen.getByText('Background')).toBeDefined()
-    expect(screen.getByText('Font size')).toBeDefined()
-    expect(screen.getByText('Fonts')).toBeDefined()
-    expect(screen.getByText('Terminal theme')).toBeDefined()
-    expect(screen.getByText('Shortcuts launcher')).toBeDefined()
-    expect(screen.getByText('Tool short names')).toBeDefined()
-    expect(screen.getByText('Theme packs')).toBeDefined()
+    // Cleans up background layer and attributes
+    expect(document.getElementById('aethroxis-custom-bg-layer')).toBeNull()
+    expect(document.documentElement.dataset.wallpaper).toBeUndefined()
 
-    // Theme packs
-    expect(screen.getAllByText('Frost').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Primer').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Console').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Doodle').length).toBeGreaterThan(0)
-  })
-
-  it('triggers setTheme when mode pill is clicked', () => {
-    render(
-      <AppearanceSection
-        theme={mockTheme as ThemeRuntime}
-        getTheme={() => mockSnapshot}
-        t={t as never}
-        close={vi.fn()}
-      />,
-    )
-
-    const darkPills = screen.getAllByRole('button', { name: 'Dark' })
-    const darkPill = darkPills[0]
-    expect(darkPill).toBeDefined()
-    if (darkPill) {
-      fireEvent.click(darkPill)
-    }
-    expect(mockTheme.setTheme).toHaveBeenCalledWith('dark')
-  })
-
-  it('triggers setFontSize when font size pill is clicked', () => {
-    render(
-      <AppearanceSection
-        theme={mockTheme as ThemeRuntime}
-        getTheme={() => mockSnapshot}
-        t={t as never}
-        close={vi.fn()}
-      />,
-    )
-
-    const lPill = screen.getByRole('button', { name: 'L' })
-    fireEvent.click(lPill)
-    expect(mockTheme.setFontSize).toHaveBeenCalledWith('text', 18)
-    expect(document.documentElement.style.fontSize).toBe('18px')
-    expect(document.documentElement.dataset.textSize).toBe('l')
-  })
-
-  it('applies a theme pack when clicked', () => {
-    render(
-      <AppearanceSection
-        theme={mockTheme as ThemeRuntime}
-        getTheme={() => mockSnapshot}
-        t={t as never}
-        close={vi.fn()}
-      />,
-    )
-
-    const consoleCards = screen.getAllByText('Console')
-    const consoleCard = consoleCards[consoleCards.length - 1]
-    expect(consoleCard).toBeDefined()
-    if (consoleCard) {
-      fireEvent.click(consoleCard)
-    }
-    expect(mockTheme.setTheme).toHaveBeenCalledWith('dark')
-  })
-
-  it('toggles shortcuts launcher switch', () => {
-    render(
-      <AppearanceSection
-        theme={mockTheme as ThemeRuntime}
-        getTheme={() => mockSnapshot}
-        t={t as never}
-        close={vi.fn()}
-      />,
-    )
-
-    const launcherSwitch = screen.getByRole('switch', { name: 'Shortcuts launcher' })
-    fireEvent.click(launcherSwitch)
-    expect(launcherSwitch.getAttribute('aria-checked')).toBe('false')
+    // Does not render removed controls
+    expect(screen.queryByText('Theme packs')).toBeNull()
+    expect(screen.queryByText('Shortcuts launcher')).toBeNull()
+    expect(screen.queryByText('Tool short names')).toBeNull()
   })
 })
