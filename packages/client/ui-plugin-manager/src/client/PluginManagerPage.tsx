@@ -1850,6 +1850,22 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     window.addEventListener('mouseup', onMouseUp)
   }
 
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (openMenuId === null) return
+    const handleOutsideClick = (): void => {
+      setOpenMenuId(null)
+    }
+    const timer = setTimeout(() => {
+      window.addEventListener('click', handleOutsideClick)
+    }, 0)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('click', handleOutsideClick)
+    }
+  }, [openMenuId])
+
   const handleLaunchPlatform = (item: PlatformCatalogItem): void => {
     const draft = resolvePlatformStarterPrompt(item)
     if (typeof props.startSession === 'function') {
@@ -1890,49 +1906,87 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         }}
         title={item.name}
       >
-        <div className={css.platformCardTop}>
-          <div className={css.platformCardIcon}>
+        <div className={css.platformCardLeft}>
+          <div className={css.platformLogoWrap}>
             <img
               src={item.iconUri}
               alt=""
-              style={{ width: 28, height: 28, objectFit: 'contain' }}
+              className={css.platformLogoImg}
             />
           </div>
-          <Tag tone="neutral" className={css.categoryBadge}>{item.category}</Tag>
-        </div>
-        <div className={css.platformCardName}>{item.name}</div>
-        <div className={css.platformCardDesc}>{item.description}</div>
-        <div className={css.platformCardBottom}>
-          {isInstalled ? (
-            <div className={css.installedActionsRow} onClick={(e) => { e.stopPropagation() }}>
-              <button
-                type="button"
-                className={css.platformActionBtn}
-                onClick={() => { handleLaunchPlatform(item) }}
-                title={`Try ${item.name} in chat`}
-              >
-                <IconTryChat size={13} className={css.platformActionIcon} />
-                <span>Try now</span>
-              </button>
-              <button
-                type="button"
-                className={css.platformActionBtn}
-                onClick={() => { setConnectModalPlatform(item) }}
-                title="Manage credentials or reconfigure"
-              >
-                <IconSettingsOutlineRegular size={13} className={css.platformActionIcon} />
-                <span>Configure</span>
-              </button>
-              <button
-                type="button"
-                className={`${css.platformActionBtn} ${css.platformActionBtnDanger}`}
-                onClick={() => { toggleInstallPlatform(item.id) }}
-                title="Disconnect &amp; remove platform"
-              >
-                <IconTrashOutlineRegular size={13} className={css.platformActionIcon} />
-                <span>Uninstall</span>
-              </button>
+          <div className={css.platformCardMeta}>
+            <div className={css.platformNameRow}>
+              <span className={css.platformName}>{item.name}</span>
             </div>
+            <span className={css.platformDesc}>{item.description}</span>
+          </div>
+        </div>
+        <div className={css.platformCardRight} onClick={(e) => { e.stopPropagation() }}>
+          {isInstalled ? (
+            <>
+              <button
+                type="button"
+                className={css.platformDotsBtn}
+                aria-label={`Options for ${item.name}`}
+                aria-haspopup="menu"
+                aria-expanded={openMenuId === item.id}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setOpenMenuId(prev => prev === item.id ? null : item.id)
+                }}
+              >
+                <IconThreeDots size={16} />
+              </button>
+
+              {openMenuId === item.id && (
+                <div
+                  className={css.platformContextMenu}
+                  role="menu"
+                  onClick={(e) => { e.stopPropagation() }}
+                >
+                  <button
+                    type="button"
+                    className={css.contextMenuItem}
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      handleLaunchPlatform(item)
+                    }}
+                  >
+                    <IconTryChat size={16} className={css.contextMenuIcon} />
+                    <span>Try now</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    className={css.contextMenuItem}
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenuId(null)
+                      setView({ kind: 'platform', id: item.id, from: 'public' })
+                    }}
+                  >
+                    <IconSettingsOutlineRegular size={16} className={css.contextMenuIcon} />
+                    <span>Configure</span>
+                  </button>
+
+                  <div className={css.contextMenuDivider} />
+
+                  <button
+                    type="button"
+                    className={`${css.contextMenuItem} ${css.contextMenuItemDanger}`}
+                    role="menuitem"
+                    onClick={() => {
+                      toggleInstallPlatform(item.id)
+                      setOpenMenuId(null)
+                    }}
+                  >
+                    <IconTrashOutlineRegular size={16} className={css.contextMenuIcon} />
+                    <span>Uninstall</span>
+                  </button>
+                </div>
+              )}
+            </>
           ) : (
             <button
               type="button"
@@ -1944,7 +1998,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                 setConnectModalPlatform(item)
               }}
             >
-              <IconPlusOutlineRegular size={14} />
+              <IconPlusOutlineRegular size={14} className={css.platformPlusIcon} />
             </button>
           )}
         </div>

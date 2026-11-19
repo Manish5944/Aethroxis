@@ -7,7 +7,7 @@
 import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import {
-  Button, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular,
+  Button, IconChevronDownOutlineRegular,
   IconSearchOutlineRegular, StateDot, Toast,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime, PropsStore, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
@@ -24,7 +24,7 @@ import type { ConfigPageForm } from './slot-contract.ts'
 import {
   BUILTIN_PLATFORMS, BUILTIN_PROFILE_BUNDLES, ConfirmDialog, ItemCard,
   ItemDetail, ListSkeleton, PackageCard, PackageDetail, RowDetail,
-  orderOptionalBundles, pinnedToMainList, type RenderConfig, type RowConfigure,
+  orderOptionalBundles, type RenderConfig, type RowConfigure,
 } from './PluginManagerPage.tsx'
 import css from './PluginManagerPage.module.css'
 
@@ -193,8 +193,7 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
   const mine = listed.filter(pkg => !pkg.official)
   const official = listed.filter(pkg => pkg.official)
   const ordered = orderOptionalBundles(official)
-  const pinned = new Set(official.filter(pinnedToMainList).map(pkg => pkg.name))
-  const extensions = ordered.filter(pkg => pinned.has(pkg.name))
+  const extensions = ordered
   const more = ordered
 
   const query = searchQuery.trim().toLowerCase()
@@ -290,19 +289,13 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
     : undefined
 
   const renderGroup = (id: 'basic' | 'extensions' | 'bundles', heading: string, cards: readonly ReactNode[]): ReactNode => {
-    const offersMore = id === 'extensions' && more.length > 0
-    if (cards.length === 0 && !offersMore) return null
+    if (cards.length === 0) return null
     return (
       <section className={css.group} data-plugin-scope="global" data-plugin-group={id}>
         <div className={css.groupHead}>
           <h3 className={css.groupTitle}>{heading}</h3>
-          {offersMore ? (
-            <Button size="sm" className={css.groupMore} onClick={() => { setView({ kind: 'more' }) }}>
-              {t('moreAction')}<IconChevronRightOutlineRegular size={14} aria-hidden="true" />
-            </Button>
-          ) : null}
         </div>
-        {cards.length > 0 ? <ul className={css.cards}>{cards}</ul> : null}
+        {cards.length > 0 ? <ul className={css.toolsCardsGrid}>{cards}</ul> : null}
       </section>
     )
   }
