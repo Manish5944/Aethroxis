@@ -1,0 +1,299 @@
+/**
+ * Global tools management: grouped cards for built-in capabilities,
+ * extensions, and bundles, with on/off toggle switches, search filtering,
+ * and individual detail pages.
+ */
+
+import { useEffect, useState, type ReactNode } from 'react'
+import {
+  Button, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular,
+  IconSearchOutlineRegular, StateDot, Toast,
+} from '@deepseek-ai/dsh-client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
+import type { createNavigationStore } from './navigation-store.ts'
+import { rowConfigKey, type OfficialItem } from './config-ledger.ts'
+import {
+  isInstallPending, rowKey,
+  type PackageRow, type PackageView, type PluginManagerFace,
+} from './manager-store.ts'
+import {
+  noticeText, packageText,
+} from './presentation.ts'
+import type { ConfigPageForm } from './slot-contract.ts'
+import {
+  BUILTIN_PLATFORMS, BUILTIN_PROFILE_BUNDLES, ConfirmDialog, ItemCard,
+  ItemDetail, ListSkeleton, PackageCard, PackageDetail, RowDetail,
+  orderOptionalBundles, pinnedToMainList, type RowConfigure,
+} from './PluginManagerPage.tsx'
+import css from './PluginManagerPage.module.css'
+
+function toastHoldMs(text: string): number {
+  return Math.min(8_000, Math.max(3_000, text.length * 80))
+}
+
+/** Full component props for the Tools page. */
+export type ToolsPageProps =
+  PropsLocale<'pluginManager'>
+  & InjectFace<PluginManagerFace>
+  & PropsStore<ReturnType<typeof createNavigationStore>>
+  & {
+    readonly renderSlot?: (key: string, owner?: unknown, filter?: unknown) => ReactNode
+  }
+
+/** Render the Tools page: built-in capabilities, extensions, bundles, on/off switches, and details. */
+export function ToolsPage(props: ToolsPageProps): ReactNode {
+  const { t, ensure, resolveText } = props
+  const state = props.usePluginManager(snapshot => snapshot)
+  const ledger = props.useConfigLedger(snapshot => snapshot)
+  const view = props.useStore(s => s.view)
+  const { setView } = props.actions
+  const [, setActivation] = useState<string | null>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+
+  useEffect(() => { ensure() }, [ensure])
+
+  const configurations = props.useConfigurations(snapshot => snapshot.view?.namespaces)
+  const formFor = (id: string): ConfigPageForm | undefined => {
+    if (!configurations?.some(nsView => nsView.ns === id)) return undefined
+    const form = props.configForm<Record<string, unknown>>(id)
+    return { state: form.getSnapshot(), mutate: (ops, revision) => form.mutate(ops, revision) }
+  }
+
+  const renderSlot = props.renderSlot ?? (() => null)
+  const noticeLine = state.notice === null || state.notice.kind === 'refresh-failed' ? null : noticeText(state.notice, t)
+
+  const listed = state.packages.filter(pkg => !BUILTIN_PROFILE_BUNDLES.has(pkg.name)
+    && (pkg.installed || pkg.official || pkg.error !== undefined))
+  const mine = listed.filter(pkg => !pkg.official)
+  const official = listed.filter(pkg => pkg.official)
+  const ordered = orderOptionalBundles(official)
+  const pinned = new Set(official.filter(pinnedToMainList).map(pkg => pkg.name))
+  const extensions = ordered.filter(pkg => pinned.has(pkg.name))
+  const more = ordered
+
+  const query = searchQuery.trim().toLowerCase()
+  const matchesQuery = (name?: string, title?: string, desc?: string): boolean => {
+    if (!query) return true
+    return (typeof name === 'string' && name.toLowerCase().includes(query))
+      || (typeof title === 'string' && title.toLowerCase().includes(query))
+      || (typeof desc === 'string' && desc.toLowerCase().includes(query))
+  }
+  const packageMatches = (pkg: PackageView): boolean => {
+    const meta = packageText(pkg, resolveText)
+    return matchesQuery(pkg.name, meta.title, meta.description)
+  }
+  const itemMatches = (item: OfficialItem): boolean => {
+    return matchesQuery(item.id, item.label)
+  }
+
+  const visibleExtensions = extensions.filter(packageMatches)
+  const visibleMine = mine.filter(packageMatches)
+  const visibleMore = more.filter(packageMatches)
+
+  const basicCards = ledger.items.filter(itemMatches).map(item => (
+    <ItemCard
+      key={`item:${item.id}`}
+      item={item}
+      t={t}
+      renderSlot={renderSlot}
+      onOpen={() => { setView({ kind: 'item', id: item.id }) }}
+    />
+  ))
+
+  const packageBusy = (pkg: PackageView): boolean => state.busy.includes(pkg.name)
+    || (state.install.subject?.name === pkg.name && (isInstallPending(state.install.phase) || state.install.phase === 'checking'))
+
+  const setRowEnabled = (row: PackageRow, enabled: boolean): void => {
+    if (row.entryId !== undefined) props.setRowEnabled(row.entryId, enabled)
+  }
+
+  const configure = (pkg: PackageView): RowConfigure => ({
+    has: row => ledger.rows.has(rowConfigKey(pkg.name, row.rowId)),
+    open: (row) => { setView({ kind: 'row', name: pkg.name, rowId: row.rowId, ...view.kind === 'more' ? { from: 'more' } : {} }) },
+  })
+
+  const packageCard = (pkg: PackageView): ReactNode => (
+    <PackageCard
+      key={pkg.name}
+      pkg={pkg}
+      t={t}
+      resolveText={resolveText}
+      busy={packageBusy(pkg)}
+      highlighted={state.highlight === pkg.name}
+      onOpen={() => { setActivation(null); setView({ kind: 'package', name: pkg.name, ...view.kind === 'more' ? { from: 'more' } : {} }) }}
+      onSetEnabled={(enabled) => { setActivation(enabled ? pkg.name : null); props.setEnabled(pkg.name, enabled) }}
+    />
+  )
+
+  const refreshing = state.refreshStatus === 'refreshing'
+
+  const openPkg = view.kind === 'package' || view.kind === 'row'
+    ? (listed.find(pkg => pkg.name === view.name) ?? more.find(pkg => pkg.name === view.name))
+    : undefined
+  const openItem = view.kind === 'item'
+    ? (ledger.items.find(item => item.id === view.id) ?? BUILTIN_PLATFORMS.find(item => item.id === view.id))
+    : undefined
+  const openRow = view.kind === 'row' && openPkg !== undefined
+    ? openPkg.rows.find(row => row.rowId === view.rowId)
+    : undefined
+
+  const renderGroup = (id: 'basic' | 'extensions' | 'bundles', heading: string, cards: readonly ReactNode[]): ReactNode => {
+    const offersMore = id === 'extensions' && more.length > 0
+    if (cards.length === 0 && !offersMore) return null
+    return (
+      <section className={css.group} data-plugin-scope="global" data-plugin-group={id}>
+        <div className={css.groupHead}>
+          <h3 className={css.groupTitle}>{heading}</h3>
+          {offersMore ? (
+            <Button size="sm" className={css.groupMore} onClick={() => { setView({ kind: 'more' }) }}>
+              {t('moreAction')}<IconChevronRightOutlineRegular size={14} aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
+        {cards.length > 0 ? <ul className={css.cards}>{cards}</ul> : null}
+      </section>
+    )
+  }
+
+  return (
+    <section className={`${css.page} ${css.inSettings}`} data-plugin-panel aria-busy={state.status === 'loading' || refreshing}>
+      {openPkg !== undefined && openRow === undefined ? (
+        <PackageDetail
+          pkg={openPkg}
+          t={t}
+          resolveText={resolveText}
+          busy={packageBusy(openPkg)}
+          rowBusy={row => row.entryId !== undefined && state.busy.includes(rowKey(row.entryId))}
+          configured={ledger.bundles.has(openPkg.name)}
+          configure={configure(openPkg)}
+          renderSlot={renderSlot}
+          inMore={view.kind === 'more' || ('from' in view && view.from === 'more')}
+          onBack={() => { setView({ kind: 'list' }) }}
+          onSetEnabled={(enabled) => { props.setEnabled(openPkg.name, enabled) }}
+          onUninstall={() => { props.uninstall(openPkg.name) }}
+          onUpdate={() => { props.update(openPkg.name) }}
+          onSetRowEnabled={setRowEnabled}
+        />
+      ) : null}
+
+      {openItem !== undefined ? (
+        <ItemDetail
+          form={formFor(openItem.id)}
+          item={openItem}
+          t={t}
+          renderSlot={renderSlot}
+          onBack={() => { setView({ kind: 'list' }) }}
+        />
+      ) : null}
+
+      {openPkg !== undefined && openRow !== undefined ? (
+        <RowDetail
+          pkg={openPkg}
+          row={openRow}
+          form={formFor(openRow.rowId)}
+          t={t}
+          resolveText={resolveText}
+          renderSlot={renderSlot}
+          onBack={() => { setView({ kind: 'package', name: openPkg.name }) }}
+        />
+      ) : null}
+
+      {view.kind === 'more' ? (
+        <div className={css.installedPanel}>
+          <div className={css.detailTop} data-window-drag>
+            <button type="button" className={css.crumb} aria-label={t('backToList')} onClick={() => { setView({ kind: 'list' }) }}>
+              <IconChevronDownOutlineRegular className={css.crumbIcon} aria-hidden="true" />
+              <span>{t('crumbRoot')}</span>
+            </button>
+          </div>
+          <section className={css.group} data-plugin-scope="global" data-plugin-group="more">
+            <div className={css.groupHead}>
+              <h3 className={css.groupTitle}>{t('moreTitle')}</h3>
+            </div>
+            <ul className={css.cards}>{visibleMore.map(packageCard)}</ul>
+          </section>
+        </div>
+      ) : null}
+
+      {openPkg === undefined && openItem === undefined && view.kind !== 'more' ? (
+        <>
+          <header className={css.pageHead} data-window-drag>
+            <div className={css.pageHeading}>
+              <h1 className={css.pageTitle}>{t('toolsTab')}</h1>
+              <div className={css.pageIntro}>
+                <span>{t('toolsIntro')}</span>
+              </div>
+            </div>
+            <div className={css.searchWrapper}>
+              <IconSearchOutlineRegular className={css.searchIcon} aria-hidden="true" />
+              <input
+                type="search"
+                className={css.searchInput}
+                placeholder={t('toolsSearchPlaceholder')}
+                value={searchQuery}
+                onChange={(e) => { setSearchQuery(e.target.value) }}
+                aria-label={t('toolsSearchPlaceholder')}
+              />
+            </div>
+          </header>
+
+          <div className={css.installedPanel}>
+            {state.status === 'loading' ? (
+              <ListSkeleton label={t('toolsTab')} />
+            ) : (
+              <>
+                {renderGroup('basic', t('basicTitle'), basicCards)}
+                {renderGroup('extensions', t('extensionsTitle'), visibleExtensions.map(packageCard))}
+                {renderGroup('bundles', t('bundlesTitle'), visibleMine.map(packageCard))}
+                {basicCards.length === 0 && visibleExtensions.length === 0 && visibleMine.length === 0 ? (
+                  <p className={css.empty}>{searchQuery ? t('partsFilterEmpty') : t('toolsEmpty')}</p>
+                ) : null}
+              </>
+            )}
+          </div>
+        </>
+      ) : null}
+
+      {state.status === 'error' && !refreshing ? (
+        <div className={css.failure}>
+          <p className={css.statusWithDot} role="alert">
+            <StateDot state="error" />{t(state.refreshStatus === 'failed' ? 'refreshError' : 'error')}
+          </p>
+          <Button variant="outline" size="sm" onClick={props.refresh}>{t('retry')}</Button>
+        </div>
+      ) : null}
+
+      {state.confirm === null ? null : (
+        <ConfirmDialog
+          name={packageText(
+            state.packages.find(pkg => pkg.name === state.confirm?.packageName) ?? { name: state.confirm.packageName },
+            resolveText,
+          ).title}
+          t={t}
+          onConfirm={props.confirm}
+          onCancel={props.cancelConfirm}
+        />
+      )}
+
+      {noticeLine !== null ? (
+        <Toast
+          text={noticeLine}
+          holdMs={toastHoldMs(noticeLine)}
+          onDone={props.dismissNotice}
+        />
+      ) : null}
+    </section>
+  )
+}
+
+/** Props passed by the settings.section slot engine to Tools. */
+export type ToolsSectionProps =
+  PropsRuntime<'settings.section'>
+  & PropsLocale<'pluginManager'>
+  & InjectFace<PluginManagerFace>
+  & PropsStore<ReturnType<typeof createNavigationStore>>
+
+/** Section component mounted in settings.section for Tools. */
+export function ToolsSection(props: ToolsSectionProps): ReactNode {
+  return <ToolsPage {...props} />
+}

@@ -160,7 +160,7 @@ function AddPluginMenu({ t, disabled, openInstall, renderSlot, onAddCustomMcp }:
 const HIGHLIGHT_MS = 2_400
 
 /** Built-in profile bundles stay out of this page even when the profile declares them as dependencies. */
-const BUILTIN_PROFILE_BUNDLES = new Set([
+export const BUILTIN_PROFILE_BUNDLES = new Set([
   '@deepseek-ai/dsh-base',
   '@deepseek-ai/dsh-web-app',
   '@deepseek-ai/dsh-headless',
@@ -177,7 +177,7 @@ const EXTENSION_BUNDLES = [
   '@deepseek-ai/dsh-experimental-inspector-profile',
 ]
 /** The optional bundles the main list holds back until the profile picks them; the More list shows them from the start. */
-const MORE_BUNDLES = [
+export const MORE_BUNDLES = [
   '@deepseek-ai/dsh-experimental-tool-worktree',
   '@deepseek-ai/dsh-experimental-cot-translation-bundle',
   '@deepseek-ai/dsh-experimental-terminal-bundle',
@@ -194,7 +194,7 @@ const MORE_BUNDLES = [
  * @param pkg - the official bundle as the Host reports it.
  * @returns whether the main list shows it.
  */
-function pinnedToMainList(pkg: PackageView): boolean {
+export function pinnedToMainList(pkg: PackageView): boolean {
   return !MORE_BUNDLES.includes(pkg.name) || pkg.enabled
 }
 
@@ -217,7 +217,7 @@ function optionalBundleRank(name: string): number {
  * @param packages - the official bundles the Host offers.
  * @returns the bundles in display order.
  */
-function orderOptionalBundles(packages: readonly PackageView[]): PackageView[] {
+export function orderOptionalBundles(packages: readonly PackageView[]): PackageView[] {
   return [...packages].sort((a, b) => optionalBundleRank(a.name) - optionalBundleRank(b.name))
 }
 
@@ -269,7 +269,7 @@ interface RowToggles {
 }
 
 /** Configuration for a pack's rows: which rows registered a page of their own, and opening it. */
-interface RowConfigure {
+export interface RowConfigure {
   readonly has: (row: PackageRow) => boolean
   readonly open: (row: PackageRow) => void
 }
@@ -292,13 +292,13 @@ const ITEM_ARTWORK = new Map<string, (props: IconProps) => ReactNode>([
 ])
 
 /** An official plugin's card and page artwork; plugins without their own get the default. */
-function itemArtwork(id: string, size = CARD_ARTWORK_SIZE): ReactNode {
+export function itemArtwork(id: string, size = CARD_ARTWORK_SIZE): ReactNode {
   const Artwork = ITEM_ARTWORK.get(id) ?? PluginArtworkDefault
   return <Artwork size={size} />
 }
 
 /** Built-in platform items to ensure the platform icon strip always has full representation. */
-const BUILTIN_PLATFORMS: readonly OfficialItem[] = [
+export const BUILTIN_PLATFORMS: readonly OfficialItem[] = [
   { id: 'shell', label: 'Shell' },
   { id: 'agent-loop', label: 'Agent loop' },
   { id: 'subagent', label: 'Subagents' },
@@ -489,7 +489,7 @@ function SourceSection({ pkg, t }: { readonly pkg: PackageView; readonly t: Tran
  * A bundle's enable switch on its card and its page: locked, saying why, for
  * one the Host protects; off and locked for one it cannot read.
  */
-function EnableSwitch({ pkg, title, t, busy, onSetEnabled }: {
+export function EnableSwitch({ pkg, title, t, busy, onSetEnabled }: {
   readonly pkg: PackageView
   readonly title: string
   readonly t: Translate
@@ -571,7 +571,7 @@ function updateAvailable(pkg: PackageView): boolean {
 }
 
 /** One package as a card that opens its page: its name, its one-liner, its tags, and its bundle switch. */
-function PackageCard({ pkg, t, resolveText, busy, highlighted, onOpen, onSetEnabled }: {
+export function PackageCard({ pkg, t, resolveText, busy, highlighted, onOpen, onSetEnabled }: {
   readonly pkg: PackageView
   readonly t: Translate
   readonly resolveText: ResolveText
@@ -611,7 +611,7 @@ function PackageCard({ pkg, t, resolveText, busy, highlighted, onOpen, onSetEnab
 }
 
 /** A built-in platform or basic item card. */
-function ItemCard({ item, t, onOpen, renderSlot }: {
+export function ItemCard({ item, t, onOpen, renderSlot }: {
   readonly item: OfficialItem
   readonly t: Translate
   readonly onOpen: () => void
@@ -631,7 +631,7 @@ function ItemCard({ item, t, onOpen, renderSlot }: {
 }
 
 /** First-read placeholders share the core configuration group's card and text-line layout. */
-function ListSkeleton({ label }: { readonly label: string }): ReactNode {
+export function ListSkeleton({ label }: { readonly label: string }): ReactNode {
   return (
     <section className={css.group} role="status" aria-label={label} data-plugin-loading>
       <div className={css.groupHead} aria-hidden="true">
@@ -686,7 +686,7 @@ function packageRef(pkg: PackageView): PluginPackageRef {
  * contributed actions, its title with the contributed badges over its
  * one-liner, the form the entry renders, and the contributed sections.
  */
-function ItemDetail({ item, t, onBack, renderSlot, form }: {
+export function ItemDetail({ item, t, onBack, renderSlot, form }: {
   readonly item: OfficialItem
   readonly t: Translate
   readonly onBack: () => void
@@ -724,7 +724,7 @@ function ItemDetail({ item, t, onBack, renderSlot, form }: {
  * A row's configuration page keeps its technical identity beside local package
  * text and the form supplied by its configuration entry.
  */
-function RowDetail({ pkg, row, t, resolveText, onBack, renderSlot, form }: {
+export function RowDetail({ pkg, row, t, resolveText, onBack, renderSlot, form }: {
   readonly pkg: PackageView
   readonly row: PackageRow
   readonly t: Translate
@@ -772,7 +772,7 @@ function RowDetail({ pkg, row, t, resolveText, onBack, renderSlot, form }: {
  * configuration the bundle registered for itself; its rows with their switches
  * and configure controls; and where it comes from.
  */
-function PackageDetail({
+export function PackageDetail({
   pkg, t, resolveText, busy, rowBusy, configured, configure, renderSlot, inMore,
   onBack, onSetEnabled, onUninstall, onUpdate, onSetRowEnabled,
 }: {
@@ -1548,7 +1548,7 @@ function InstallDialog({
 }
 
 /** The confirmation an uninstall waits on. */
-function ConfirmDialog({ name, t, onConfirm, onCancel }: {
+export function ConfirmDialog({ name, t, onConfirm, onCancel }: {
   readonly name: string
   readonly t: Translate
   readonly onConfirm: () => void
@@ -1619,7 +1619,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   // to the main list without moving it among its neighbours there.
   const ordered = orderOptionalBundles(official)
   const pinned = new Set(official.filter(pinnedToMainList).map(pkg => pkg.name))
-  const extensions = ordered.filter(pkg => pinned.has(pkg.name))
   const more = ordered
   const allBundles = more
   const loaded = state.status === 'ready' || state.status === 'error'
@@ -2026,15 +2025,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     const meta = packageText(pkg, resolveText)
     return matchesQuery(pkg.name, meta.title, meta.description)
   }
-  const itemMatches = (item: OfficialItem): boolean => {
-    return matchesQuery(item.id, item.label)
-  }
-
-  const visibleExtensions = extensions.filter(packageMatches)
-  const visibleMine = mine.filter(packageMatches)
   const visibleMore = more.filter(packageMatches)
-
-  const [subTab, setSubTab] = useState<'public' | 'personal'>('personal')
 
   const connectedPlatforms = installedPlatformIds
     .map(id => PLATFORMS_CATALOG.find(p => p.id === id))
@@ -2042,16 +2033,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
 
   const connectedPluginsList = connectedPlatforms.filter(p => isPluginCategory(p.category))
   const connectedAppsList = connectedPlatforms.filter(p => !isPluginCategory(p.category))
-
-  const basicCards = ledger.items.filter(itemMatches).map(item => (
-    <ItemCard
-      key={`item:${item.id}`}
-      item={item}
-      t={t}
-      renderSlot={renderSlot}
-      onOpen={() => { setView({ kind: 'item', id: item.id }) }}
-    />
-  ))
 
   const settingsQuery = settingsSearchQuery.trim().toLowerCase()
   const filteredConnectedPlugins = connectedPluginsList.filter((item) => {
@@ -2070,24 +2051,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       item.description.toLowerCase().includes(settingsQuery)
     )
   })
-
-  const renderGroup = (id: 'basic' | 'extensions' | 'bundles', heading: string, cards: readonly ReactNode[]): ReactNode => {
-    const offersMore = id === 'extensions' && more.length > 0
-    if (cards.length === 0 && !offersMore) return null
-    return (
-      <section className={css.group} data-plugin-scope="global" data-plugin-group={id}>
-        <div className={css.groupHead}>
-          <h3 className={css.groupTitle}>{heading}</h3>
-          {offersMore ? (
-            <Button size="sm" className={css.groupMore} onClick={() => { setView({ kind: 'more' }) }}>
-              {t('moreAction')}<IconChevronRightOutlineRegular size={14} aria-hidden="true" />
-            </Button>
-          ) : null}
-        </div>
-        {cards.length > 0 ? <ul className={css.cards}>{cards}</ul> : null}
-      </section>
-    )
-  }
 
   return (
     <section className={`${css.page} ${props.initialSettingsView ? css.inSettings : ''}`} data-plugin-panel aria-busy={state.status === 'loading' || refreshing}>
@@ -2585,7 +2548,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         </div>
       ) : null}
       {loaded && installedCards && !showsSettingsView
-        ? basicCards.length === 0 && official.length === 0 && mine.length === 0 && state.status !== 'error'
+        ? official.length === 0 && mine.length === 0 && state.status !== 'error' && PLATFORMS_CATALOG.length === 0
           ? <div className={css.installedPanel} {...installedPanel}><p className={css.empty}>{t('empty')}</p></div>
           : (
             <div className={css.installedPanel} {...installedPanel}>
@@ -2678,83 +2641,52 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                     </div>
                   </div>
 
-                  {/* Sub-tabs: Public & Personal */}
-                  <div className={css.subTabsRow}>
-                    <div className={css.subTabs}>
-                      <button
-                        type="button"
-                        className={`${css.subTab} ${subTab === 'public' ? css.subTabActive : ''}`}
-                        onClick={() => { setSubTab('public') }}
-                      >
-                        {t('publicTab')}
-                      </button>
-                      <button
-                        type="button"
-                        className={`${css.subTab} ${subTab === 'personal' ? css.subTabActive : ''}`}
-                        onClick={() => { setSubTab('personal') }}
-                      >
-                        {t('personalTab')}
-                      </button>
-                    </div>
-                  </div>
-
-                  {subTab === 'public' ? (
-                    <div className={css.platformsCatalogWrapper}>
-                      {searchQuery ? (
-                        (() => {
-                          const normalized = searchQuery.trim().toLowerCase()
-                          const filtered = PLATFORMS_CATALOG.filter(item =>
-                            item.name.toLowerCase().includes(normalized) ||
-                            item.category.toLowerCase().includes(normalized) ||
-                            item.description.toLowerCase().includes(normalized),
-                          )
-                          if (filtered.length === 0) {
-                            return <p className={css.empty}>{t('partsFilterEmpty')}</p>
-                          }
+                  <div className={css.platformsCatalogWrapper}>
+                    {searchQuery ? (
+                      (() => {
+                        const normalized = searchQuery.trim().toLowerCase()
+                        const filtered = PLATFORMS_CATALOG.filter(item =>
+                          item.name.toLowerCase().includes(normalized) ||
+                          item.category.toLowerCase().includes(normalized) ||
+                          item.description.toLowerCase().includes(normalized),
+                        )
+                        if (filtered.length === 0) {
+                          return <p className={css.empty}>{t('partsFilterEmpty')}</p>
+                        }
+                        return (
+                          <div className={css.platformCategorySection}>
+                            <div className={css.platformCategoryHead}>
+                              <h3 className={css.platformCategoryTitle}>
+                                Platforms &amp; Tools ({filtered.length})
+                              </h3>
+                            </div>
+                            <div className={css.platformGrid}>
+                              {filtered.map(renderPlatformCard)}
+                            </div>
+                          </div>
+                        )
+                      })()
+                    ) : (
+                      <>
+                        {/* 8 Categories - Each platform rendered exactly once without any duplicate copies */}
+                        {PLATFORM_CATEGORIES.map((category) => {
+                          const items = PLATFORMS_CATALOG.filter(p => p.category === category)
+                          if (items.length === 0) return null
                           return (
-                            <div className={css.platformCategorySection}>
+                            <div key={category} className={css.platformCategorySection}>
                               <div className={css.platformCategoryHead}>
-                                <h3 className={css.platformCategoryTitle}>
-                                  Platforms &amp; Tools ({filtered.length})
-                                </h3>
+                                <h3 className={css.platformCategoryTitle}>{category}</h3>
+                                <IconChevronRightOutlineRegular className={css.platformCategoryChevron} aria-hidden />
                               </div>
                               <div className={css.platformGrid}>
-                                {filtered.map(renderPlatformCard)}
+                                {items.map(renderPlatformCard)}
                               </div>
                             </div>
                           )
-                        })()
-                      ) : (
-                        <>
-                          {/* 8 Categories - Each platform rendered exactly once without any duplicate copies */}
-                          {PLATFORM_CATEGORIES.map((category) => {
-                            const items = PLATFORMS_CATALOG.filter(p => p.category === category)
-                            if (items.length === 0) return null
-                            return (
-                              <div key={category} className={css.platformCategorySection}>
-                                <div className={css.platformCategoryHead}>
-                                  <h3 className={css.platformCategoryTitle}>{category}</h3>
-                                  <IconChevronRightOutlineRegular className={css.platformCategoryChevron} aria-hidden />
-                                </div>
-                                <div className={css.platformGrid}>
-                                  {items.map(renderPlatformCard)}
-                                </div>
-                              </div>
-                            )
-                          })}
-                        </>
-                      )}
-                    </div>
-                  ) : (
-                    <>
-                      {renderGroup('basic', t('basicTitle'), basicCards)}
-                      {renderGroup('extensions', t('extensionsTitle'), visibleExtensions.map(packageCard))}
-                      {renderGroup('bundles', t('bundlesTitle'), visibleMine.map(packageCard))}
-                      {basicCards.length === 0 && visibleExtensions.length === 0 && visibleMine.length === 0 ? (
-                        <p className={css.empty}>{searchQuery ? t('partsFilterEmpty') : t('empty')}</p>
-                      ) : null}
-                    </>
-                  )}
+                        })}
+                      </>
+                    )}
+                  </div>
                 </>
               )}
               {/* A failed package read trails the groups it left incomplete: right under the groups on a

@@ -23,6 +23,7 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-plugin-manager/types'
 import { createElement as h, Fragment, type ReactNode, useSyncExternalStore } from 'react'
 import { PluginManagerPage, PluginManagerSection } from './PluginManagerPage.tsx'
+import { ToolsSection } from './ToolsPage.tsx'
 import { PluginRefreshToast, type PluginRefreshToastFace } from './PluginRefreshToast.tsx'
 import { PluginsPanelIcon } from './PluginsPanelIcon.tsx'
 import { configLedgerSource } from './config-ledger.ts'
@@ -47,6 +48,8 @@ declare module '@deepseek-ai/cordis' {
 }
 
 export type { PluginManagerPageProps } from './PluginManagerPage.tsx'
+export { ToolsPage, ToolsSection } from './ToolsPage.tsx'
+export type { ToolsPageProps, ToolsSectionProps } from './ToolsPage.tsx'
 export type { ConfigLedger, OfficialItem } from './config-ledger.ts'
 export type { PluginManagerFace } from './manager-store.ts'
 export type { PluginManagerLocaleKey } from './locales.ts'
@@ -218,11 +221,11 @@ export function apply(ctx: ClientContext): void {
     )
   }
 
-  ctx.slots.inject('settings.section', () => {
+  ctx.slots.inject('settings.section', function* () {
     const handle = createNavigationStore()
     const instance = handle.create()
     const store: typeof handle = { ...handle, create: () => instance }
-    return ctx.slots.register({
+    yield ctx.slots.register({
       name: 'settings.section',
       id: 'plugin-manager',
       order: 35,
@@ -247,5 +250,20 @@ export function apply(ctx: ClientContext): void {
         }),
       }),
     }, PluginManagerSection)
+
+    const toolsHandle = createNavigationStore()
+    const toolsInstance = toolsHandle.create()
+    const toolsStore: typeof toolsHandle = { ...toolsHandle, create: () => toolsInstance }
+    yield ctx.slots.register({
+      name: 'settings.section',
+      id: 'tools',
+      order: 40,
+      label: () => t('toolsTab'),
+      locale: NS,
+      store: toolsStore,
+      inject: () => ({
+        ...face,
+      }),
+    }, ToolsSection)
   })
 }

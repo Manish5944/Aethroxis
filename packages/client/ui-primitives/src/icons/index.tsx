@@ -1690,3 +1690,31 @@ export const IconKeyboardOutlineRegular = (props: IconProps) => (
 export const IconKeyboardOutlineMedium = (props: IconProps) => (
   <IconKeyboardOutlineArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />
 )
+
+const IconWrenchOutlineArtwork = ({ size = 16, className, strokeWidth }: WeightedIconProps) => (
+  <svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    className={className}
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    aria-hidden="true"
+    stroke="currentColor"
+    strokeWidth={strokeWidth * 1.5}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+  >
+    <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+  </svg>
+)
+
+/** Regular one-pixel IconWrenchOutline artwork. */
+export const IconWrenchOutlineRegular = (props: IconProps) => (
+  <IconWrenchOutlineArtwork {...props} strokeWidth={ICON_REGULAR_STROKE} />
+)
+
+/** Medium IconWrenchOutline artwork with a 1.3px stroke. */
+export const IconWrenchOutlineMedium = (props: IconProps) => (
+  <IconWrenchOutlineArtwork {...props} strokeWidth={ICON_MEDIUM_STROKE} />
+)
