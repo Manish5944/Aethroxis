@@ -216,12 +216,38 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
   const visibleMine = mine.filter(packageMatches)
   const visibleMore = more.filter(packageMatches)
 
-  const basicCards = ledger.items.filter(itemMatches).map(item => (
+  const [disabledBuiltinTools, setDisabledBuiltinTools] = useState<readonly string[]>(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem('dsh_disabled_builtin_tools') : null
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved)
+        if (Array.isArray(parsed)) {
+          return parsed.filter((x): x is string => typeof x === 'string')
+        }
+      }
+    } catch { /* ignore */ }
+    return []
+  })
+
+  const handleToggleBuiltinTool = (id: string, enabled: boolean): void => {
+    setDisabledBuiltinTools((prev) => {
+      const next = enabled ? prev.filter(x => x !== id) : [...prev, id]
+      try {
+        localStorage.setItem('dsh_disabled_builtin_tools', JSON.stringify(next))
+      } catch { /* ignore */ }
+      return next
+    })
+  }
+
+  const allItems = ledger.items.length > 0 ? ledger.items : BUILTIN_PLATFORMS
+  const basicCards = allItems.filter(itemMatches).map(item => (
     <ItemCard
       key={`item:${item.id}`}
       item={item}
       t={t}
       renderSlot={renderSlot}
+      enabled={!disabledBuiltinTools.includes(item.id)}
+      onSetEnabled={(enabled) => { handleToggleBuiltinTool(item.id, enabled) }}
       onOpen={() => { setView({ kind: 'item', id: item.id }) }}
     />
   ))
@@ -352,11 +378,11 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
                 <span>{t('toolsIntro')}</span>
               </div>
             </div>
-            <div className={css.searchWrapper}>
-              <IconSearchOutlineRegular className={css.searchIcon} aria-hidden="true" />
+            <div className={css.toolsSearchWrapper}>
+              <IconSearchOutlineRegular className={css.toolsSearchIcon} size={16} aria-hidden="true" />
               <input
                 type="search"
-                className={css.searchInput}
+                className={css.toolsSearchInput}
                 placeholder={t('toolsSearchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => { setSearchQuery(e.target.value) }}
@@ -371,7 +397,13 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
             ) : (
               <>
                 {renderGroup('basic', t('basicTitle'), basicCards)}
+                {basicCards.length > 0 && visibleExtensions.length > 0 ? (
+                  <div className={css.groupDivider} />
+                ) : null}
                 {renderGroup('extensions', t('extensionsTitle'), visibleExtensions.map(packageCard))}
+                {(basicCards.length > 0 || visibleExtensions.length > 0) && visibleMine.length > 0 ? (
+                  <div className={css.groupDivider} />
+                ) : null}
                 {renderGroup('bundles', t('bundlesTitle'), visibleMine.map(packageCard))}
                 {basicCards.length === 0 && visibleExtensions.length === 0 && visibleMine.length === 0 ? (
                   <p className={css.empty}>{searchQuery ? t('partsFilterEmpty') : t('toolsEmpty')}</p>
