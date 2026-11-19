@@ -263,6 +263,8 @@ export function apply(ctx: ClientContext): void {
       store: toolsStore,
       inject: () => ({
         ...face,
+        slots: ctx.slots,
+        locale: ctx.locale,
       }),
     }, ToolsSection)
   })

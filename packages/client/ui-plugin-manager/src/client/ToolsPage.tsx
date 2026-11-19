@@ -4,12 +4,13 @@
  * and individual detail pages.
  */
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import {
   Button, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular,
   IconSearchOutlineRegular, StateDot, Toast,
 } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
+import type { InjectFace, PropsLocale, PropsRuntime, PropsStore, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
 import type { createNavigationStore } from './navigation-store.ts'
 import { rowConfigKey, type OfficialItem } from './config-ledger.ts'
 import {
@@ -23,12 +24,66 @@ import type { ConfigPageForm } from './slot-contract.ts'
 import {
   BUILTIN_PLATFORMS, BUILTIN_PROFILE_BUNDLES, ConfirmDialog, ItemCard,
   ItemDetail, ListSkeleton, PackageCard, PackageDetail, RowDetail,
-  orderOptionalBundles, pinnedToMainList, type RowConfigure,
+  orderOptionalBundles, pinnedToMainList, type RenderConfig, type RowConfigure,
 } from './PluginManagerPage.tsx'
 import css from './PluginManagerPage.module.css'
 
 function toastHoldMs(text: string): number {
   return Math.min(8_000, Math.max(3_000, text.length * 80))
+}
+
+type StoreSubscriber = { subscribe: (fn: () => void) => () => void; getSnapshot: () => unknown }
+type StoreHook = (selector?: (s: unknown) => unknown) => unknown
+
+const storeHookCache = new WeakMap<object, StoreHook>()
+
+function getStoreHook(store: StoreSubscriber): StoreHook {
+  let hook = storeHookCache.get(store)
+  if (!hook) {
+    const subscribe = (fn: () => void) => store.subscribe(fn)
+    const getSnapshot = () => store.getSnapshot()
+    hook = (selector?: (s: unknown) => unknown) => {
+      const snapshot = useSyncExternalStore(subscribe, getSnapshot)
+      return typeof selector === 'function' ? selector(snapshot) : snapshot
+    }
+    storeHookCache.set(store, hook)
+  }
+  return hook
+}
+
+function SlotEntryRenderer({
+  entry,
+  ownerProps,
+  locale,
+}: {
+  readonly entry: StoredEntry
+  readonly ownerProps?: unknown
+  readonly locale?: ClientContext['locale'] | undefined
+}): ReactNode {
+  const rawInject = typeof entry.inject === 'function' ? entry.inject() : entry.inject
+  const injected = (rawInject && typeof rawInject === 'object') ? rawInject : {}
+  const t = (entry.locale && locale) ? locale.bind(entry.locale as never) : (k: string) => k
+  const hookProps: Record<string, unknown> = {}
+  if ('hooks' in injected && injected.hooks && typeof injected.hooks === 'object') {
+    type StoreWithSub = { subscribe: (fn: () => void) => () => void; getSnapshot: () => unknown }
+    const hookEntries = Object.entries(injected.hooks as Record<string, StoreWithSub>)
+    for (const [name, store] of hookEntries) {
+      if (store && typeof store.subscribe === 'function' && typeof store.getSnapshot === 'function') {
+        const hookName = `use${name.charAt(0).toUpperCase()}${name.slice(1)}`
+        hookProps[hookName] = getStoreHook(store)
+      }
+    }
+  }
+  const Component = entry.component as (props: Record<string, unknown>) => ReactNode
+  return (
+    <Component
+      key={entry.options.id ?? entry.options.key ?? 'entry'}
+      t={t}
+      {...injected}
+      {...hookProps}
+      {...(typeof ownerProps === 'object' && ownerProps !== null ? ownerProps : {})}
+    />
+  )
 }
 
 /** Full component props for the Tools page. */
@@ -37,7 +92,9 @@ export type ToolsPageProps =
   & InjectFace<PluginManagerFace>
   & PropsStore<ReturnType<typeof createNavigationStore>>
   & {
-    readonly renderSlot?: (key: string, owner?: unknown, filter?: unknown) => ReactNode
+    readonly renderSlot?: RenderConfig | undefined
+    readonly slots?: ClientContext['slots'] | undefined
+    readonly locale?: ClientContext['locale'] | undefined
   }
 
 /** Render the Tools page: built-in capabilities, extensions, bundles, on/off switches, and details. */
@@ -59,7 +116,76 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
     return { state: form.getSnapshot(), mutate: (ops, revision) => form.mutate(ops, revision) }
   }
 
-  const renderSlot = props.renderSlot ?? (() => null)
+  const renderSlot: RenderConfig = (key, owner, filter): ReactNode => {
+    if (props.renderSlot) {
+      const res = props.renderSlot(key, owner as never, filter as never)
+      if (res !== null && res !== undefined) return res
+    }
+    if (!props.slots) return null
+    const entries = props.slots.entries(key)
+    if (!entries || entries.length === 0) return null
+    let matching = entries
+    if (filter && typeof filter === 'object') {
+      const f = filter as { only?: string; entryKey?: string }
+      if (f.only !== undefined) {
+        matching = entries.filter(e => e.options.id === f.only)
+      } else if (f.entryKey !== undefined) {
+        matching = entries.filter(e => e.options.key === f.entryKey)
+      }
+    }
+    if (matching.length === 0) return null
+    if (matching.length === 1 && matching[0]) {
+      const entry = matching[0]
+      return (
+        <SlotEntryRenderer
+          key={entry.options.id ?? entry.options.key ?? 'entry'}
+          entry={entry}
+          ownerProps={owner}
+          locale={props.locale}
+        />
+      )
+    }
+    return (
+      <Fragment>
+        {matching.map(entry => (
+          <SlotEntryRenderer
+            key={entry.options.id ?? entry.options.key ?? 'entry'}
+            entry={entry}
+            ownerProps={owner}
+            locale={props.locale}
+          />
+        ))}
+      </Fragment>
+    )
+  }
+
+  useSyncExternalStore(
+    (fn) => {
+      if (!props.slots) return () => {}
+      const disposers = [
+        props.slots.subscribe('plugins.item', fn),
+        props.slots.subscribe('plugins.row.config', fn),
+        props.slots.subscribe('plugins.bundle.config', fn),
+        props.slots.subscribe('plugins.detail.actions', fn),
+        props.slots.subscribe('plugins.detail.badge', fn),
+        props.slots.subscribe('plugins.detail.section', fn),
+      ]
+      return () => {
+        for (const d of disposers) d()
+      }
+    },
+    () => {
+      if (!props.slots) return 0
+      return (
+        props.slots.getVersion('plugins.item')
+        + props.slots.getVersion('plugins.row.config')
+        + props.slots.getVersion('plugins.bundle.config')
+        + props.slots.getVersion('plugins.detail.actions')
+        + props.slots.getVersion('plugins.detail.badge')
+        + props.slots.getVersion('plugins.detail.section')
+      )
+    },
+  )
   const noticeLine = state.notice === null || state.notice.kind === 'refresh-failed' ? null : noticeText(state.notice, t)
 
   const listed = state.packages.filter(pkg => !BUILTIN_PROFILE_BUNDLES.has(pkg.name)
@@ -161,6 +287,7 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
         <PackageDetail
           pkg={openPkg}
           t={t}
+          crumbText={t('toolsTab')}
           resolveText={resolveText}
           busy={packageBusy(openPkg)}
           rowBusy={row => row.entryId !== undefined && state.busy.includes(rowKey(row.entryId))}
@@ -181,6 +308,7 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
           form={formFor(openItem.id)}
           item={openItem}
           t={t}
+          crumbText={t('toolsTab')}
           renderSlot={renderSlot}
           onBack={() => { setView({ kind: 'list' }) }}
         />
@@ -203,7 +331,7 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
           <div className={css.detailTop} data-window-drag>
             <button type="button" className={css.crumb} aria-label={t('backToList')} onClick={() => { setView({ kind: 'list' }) }}>
               <IconChevronDownOutlineRegular className={css.crumbIcon} aria-hidden="true" />
-              <span>{t('crumbRoot')}</span>
+              <span>{t('toolsTab')}</span>
             </button>
           </div>
           <section className={css.group} data-plugin-scope="global" data-plugin-group="more">
@@ -290,10 +418,13 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
 export type ToolsSectionProps =
   PropsRuntime<'settings.section'>
   & PropsLocale<'pluginManager'>
-  & InjectFace<PluginManagerFace>
+  & InjectFace<PluginManagerFace & {
+    slots?: ClientContext['slots']
+    locale?: ClientContext['locale']
+  }>
   & PropsStore<ReturnType<typeof createNavigationStore>>
 
 /** Section component mounted in settings.section for Tools. */
 export function ToolsSection(props: ToolsSectionProps): ReactNode {
-  return <ToolsPage {...props} />
+  return <ToolsPage {...props} slots={props.slots} locale={props.locale} />
 }

@@ -48,9 +48,7 @@ import voiceInputPreview from './assets/voice-input-preview.svg'
 import voiceInputPreviewZh from './assets/voice-input-preview.zh.svg'
 import {
   PLATFORMS_CATALOG,
-  PLATFORM_CATEGORIES,
   isPluginCategory,
-  resolvePlatformStarterPrompt,
   type PlatformCatalogItem,
 } from './platforms-catalog.ts'
 import { CustomMcpModal } from './CustomMcpModal.tsx'
@@ -87,7 +85,7 @@ export type PluginManagerPageProps =
 
 
 /** The page's slot renderer, narrowed to the configuration slots. */
-type RenderConfig = PluginManagerPageProps['renderSlot']
+export type RenderConfig = PluginManagerPageProps['renderSlot']
 type ResolveText = PluginManagerFace['resolveText']
 
 type RowPhase = NonNullable<PackageRow['phase']>
@@ -686,19 +684,20 @@ function packageRef(pkg: PackageView): PluginPackageRef {
  * contributed actions, its title with the contributed badges over its
  * one-liner, the form the entry renders, and the contributed sections.
  */
-export function ItemDetail({ item, t, onBack, renderSlot, form }: {
+export function ItemDetail({ item, t, onBack, renderSlot, form, crumbText }: {
   readonly item: OfficialItem
   readonly t: Translate
   readonly onBack: () => void
   readonly renderSlot: RenderConfig
   readonly form: ConfigPageForm | undefined
+  readonly crumbText?: string | undefined
 }): ReactNode {
   const subject: PluginsSubject = { kind: 'item', id: item.id }
   return (
     <div className={css.detail} data-plugin-item-detail={item.id}>
       <DetailTop
         crumbLabel={t('backToList')}
-        crumbText={t('crumbRoot')}
+        crumbText={crumbText ?? t('crumbRoot')}
         onBack={onBack}
         icon={itemArtwork(item.id)}
         actions={<div className={css.detailActions}>{renderSlot('plugins.detail.actions', { subject })}</div>}
@@ -774,7 +773,7 @@ export function RowDetail({ pkg, row, t, resolveText, onBack, renderSlot, form }
  */
 export function PackageDetail({
   pkg, t, resolveText, busy, rowBusy, configured, configure, renderSlot, inMore,
-  onBack, onSetEnabled, onUninstall, onUpdate, onSetRowEnabled,
+  onBack, onSetEnabled, onUninstall, onUpdate, onSetRowEnabled, crumbText,
 }: {
   readonly pkg: PackageView
   readonly t: Translate
@@ -792,6 +791,7 @@ export function PackageDetail({
   readonly onUninstall: () => void
   readonly onUpdate: () => void
   readonly onSetRowEnabled: (row: PackageRow, enabled: boolean) => void
+  readonly crumbText?: string | undefined
 }): ReactNode {
   const { title, description, beta } = packageText(pkg, resolveText)
   const status = packageStatus(pkg)
@@ -802,7 +802,7 @@ export function PackageDetail({
     <div className={css.detail} data-plugin-detail={pkg.name}>
       <DetailTop
         crumbLabel={inMore ? t('backToPackage', { name: t('moreTitle') }) : t('backToList')}
-        crumbText={t(inMore ? 'moreTitle' : 'crumbRoot')}
+        crumbText={inMore ? t('moreTitle') : (crumbText ?? t('crumbRoot'))}
         onBack={onBack}
         icon={<PackageArtwork key={pkg.meta?.icon} src={pkg.meta?.icon} />}
         actions={(
@@ -1619,6 +1619,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   // to the main list without moving it among its neighbours there.
   const ordered = orderOptionalBundles(official)
   const pinned = new Set(official.filter(pinnedToMainList).map(pkg => pkg.name))
+  const extensions = ordered.filter(pkg => pinned.has(pkg.name))
   const more = ordered
   const allBundles = more
   const loaded = state.status === 'ready' || state.status === 'error'
@@ -1737,282 +1738,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
 
   const [connectModalPlatform, setConnectModalPlatform] = useState<PlatformCatalogItem | null>(null)
 
-  const toggleInstallPlatform = (platformId: string): void => {
-    setInstalledPlatformIds((prev) => {
-      const isCurrentlyInstalled = prev.includes(platformId)
-      const next = isCurrentlyInstalled
-        ? prev.filter(id => id !== platformId)
-        : [...prev, platformId]
-      try {
-        localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(next))
-      } catch { /* ignore */ }
-      if (isCurrentlyInstalled) {
-        removePlatformCredential(platformId)
-        setPlatformCredentials((curr) => {
-          if (!curr[platformId]) return curr
-          const { [platformId]: _, ...remaining } = curr
-          return remaining
-        })
-      }
-      return next
-    })
-  }
-
-  const installedPlatforms = installedPlatformIds
-    .map(id => PLATFORMS_CATALOG.find(p => p.id === id))
-    .filter((p): p is PlatformCatalogItem => p !== undefined)
-
-  const iconsRowRef = useRef<HTMLDivElement>(null)
-  const trackRef = useRef<HTMLDivElement>(null)
-  const [canScrollLeft, setCanScrollLeft] = useState(false)
-  const [canScrollRight, setCanScrollRight] = useState(true)
-  const [thumbWidthPct, setThumbWidthPct] = useState(30)
-  const [thumbLeftPct, setThumbLeftPct] = useState(0)
-
-  const updateScrollMetrics = (): void => {
-    const el = iconsRowRef.current
-    if (!el) return
-    const { scrollLeft, scrollWidth, clientWidth } = el
-    const maxScroll = Math.max(0, scrollWidth - clientWidth)
-    setCanScrollLeft(scrollLeft > 2)
-    setCanScrollRight(scrollLeft < maxScroll - 2)
-
-    if (scrollWidth <= clientWidth) {
-      setThumbWidthPct(100)
-      setThumbLeftPct(0)
-    } else {
-      const widthRatio = clientWidth / scrollWidth
-      const wPct = Math.max(12, Math.min(100, widthRatio * 100))
-      setThumbWidthPct(wPct)
-      const lPct = maxScroll > 0 ? (scrollLeft / maxScroll) * (100 - wPct) : 0
-      setThumbLeftPct(Math.max(0, Math.min(100 - wPct, lPct)))
-    }
-  }
-
-  useEffect(() => {
-    updateScrollMetrics()
-    const el = iconsRowRef.current
-    if (!el) return
-    const observer = new ResizeObserver(updateScrollMetrics)
-    observer.observe(el)
-    return () => { observer.disconnect() }
-  }, [installedPlatforms.length])
-
-  const scrollCarousel = (offset: number): void => {
-    iconsRowRef.current?.scrollBy({ left: offset, behavior: 'smooth' })
-  }
-
-  const handleTrackClick = (e: React.MouseEvent<HTMLDivElement>): void => {
-    const track = trackRef.current
-    const row = iconsRowRef.current
-    if (!track || !row) return
-    const rect = track.getBoundingClientRect()
-    const clickX = e.clientX - rect.left
-    const ratio = Math.max(0, Math.min(1, clickX / rect.width))
-    const maxScroll = row.scrollWidth - row.clientWidth
-    row.scrollTo({ left: ratio * maxScroll, behavior: 'smooth' })
-  }
-
-  const handleThumbMouseDown = (e: React.MouseEvent<HTMLDivElement>): void => {
-    e.preventDefault()
-    e.stopPropagation()
-    const startX = e.clientX
-    const row = iconsRowRef.current
-    const track = trackRef.current
-    if (!row || !track) return
-    const startScrollLeft = row.scrollLeft
-    const trackWidth = track.clientWidth
-    const maxScroll = row.scrollWidth - row.clientWidth
-
-    const onMouseMove = (moveEvent: MouseEvent): void => {
-      const deltaX = moveEvent.clientX - startX
-      const deltaRatio = deltaX / trackWidth
-      row.scrollLeft = startScrollLeft + deltaRatio * maxScroll
-    }
-
-    const onMouseUp = (): void => {
-      window.removeEventListener('mousemove', onMouseMove)
-      window.removeEventListener('mouseup', onMouseUp)
-    }
-
-    window.addEventListener('mousemove', onMouseMove)
-    window.addEventListener('mouseup', onMouseUp)
-  }
-
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (openMenuId === null) return
-    const handleOutsideClick = (): void => {
-      setOpenMenuId(null)
-    }
-    const timer = setTimeout(() => {
-      window.addEventListener('click', handleOutsideClick)
-    }, 0)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('click', handleOutsideClick)
-    }
-  }, [openMenuId])
-
-  const handleTryPlatform = (item: PlatformCatalogItem): void => {
-    const starterPrompt = resolvePlatformStarterPrompt(item)
-    const refContent = {
-      source: 'platform',
-      ref: `@${item.name}`,
-      label: item.name,
-      appearance: 'platform' as const,
-      iconUri: item.iconUri,
-      clipboardText: `@${item.name}`,
-    }
-    const text = `${refContent.clipboardText} ${starterPrompt}`
-    const references = [
-      {
-        ...refContent,
-        offset: 0,
-        length: refContent.clipboardText.length,
-      },
-    ]
-    const draft = { text, references }
-
-    if (props.startSession) {
-      props.startSession({ prompt: draft, clearPreviousDraft: true })
-      return
-    }
-
-    const anyProps = props as { selectPanel?: ((id: string | null) => void) | undefined }
-    if (typeof anyProps.selectPanel === 'function') {
-      anyProps.selectPanel(null)
-    }
-  }
-
-  const renderPlatformCard = (item: PlatformCatalogItem): ReactNode => {
-    const isInstalled = installedPlatformIds.includes(item.id)
-    return (
-      <div
-        key={item.id}
-        className={css.platformCard}
-        onClick={() => {
-          if (isInstalled) {
-            setView({ kind: 'platform', id: item.id, from: 'public' })
-          } else {
-            setConnectModalPlatform(item)
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            if (isInstalled) {
-              setView({ kind: 'platform', id: item.id, from: 'public' })
-            } else {
-              setConnectModalPlatform(item)
-            }
-          }
-        }}
-        title={item.name}
-      >
-        <div className={css.platformCardLeft}>
-          <div className={css.platformLogoWrap}>
-            <img
-              src={item.iconUri}
-              alt=""
-              className={css.platformLogoImg}
-            />
-          </div>
-          <div className={css.platformCardMeta}>
-            <div className={css.platformNameRow}>
-              <span className={css.platformName}>{item.name}</span>
-            </div>
-            <span className={css.platformDesc}>{item.description}</span>
-          </div>
-        </div>
-        <div className={css.platformCardRight} onClick={(e) => { e.stopPropagation() }}>
-          {isInstalled ? (
-            <>
-              <button
-                type="button"
-                className={css.platformDotsBtn}
-                aria-label={`Options for ${item.name}`}
-                aria-haspopup="menu"
-                aria-expanded={openMenuId === item.id}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setOpenMenuId(prev => prev === item.id ? null : item.id)
-                }}
-              >
-                <IconThreeDots size={16} />
-              </button>
-
-              {openMenuId === item.id && (
-                <div
-                  className={css.platformContextMenu}
-                  role="menu"
-                  onClick={(e) => { e.stopPropagation() }}
-                >
-                  <button
-                    type="button"
-                    className={css.contextMenuItem}
-                    role="menuitem"
-                    onClick={() => {
-                      setOpenMenuId(null)
-                      handleTryPlatform(item)
-                    }}
-                  >
-                    <IconNewChatOutlineRegular size={16} className={css.contextMenuIcon} />
-                    <span>Try now</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={css.contextMenuItem}
-                    role="menuitem"
-                    onClick={() => {
-                      setView({ kind: 'platform', id: item.id, from: 'public' })
-                      setOpenMenuId(null)
-                    }}
-                  >
-                    <IconSettingsOutlineRegular size={16} className={css.contextMenuIcon} />
-                    <span>Manage</span>
-                  </button>
-
-                  <div className={css.contextMenuDivider} />
-
-                  <button
-                    type="button"
-                    className={`${css.contextMenuItem} ${css.contextMenuItemDanger}`}
-                    role="menuitem"
-                    onClick={() => {
-                      toggleInstallPlatform(item.id)
-                      setOpenMenuId(null)
-                    }}
-                  >
-                    <IconTrashOutlineRegular size={16} className={css.contextMenuIcon} />
-                    <span>Uninstall</span>
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            <button
-              type="button"
-              className={css.platformPlusBtn}
-              aria-label={`Connect ${item.name}`}
-              title={`Click to connect ${item.name} with API Key`}
-              onClick={(e) => {
-                e.stopPropagation()
-                setConnectModalPlatform(item)
-              }}
-            >
-              <IconPlusOutlineRegular aria-hidden className={css.platformPlusIcon} />
-            </button>
-          )}
-        </div>
-      </div>
-    )
-  }
-
   const [searchQuery, setSearchQuery] = useState('')
   const query = searchQuery.trim().toLowerCase()
   const matchesQuery = (name?: string, title?: string, desc?: string): boolean => {
@@ -2021,11 +1746,45 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       || (typeof title === 'string' && title.toLowerCase().includes(query))
       || (typeof desc === 'string' && desc.toLowerCase().includes(query))
   }
+
   const packageMatches = (pkg: PackageView): boolean => {
     const meta = packageText(pkg, resolveText)
     return matchesQuery(pkg.name, meta.title, meta.description)
   }
   const visibleMore = more.filter(packageMatches)
+  const itemMatches = (item: OfficialItem): boolean => {
+    return matchesQuery(item.id, item.label)
+  }
+  const visibleExtensions = extensions.filter(packageMatches)
+  const visibleMine = mine.filter(packageMatches)
+
+  const basicCards = ledger.items.filter(itemMatches).map(item => (
+    <ItemCard
+      key={`item:${item.id}`}
+      item={item}
+      t={t}
+      renderSlot={renderSlot}
+      onOpen={() => { setView({ kind: 'item', id: item.id }) }}
+    />
+  ))
+
+  const renderGroup = (id: 'basic' | 'extensions' | 'bundles', heading: string, cards: readonly ReactNode[]): ReactNode => {
+    const offersMore = id === 'extensions' && more.length > 0
+    if (cards.length === 0 && !offersMore) return null
+    return (
+      <section className={css.group} data-plugin-scope="global" data-plugin-group={id}>
+        <div className={css.groupHead}>
+          <h3 className={css.groupTitle}>{heading}</h3>
+          {offersMore ? (
+            <Button size="sm" className={css.groupMore} onClick={() => { setView({ kind: 'more' }) }}>
+              {t('moreAction')}<IconChevronRightOutlineRegular size={14} aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
+        {cards.length > 0 ? <ul className={css.cards}>{cards}</ul> : null}
+      </section>
+    )
+  }
 
   const connectedPlatforms = installedPlatformIds
     .map(id => PLATFORMS_CATALOG.find(p => p.id === id))
@@ -2548,7 +2307,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         </div>
       ) : null}
       {loaded && installedCards && !showsSettingsView
-        ? official.length === 0 && mine.length === 0 && state.status !== 'error' && PLATFORMS_CATALOG.length === 0
+        ? official.length === 0 && mine.length === 0 && state.status !== 'error'
           ? <div className={css.installedPanel} {...installedPanel}><p className={css.empty}>{t('empty')}</p></div>
           : (
             <div className={css.installedPanel} {...installedPanel}>
@@ -2558,135 +2317,12 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                 </section>
               ) : (
                 <>
-                  {/* Installed Carousel Section matching Image 1 */}
-                  <div className={css.installedSectionHead}>
-                    <div className={css.installedHeadRow}>
-                      <h2 className={css.installedSectionTitle}>{t('installedTab')}</h2>
-                      <Tooltip label={t('settings')} delayMs={500} focusDelayMs={500} side="bottom" portal>
-                        <button
-                          type="button"
-                          className={css.sectionGearButton}
-                          aria-label={t('settings')}
-                          onClick={openSettings}
-                        >
-                          <IconSettingsOutlineRegular size={20} />
-                        </button>
-                      </Tooltip>
-                    </div>
-
-                    <div className={css.platformSection}>
-                      <div
-                        ref={iconsRowRef}
-                        className={css.platformIconsRow}
-                        onScroll={updateScrollMetrics}
-                      >
-                        {installedPlatforms.map(platform => (
-                          <Tooltip key={platform.id} label={platform.name} delayMs={300} side="top" portal>
-                            <button
-                              type="button"
-                              className={css.platformIconTile}
-                              onClick={() => {
-                                setView({ kind: 'platform', id: platform.id, from: 'public' })
-                              }}
-                              aria-label={platform.name}
-                            >
-                              <span className={css.platformIconInner}>
-                                <img
-                                  src={platform.iconUri}
-                                  alt=""
-                                  style={{ width: 22, height: 22, objectFit: 'contain' }}
-                                />
-                              </span>
-                            </button>
-                          </Tooltip>
-                        ))}
-                      </div>
-
-                      <div className={css.scrollbarRow}>
-                        <button
-                          type="button"
-                          className={css.scrollArrow}
-                          disabled={!canScrollLeft}
-                          onClick={() => { scrollCarousel(-220) }}
-                          aria-label="Scroll left"
-                        >
-                          <IconChevronLeftOutlineMedium size={14} />
-                        </button>
-
-                        <div
-                          ref={trackRef}
-                          className={css.scrollTrack}
-                          onClick={handleTrackClick}
-                        >
-                          <div
-                            className={css.scrollThumb}
-                            style={{
-                              left: `${thumbLeftPct}%`,
-                              width: `${thumbWidthPct}%`,
-                            }}
-                            onMouseDown={handleThumbMouseDown}
-                          />
-                        </div>
-
-                        <button
-                          type="button"
-                          className={css.scrollArrow}
-                          disabled={!canScrollRight}
-                          onClick={() => { scrollCarousel(220) }}
-                          aria-label="Scroll right"
-                        >
-                          <IconChevronRightOutlineRegular size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className={css.platformsCatalogWrapper}>
-                    {searchQuery ? (
-                      (() => {
-                        const normalized = searchQuery.trim().toLowerCase()
-                        const filtered = PLATFORMS_CATALOG.filter(item =>
-                          item.name.toLowerCase().includes(normalized) ||
-                          item.category.toLowerCase().includes(normalized) ||
-                          item.description.toLowerCase().includes(normalized),
-                        )
-                        if (filtered.length === 0) {
-                          return <p className={css.empty}>{t('partsFilterEmpty')}</p>
-                        }
-                        return (
-                          <div className={css.platformCategorySection}>
-                            <div className={css.platformCategoryHead}>
-                              <h3 className={css.platformCategoryTitle}>
-                                Platforms &amp; Tools ({filtered.length})
-                              </h3>
-                            </div>
-                            <div className={css.platformGrid}>
-                              {filtered.map(renderPlatformCard)}
-                            </div>
-                          </div>
-                        )
-                      })()
-                    ) : (
-                      <>
-                        {/* 8 Categories - Each platform rendered exactly once without any duplicate copies */}
-                        {PLATFORM_CATEGORIES.map((category) => {
-                          const items = PLATFORMS_CATALOG.filter(p => p.category === category)
-                          if (items.length === 0) return null
-                          return (
-                            <div key={category} className={css.platformCategorySection}>
-                              <div className={css.platformCategoryHead}>
-                                <h3 className={css.platformCategoryTitle}>{category}</h3>
-                                <IconChevronRightOutlineRegular className={css.platformCategoryChevron} aria-hidden />
-                              </div>
-                              <div className={css.platformGrid}>
-                                {items.map(renderPlatformCard)}
-                              </div>
-                            </div>
-                          )
-                        })}
-                      </>
-                    )}
-                  </div>
+                  {renderGroup('basic', t('basicTitle'), basicCards)}
+                  {renderGroup('extensions', t('extensionsTitle'), visibleExtensions.map(packageCard))}
+                  {renderGroup('bundles', t('bundlesTitle'), visibleMine.map(packageCard))}
+                  {basicCards.length === 0 && visibleExtensions.length === 0 && visibleMine.length === 0 ? (
+                    <p className={css.empty}>{searchQuery ? t('partsFilterEmpty') : t('empty')}</p>
+                  ) : null}
                 </>
               )}
               {/* A failed package read trails the groups it left incomplete: right under the groups on a
