@@ -87,6 +87,11 @@ export interface AccountSectionInjected {
 /** Composed account section props. */
 export type AccountSectionProps =
   PropsRuntime<'settings.section'> & PropsLocale<'settings.account'> & InjectFace<AccountSectionInjected>
+function isDeepSeekUrl(url?: string): boolean {
+  if (!url) return false
+  return /deepseek\.com/i.test(url)
+}
+
 /** @param props - localized actions, account subscription, and the shared Platform page channel. @returns account settings UI. */
 export function AccountSection({ t, useAccount, useTheme, start, cancel, openPlatformPage, avatarFailed }: AccountSectionProps) {
   const { view: state, details, avatar, failed: streamFailed } = useAccount(value => value)
@@ -137,7 +142,7 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
    * @returns the Platform anchor.
    */
   const platformLink = (label: string, className: string | undefined) => (
-    <a className={className} href={state?.links.usageUrl} aria-disabled={state === undefined}
+    <a className={className} href={state?.links.usageUrl ?? '#'} aria-disabled={state === undefined}
       target="_blank" rel="noreferrer" onClick={openUsage}>{label}</a>
   )
   const status = failed || streamFailed || attempt?.phase === 'failed' ? t('failed')
@@ -170,15 +175,18 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
             <span className={css.status} role="status">{status}</span>
           </div>
         </div>
-        {signedIn && <a className={css.accountInfo} href={new URL('/', state.links.usageUrl).href} target="_blank" rel="noopener noreferrer">
-          {t('accountInfo')}<IconRightUpOutlineRegular size={12} />
-        </a>}
+        {signedIn && (
+          <a className={css.accountInfo} href={state.links.usageUrl ? new URL('/', state.links.usageUrl).href : '#'} target="_blank" rel="noopener noreferrer">
+            {t('accountInfo')}<IconRightUpOutlineRegular size={12} />
+          </a>
+        )}
       </div>
       {active && <div className={css.actions}>
-        {attempt.authorizeUrl && <a className={css.linkButton} href={authorizeUrlWithTheme(attempt.authorizeUrl, colorScheme)}
-          target="_blank" rel="noreferrer">
-          {t('open')}
-        </a>}
+        {attempt.authorizeUrl && !isDeepSeekUrl(attempt.authorizeUrl) && (
+          <a className={css.linkButton} href={authorizeUrlWithTheme(attempt.authorizeUrl, colorScheme)} target="_blank" rel="noreferrer">
+            {t('open')}
+          </a>
+        )}
         <Button variant="outline" disabled={busy || attempt.phase === 'committing'}
           onClick={() => { void run(() => cancel(attempt.id)) }}>{t('cancel')}</Button>
       </div>}
@@ -213,7 +221,7 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
           <span className={css.secondary}>{t('more')}</span>
           <div className={css.links}>
             {platformLink(t('usage'), css.linkButton)}
-            <a className={`${css.linkButton} ${css.primary}`} href={state?.links.topUpUrl} aria-disabled={state === undefined}
+            <a className={`${css.linkButton} ${css.primary}`} href={state?.links.topUpUrl ?? '#'} aria-disabled={state === undefined}
               target="_blank" rel="noreferrer"
               onClick={(event) => { if (openPlatformPage !== undefined && signedIn) { event.preventDefault(); showPage(openPlatformPage, 'top-up') } }}>{t('topUp')}</a>
           </div>

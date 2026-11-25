@@ -23,7 +23,6 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-plugin-manager/types'
 import { createElement as h, Fragment, type ReactNode, useSyncExternalStore } from 'react'
 import { PluginManagerPage, PluginManagerSection } from './PluginManagerPage.tsx'
-import { ToolsSection } from './ToolsPage.tsx'
 import { PluginRefreshToast, type PluginRefreshToastFace } from './PluginRefreshToast.tsx'
 import { PluginsPanelIcon } from './PluginsPanelIcon.tsx'
 import { configLedgerSource } from './config-ledger.ts'
@@ -250,22 +249,5 @@ export function apply(ctx: ClientContext): void {
         }),
       }),
     }, PluginManagerSection)
-
-    const toolsHandle = createNavigationStore()
-    const toolsInstance = toolsHandle.create()
-    const toolsStore: typeof toolsHandle = { ...toolsHandle, create: () => toolsInstance }
-    yield ctx.slots.register({
-      name: 'settings.section',
-      id: 'tools',
-      order: 40,
-      label: () => t('toolsTab'),
-      locale: NS,
-      store: toolsStore,
-      inject: () => ({
-        ...face,
-        slots: ctx.slots,
-        locale: ctx.locale,
-      }),
-    }, ToolsSection)
   })
 }

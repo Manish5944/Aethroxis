@@ -21,12 +21,15 @@ import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
 import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+// Type-only: pulls the shell's SlotMap merge (the 'settings.section' entry).
+import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { IconDataOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ModelDirectoryState } from './directory.ts'
 import { ModelDirectoryResolver } from './service.ts'
 import type { ModelSelectInjected } from './slots.ts'
 import { ModelSelect } from './ModelSelect.tsx'
+import { ManageModelsSection, type ManageModelsSectionInjected } from './ManageModelsSection.tsx'
 import { en, zh, type ModelKey } from './locales.ts'
 import { orderModelProviders } from './provider-order.ts'
 
@@ -34,6 +37,7 @@ export { ModelDirectory } from './directory.ts'
 export type { ModelDirectoryState } from './directory.ts'
 export { ModelDirectoryResolver } from './service.ts'
 export type { ModelLabelOwner, ModelSelectInjected } from './slots.ts'
+export { ManageModelsSection, type ManageModelsSectionInjected, type ManageModelsSectionProps } from './ManageModelsSection.tsx'
 export type { ModelKey } from './locales.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
@@ -184,11 +188,25 @@ export function apply(ctx: ClientContext): void {
           load: () => {
             if (available) directory.load().catch(() => { /* surfaced on the store */ })
           },
+          includeBuiltinAccountModels: true,
           select: (selection: ModelSelection) => available
             ? directory.select(selection)
             : Promise.resolve(undefined),
         }
       },
     }, ModelSelect))
+  })
+
+  // Entry 3: Manage Models section in Settings panel
+  ctx.inject(['slots', 'locale', 'modelDirectories'], (scope: ClientContext) => {
+    const models = scope.modelDirectories
+    scope.slots.inject('settings.section', () => scope.slots.register({
+      name: 'settings.section',
+      id: 'manage-models',
+      order: 11,
+      label: () => t('manage.title'),
+      locale: NS,
+      inject: (): ManageModelsSectionInjected => ({ t, catalog: models.catalogStore }),
+    }, ManageModelsSection))
   })
 }

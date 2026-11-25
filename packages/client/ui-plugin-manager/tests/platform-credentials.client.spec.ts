@@ -9,7 +9,7 @@ import {
   savePlatformCredential,
   verifyPlatformConnection,
 } from '../src/client/platform-credentials-store.ts'
-import { resolvePlatformStarterPrompt, type PlatformCatalogItem } from '../src/client/platforms-catalog.ts'
+import { createPlatformDraft, resolvePlatformStarterPrompt, type PlatformCatalogItem } from '../src/client/platforms-catalog.ts'
 
 describe('Platform Credentials Store and Activepieces-Style Authentication', () => {
   beforeEach(() => {
@@ -195,24 +195,7 @@ describe('Platform Credentials Store and Activepieces-Style Authentication', () 
       description: 'Cloud environment',
       iconUri: 'data:image/svg+xml;utf8,<svg/>',
     }
-    const starterPrompt = resolvePlatformStarterPrompt(item)
-    const refContent = {
-      source: 'platform',
-      ref: `@${item.name}`,
-      label: item.name,
-      appearance: 'platform' as const,
-      iconUri: item.iconUri,
-      clipboardText: `@${item.name}`,
-    }
-    const text = `${refContent.clipboardText} ${starterPrompt}`
-    const references = [
-      {
-        ...refContent,
-        offset: 0,
-        length: refContent.clipboardText.length,
-      },
-    ]
-    const draft = { text, references }
+    const draft = createPlatformDraft(item)
 
     let startedWithOptions: unknown = null
     const startSession = (options?: { prompt?: unknown; clearPreviousDraft?: boolean }): void => {

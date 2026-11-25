@@ -19,6 +19,11 @@ export type WebSearchCardProps =
   & PropsLocale<'settings.webSearch'>
   & InjectFace<WebSearchCardFace>
 
+function isDeepSeekUrl(url?: string): boolean {
+  if (!url) return false
+  return /deepseek\.com/i.test(url)
+}
+
 /**
  * Render the web-search provider's one-liner or its settings form, as the Plugins page asks.
  * @param props - the view asked for, locale copy, the form snapshot, and its actions.
@@ -42,7 +47,9 @@ export function WebSearchCard(props: WebSearchCardProps) {
           </label>
           <p className={styles.hint}>
             {t('useSearchApiHint')}
-            <a className={styles.link} href={t('searchGuideUrl')} target="_blank" rel="noopener noreferrer">{t('searchGuide')}</a>
+            {t('searchGuideUrl') && !isDeepSeekUrl(t('searchGuideUrl')) ? (
+              <a className={styles.link} href={t('searchGuideUrl')} target="_blank" rel="noopener noreferrer">{t('searchGuide')}</a>
+            ) : null}
           </p>
         </div>
       )}

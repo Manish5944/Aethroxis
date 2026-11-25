@@ -197,11 +197,15 @@ export function apply(ctx: ClientContext): void {
       load: () => controller.load(),
     })
 
-    const startCreatorDraft = () => {
+    const startCreatorDraft = (options?: { prompt?: unknown }) => {
       // The Host composes the reused draft or new Session; the stage only drives the chip's display and introduction.
       const seat = mainBlankSeat() ?? unboundSeat
       seat.stage('cordis', true)
-      scope.uiWorkspace.startSession(undefined, { clearPreviousDraft: false, agentPreset: 'cordis' })
+      scope.uiWorkspace.startSession(undefined, {
+        clearPreviousDraft: options?.prompt !== undefined,
+        agentPreset: 'cordis',
+        ...options?.prompt !== undefined ? { prompt: options.prompt as string } : {},
+      })
     }
 
     scope.effect(() => {

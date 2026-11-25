@@ -1,13 +1,13 @@
 /**
  * Detailed management page for a connected third-party platform.
  * Mirrors the native PackageDetail layout with crumb navigation, integration status,
- * credential management, component toggles, and official documentation links.
+ * Try now action, Settings action, 3-dots menu with Copy link and Uninstall, and official documentation links.
  */
 
-import { type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import {
-  Button,
   IconChevronDownOutlineRegular,
+  IconLinkOutlineRegular,
   IconSettingsOutlineRegular,
   IconTrashOutlineRegular,
   Switch,
@@ -22,6 +22,7 @@ import {
   type PlatformCredentialRecord,
 } from './platform-credentials-store.ts'
 import type { Translate } from './presentation.ts'
+import { IconThreeDots, IconTryChat } from './PluginManagerPage.tsx'
 import css from './PluginManagerPage.module.css'
 
 /** Properties for the PlatformDetail component. */
@@ -37,15 +38,21 @@ export interface PlatformDetailProps {
   /** Callback to return to the parent view or settings. */
   readonly onBack: () => void
   /** Callback to toggle enable/disable state. */
-  readonly onToggleEnabled: (enabled: boolean) => void
-  /** Callback to launch the credential configuration modal. */
-  readonly onReconfigureCredentials: () => void
+  readonly onToggleEnabled?: ((enabled: boolean) => void) | undefined
+  /** Callback to launch settings or configuration. */
+  readonly onSettings?: (() => void) | undefined
+  /** Legacy callback alias. */
+  readonly onReconfigureCredentials?: (() => void) | undefined
   /** Callback to disconnect and uninstall the platform. */
   readonly onUninstall: () => void
+  /** Callback to launch Try Now chat for this platform. */
+  readonly onTryNow?: (() => void) | undefined
+  /** Callback for notification toasts. */
+  readonly onToast?: ((message: string) => void) | undefined
 }
 
 /**
- * Renders the detail management screen for a connected platform.
+ * Renders the detail management screen for a connected platform without requiring API keys.
  * @param props - Component parameters including platform metadata and action callbacks.
  * @returns React node for the detail page.
  */
@@ -56,17 +63,33 @@ export function PlatformDetail({
   t,
   onBack,
   onToggleEnabled,
+  onSettings,
   onReconfigureCredentials,
   onUninstall,
+  onTryNow,
+  onToast,
 }: PlatformDetailProps): ReactNode {
+  const [openMenu, setOpenMenu] = useState(false)
   const isPlugin = isPluginCategory(platform.category)
   const crumbText = isPlugin ? 'Plugins' : 'Apps'
   const docInfo = resolvePlatformDocInfo(platform)
-  const maskedKey = credential?.apiKey
-    ? (credential.apiKey.length > 8
-      ? `${credential.apiKey.slice(0, 4)}••••••••${credential.apiKey.slice(-4)}`
-      : '••••••••')
-    : 'Not configured'
+
+  const handleCopyLink = (): void => {
+    setOpenMenu(false)
+    const url = docInfo.docUrl || window.location.href
+    if (navigator.clipboard) {
+      void navigator.clipboard.writeText(url)
+    }
+    onToast?.(t('copied') || 'Link copied to clipboard')
+  }
+
+  const handleSettingsClick = (): void => {
+    if (typeof onSettings === 'function') {
+      onSettings()
+    } else if (typeof onReconfigureCredentials === 'function') {
+      onReconfigureCredentials()
+    }
+  }
 
   return (
     <div className={css.detail} data-plugin-platform-detail={platform.id}>
@@ -84,20 +107,72 @@ export function PlatformDetail({
             />
           </span>
           <div className={css.detailActions}>
-            <Button
-              variant="outline"
-              size="sm"
-              className={css.danger}
-              icon={<IconTrashOutlineRegular size={13} />}
-              onClick={onUninstall}
+            <div className={css.platformDetailMenuAnchor}>
+              <button
+                type="button"
+                className={css.platformDotsBtn}
+                aria-label={`Options for ${platform.name}`}
+                aria-haspopup="menu"
+                aria-expanded={openMenu}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setOpenMenu(prev => !prev)
+                }}
+              >
+                <IconThreeDots size={16} />
+              </button>
+
+              {openMenu && (
+                <div
+                  className={css.platformContextMenu}
+                  role="menu"
+                  onClick={(e) => { e.stopPropagation() }}
+                >
+                  <button
+                    type="button"
+                    className={css.contextMenuItem}
+                    role="menuitem"
+                    onClick={handleCopyLink}
+                  >
+                    <IconLinkOutlineRegular size={16} className={css.contextMenuIcon} />
+                    <span>Copy link</span>
+                  </button>
+
+                  <div className={css.contextMenuDivider} />
+
+                  <button
+                    type="button"
+                    className={`${css.contextMenuItem} ${css.contextMenuItemDanger}`}
+                    role="menuitem"
+                    onClick={() => {
+                      setOpenMenu(false)
+                      onUninstall()
+                    }}
+                  >
+                    <IconTrashOutlineRegular size={16} className={css.contextMenuIcon} />
+                    <span>Uninstall</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              className={css.platformSettingsBtn}
+              onClick={handleSettingsClick}
             >
-              {t('uninstall')}
-            </Button>
-            <Switch
-              checked={isEnabled}
-              label={platform.name}
-              onChange={onToggleEnabled}
-            />
+              <IconSettingsOutlineRegular size={15} />
+              <span>Settings</span>
+            </button>
+
+            <button
+              type="button"
+              className={css.tryNowPillButton}
+              onClick={onTryNow}
+            >
+              <IconTryChat size={15} />
+              <span>Try now</span>
+            </button>
           </div>
         </div>
       </div>
@@ -117,9 +192,9 @@ export function PlatformDetail({
       <div className={css.detailSections}>
         <section className={css.detailSection}>
           <div className={css.sectionHead}>
-            <h4 className={css.sectionTitle}>{t('partsLabel')}</h4>
+            <h4 className={css.sectionTitle}>Overview</h4>
             <span className={css.sectionCount}>
-              {isEnabled ? '2 active' : 'disabled'}
+              {isEnabled ? 'Active' : 'Disabled'}
             </span>
           </div>
           <ul className={css.rows}>
@@ -127,51 +202,22 @@ export function PlatformDetail({
               <div className={css.rowHead}>
                 <div className={css.rowMain}>
                   <div className={css.titleRow}>
-                    <span className={css.rowTitle}>Platform API Integration</span>
+                    <span className={css.rowTitle}>{platform.name} Integration</span>
                     <span className={css.phase} data-phase={isEnabled ? 'active' : 'dormant'}>
-                      {isEnabled ? '• Running' : '• Disabled'}
+                      {isEnabled ? '• Connected' : '• Disabled'}
                     </span>
                   </div>
-                  <p className={css.rowName}><code>{platform.id}:api-client</code></p>
+                  <p className={css.rowName}><code>{platform.id}</code></p>
                   <p className={css.rowDesc}>{docInfo.primaryHelp}</p>
                 </div>
                 <div className={css.rowEnd}>
-                  <Switch
-                    checked={isEnabled}
-                    label="API Integration"
-                    onChange={onToggleEnabled}
-                  />
-                </div>
-              </div>
-            </li>
-
-            <li className={css.row}>
-              <div className={css.rowHead}>
-                <div className={css.rowMain}>
-                  <div className={css.titleRow}>
-                    <span className={css.rowTitle}>Credentials &amp; Authentication</span>
-                    <span className={css.phase} data-phase={credential ? 'active' : 'dormant'}>
-                      {credential ? '• Configured' : '• Missing'}
-                    </span>
-                  </div>
-                  <p className={css.rowName}>
-                    <code>{docInfo.primaryLabel}: {maskedKey}</code>
-                  </p>
-                  {credential?.secondaryKey && (
-                    <p className={css.rowDesc}>
-                      {docInfo.secondaryLabel ?? 'Endpoint'}: {credential.secondaryKey}
-                    </p>
+                  {onToggleEnabled !== undefined && (
+                    <Switch
+                      checked={isEnabled}
+                      label={platform.name}
+                      onChange={onToggleEnabled}
+                    />
                   )}
-                </div>
-                <div className={css.rowEnd}>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    icon={<IconSettingsOutlineRegular size={13} />}
-                    onClick={onReconfigureCredentials}
-                  >
-                    {t('platformConfigureCredentials')}
-                  </Button>
                 </div>
               </div>
             </li>
@@ -188,6 +234,10 @@ export function PlatformDetail({
             <div>
               <dt>Category</dt>
               <dd>{platform.category}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>{isEnabled ? 'Connected & Ready' : 'Disabled'}</dd>
             </div>
             {credential?.connectedAt && (
               <div>

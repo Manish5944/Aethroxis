@@ -64,8 +64,8 @@ import { DesktopTray } from './tray.ts'
 import { DesktopBackgroundNotice } from './background-notice.ts'
 
 let focusPrimaryWindow = (): void => {}
-let openNewWindow = async (): Promise<BrowserWindow | undefined> => undefined
-let stopForRecovery = async (): Promise<void> => {}
+let openNewWindow = (): Promise<BrowserWindow | undefined> => Promise.resolve(undefined)
+let stopForRecovery = (): Promise<void> => Promise.resolve()
 let shuttingDown = false
 /**
  * Set by quit entries that must not ask: crash recovery exit and restart, and the
@@ -1307,26 +1307,9 @@ async function main(): Promise<void> {
               ]
               : [
                 {
-                  label: currentDesktopLocale().messages.documentationMenu,
-                  click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness#readme') },
-                },
-                {
                   label: currentDesktopLocale().messages.keyboardShortcutsMenu,
                   accelerator: 'Ctrl+/',
                   click: () => { shortcuts.sendMenuCommand('shortcuts.open', window) },
-                },
-                {
-                  label: currentDesktopLocale().messages.whatsNewMenu,
-                  click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness/releases') },
-                },
-                { type: 'separator' },
-                {
-                  label: currentDesktopLocale().messages.troubleshootingMenu,
-                  click: () => { void shell.openExternal('https://github.com/deepseek-ai/deepseek-harness/issues') },
-                },
-                {
-                  label: currentDesktopLocale().messages.systemStatusMenu,
-                  click: () => { void shell.openExternal('https://status.deepseek.com') },
                 },
                 { type: 'separator' },
                 {

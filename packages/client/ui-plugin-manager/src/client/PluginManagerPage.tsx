@@ -14,10 +14,11 @@ import type { PluginInstallFailureKind, Registry } from '@deepseek-ai/dsh-api-re
 import {
   Button, IconCheckCircleFillRegular, IconChevronDownOutlineRegular, IconChevronLeftOutlineMedium,
   IconChevronRightOutlineRegular, IconCloseOutlineMedium,
-  IconDownloadOutlineRegular, IconInfoOutlineRegular, IconNewChatOutlineRegular, IconPlusOutlineRegular, IconRefreshOutlineRegular,
+  IconDownloadOutlineRegular, IconInfoOutlineRegular, IconNewChatOutlineRegular,
+  IconPlusOutlineMedium, IconPlusOutlineRegular, IconRefreshOutlineRegular,
   IconSearchOutlineRegular, IconSettingsOutlineRegular, IconTrashOutlineRegular,
   IconWarningOutlineRegular, Input, Menu, MenuItemButton, Modal, pointerModality,
-  PluginArtworkDefault, PluginArtworkLoop, PluginArtworkSearch, PluginArtworkSubagent, PluginArtworkTerminal,
+  PluginArtworkDefault, PluginArtworkLoop, PluginArtworkSubagent,
   SegmentedTabs, StateDot, Switch, Tag, TerminalBlock, Toast, Tooltip, useAnchoredPosition, useDismissOnOutsidePointer,
   type IconProps, type StateDotState, type TerminalBlockLabels,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -49,7 +50,7 @@ import voiceInputPreviewZh from './assets/voice-input-preview.zh.svg'
 import {
   PLATFORMS_CATALOG,
   PLATFORM_CATEGORIES,
-  resolvePlatformStarterPrompt,
+  createPlatformDraft,
   isPluginCategory,
   type PlatformCatalogItem,
 } from './platforms-catalog.ts'
@@ -145,10 +146,10 @@ function AddPluginMenu({ t, disabled, openInstall, renderSlot, onAddCustomMcp }:
           </Button>
         )}>
         {renderSlot('plugins.add.actions', { onDismiss })}
-        <MenuItemButton icon={<IconDownloadOutlineRegular size={14} />} onSelect={() => { onDismiss(); openInstall() }}>
+        <MenuItemButton icon={<IconDownloadOutlineRegular size={17} />} onSelect={() => { onDismiss(); openInstall() }}>
           <span>{t('installExisting')}</span>
         </MenuItemButton>
-        <MenuItemButton icon={<IconMcpOutlineRegular size={14} />} onSelect={() => { onDismiss(); onAddCustomMcp?.() }}>
+        <MenuItemButton icon={<IconMcpOutlineRegular size={17} />} onSelect={() => { onDismiss(); onAddCustomMcp?.() }}>
           <span>{t('addCustomMcpServer')}</span>
         </MenuItemButton>
       </Menu>
@@ -185,7 +186,6 @@ export const MORE_BUNDLES = [
   '@deepseek-ai/dsh-experimental-session-titles-bundle',
   '@deepseek-ai/dsh-experimental-badge-skill-bundle',
   '@deepseek-ai/dsh-experimental-ralph-bundle',
-  '@deepseek-ai/dsh-experimental-plugin-market-bundle',
   '@deepseek-ai/dsh-subagent-codex',
   '@deepseek-ai/dsh-subagent-claude-code',
 ]
@@ -277,6 +277,17 @@ export interface RowConfigure {
 /** Rows beyond this count get a filter box above the list. */
 const ROW_FILTER_THRESHOLD = 10
 
+import {
+  ToolArtworkShell,
+  ToolArtworkSubagent,
+  ToolArtworkSearch,
+  ToolArtworkVoice,
+  ToolArtworkSessionSearch,
+  ToolArtworkWorktree,
+  ToolArtworkPersistentTerminal,
+  ToolArtworkAgentTeam,
+} from './ToolArtworks.tsx'
+
 /** The size the 36-viewBox plugin artwork renders at inside a card's 48px frame. */
 const CARD_ARTWORK_SIZE = 36
 
@@ -285,11 +296,20 @@ const ROW_ARTWORK_SIZE = 30
 
 /** The artwork of the official plugins that registered their configuration, by registration id. */
 const ITEM_ARTWORK = new Map<string, (props: IconProps) => ReactNode>([
-  ['shell', PluginArtworkTerminal],
+  ['shell', ToolArtworkShell],
   ['agent-loop', PluginArtworkLoop],
-  ['subagent', PluginArtworkSubagent],
-  ['web-search', PluginArtworkSearch],
+  ['subagent', ToolArtworkSubagent],
+  ['web-search', ToolArtworkSearch],
 ])
+
+/** Custom vector artwork for official bundles. */
+export const PACKAGE_ARTWORK: Record<string, (props: IconProps) => ReactNode> = {
+  '@deepseek-ai/dsh-experimental-voice-input-bundle': ToolArtworkVoice,
+  '@deepseek-ai/dsh-experimental-session-search': ToolArtworkSessionSearch,
+  '@deepseek-ai/dsh-experimental-tool-worktree': ToolArtworkWorktree,
+  '@deepseek-ai/dsh-experimental-terminal-bundle': ToolArtworkPersistentTerminal,
+  '@deepseek-ai/dsh-experimental-agent-team-profile': ToolArtworkAgentTeam,
+}
 
 /** An official plugin's card and page artwork; plugins without their own get the default. */
 export function itemArtwork(id: string, size = CARD_ARTWORK_SIZE): ReactNode {
@@ -307,11 +327,16 @@ export const BUILTIN_PLATFORMS: readonly OfficialItem[] = [
 
 
 /** Manifest images remain isolated from the page DOM; a failed decode keeps the position's default artwork. */
-function PackageArtwork({ src, row = false, size = row ? ROW_ARTWORK_SIZE : CARD_ARTWORK_SIZE }: {
+function PackageArtwork({ pkgName, src, row = false, size = row ? ROW_ARTWORK_SIZE : CARD_ARTWORK_SIZE }: {
+  readonly pkgName?: string | undefined
   readonly src: string | undefined
   readonly row?: boolean
   readonly size?: number
 }): ReactNode {
+  if (pkgName && PACKAGE_ARTWORK[pkgName]) {
+    const CustomArt = PACKAGE_ARTWORK[pkgName]
+    return <CustomArt size={size} />
+  }
   const [failedSource, setFailedSource] = useState<string>()
   const Fallback = row ? PluginArtworkSubagent : PluginArtworkDefault
   return src === undefined || src === failedSource
@@ -593,7 +618,7 @@ export function PackageCard({ pkg, t, resolveText, busy, highlighted, onOpen, on
         title={title}
         t={t}
         onOpen={onOpen}
-        icon={<PackageArtwork key={pkg.meta?.icon} src={pkg.meta?.icon} />}
+        icon={<PackageArtwork pkgName={pkg.name} key={pkg.meta?.icon} src={pkg.meta?.icon} />}
         tags={(
           <>
             {beta ? <Tag className={css.statusTag} tone="info">{t('statusBeta')}</Tag> : null}
@@ -755,7 +780,7 @@ export function RowDetail({ pkg, row, t, resolveText, onBack, renderSlot, form }
         crumbLabel={t('backToPackage', { name: title })}
         crumbText={title}
         onBack={onBack}
-        icon={<PackageArtwork key={row.meta?.icon} src={row.meta?.icon} row size={CARD_ARTWORK_SIZE} />}
+        icon={<PackageArtwork pkgName={pkg.name} key={row.meta?.icon} src={row.meta?.icon} row size={CARD_ARTWORK_SIZE} />}
         actions={<div className={css.detailActions}>{renderSlot('plugins.detail.actions', { subject })}</div>}
       />
       <div className={css.detailMain}>
@@ -817,7 +842,7 @@ export function PackageDetail({
         crumbLabel={inMore ? t('backToPackage', { name: t('moreTitle') }) : t('backToList')}
         crumbText={inMore ? t('moreTitle') : (crumbText ?? t('crumbRoot'))}
         onBack={onBack}
-        icon={<PackageArtwork key={pkg.meta?.icon} src={pkg.meta?.icon} />}
+        icon={<PackageArtwork pkgName={pkg.name} key={pkg.meta?.icon} src={pkg.meta?.icon} />}
         actions={(
           <div className={css.detailActions}>
             {renderSlot('plugins.detail.actions', { subject })}
@@ -1626,6 +1651,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const listed = state.packages.filter(pkg => !BUILTIN_PROFILE_BUNDLES.has(pkg.name)
     && (pkg.installed || pkg.official || pkg.error !== undefined))
   const mine = listed.filter(pkg => !pkg.official)
+  const userInstalled = mine.filter(pkg => pkg.installed)
   const official = listed.filter(pkg => pkg.official)
   // Both lists read one order over every offered bundle: the main list holds the always-held ones plus the held-back
   // ones the profile enabled, and the More list holds all of them, so enabling a bundle from the More list pins it
@@ -1651,6 +1677,14 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const [customMcpOpen, setCustomMcpOpen] = useState(false)
   const [customMcpServers, setCustomMcpServers] = useState<readonly CustomMcpServerConfig[]>(() => loadCustomMcpServers())
   const [mcpToast, setMcpToast] = useState<string | null>(null)
+  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({})
+
+  const toggleCategory = (categoryKey: string): void => {
+    setExpandedCategories(prev => ({
+      ...prev,
+      [categoryKey]: !prev[categoryKey],
+    }))
+  }
 
   const handleSaveCustomMcp = (newServer: CustomMcpServerConfig): void => {
     const updated = saveCustomMcpServer(newServer)
@@ -1780,6 +1814,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const trackRef = useRef<HTMLDivElement>(null)
   const [canScrollLeft, setCanScrollLeft] = useState(false)
   const [canScrollRight, setCanScrollRight] = useState(false)
+  const [hasOverflow, setHasOverflow] = useState(false)
   const [thumbLeftPct, setThumbLeftPct] = useState(0)
   const [thumbWidthPct, setThumbWidthPct] = useState(100)
 
@@ -1787,6 +1822,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     const el = iconsRowRef.current
     if (!el) return
     const maxScroll = el.scrollWidth - el.clientWidth
+    setHasOverflow(maxScroll > 2)
     setCanScrollLeft(el.scrollLeft > 2)
     setCanScrollRight(el.scrollLeft < maxScroll - 2)
     if (maxScroll <= 0) {
@@ -1809,7 +1845,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     const observer = new ResizeObserver(updateScrollMetrics)
     observer.observe(el)
     return () => { observer.disconnect() }
-  }, [installedPlatforms.length])
+  }, [installedPlatforms.length, userInstalled.length])
 
   const scrollCarousel = (offset: number): void => {
     iconsRowRef.current?.scrollBy({ left: offset, behavior: 'smooth' })
@@ -1867,7 +1903,39 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   }, [openMenuId])
 
   const handleLaunchPlatform = (item: PlatformCatalogItem): void => {
-    const draft = resolvePlatformStarterPrompt(item)
+    const draft = createPlatformDraft(item)
+    if (typeof props.startSession === 'function') {
+      props.startSession({ prompt: draft, clearPreviousDraft: true })
+      return
+    }
+
+    const anyProps = props as { selectPanel?: ((id: string | null) => void) | undefined }
+    if (typeof anyProps.selectPanel === 'function') {
+      anyProps.selectPanel(null)
+    }
+  }
+
+  const handleLaunchPackage = (pkg: PackageView): void => {
+    const { title } = packageText(pkg, resolveText)
+    const starterPrompt = `help me use ${title}`
+    const clipboardText = `@${title}`
+    const text = `${clipboardText} ${starterPrompt}`
+    const iconUri = pkg.meta?.icon || 'data:image/svg+xml;utf8,<svg viewBox="0 0 24 24" fill="none" stroke="%232563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>'
+    const draft = {
+      text,
+      references: [
+        {
+          source: 'platform',
+          ref: `@${pkg.name}`,
+          offset: 0,
+          length: clipboardText.length,
+          label: title,
+          appearance: 'platform' as const,
+          iconUri,
+          clipboardText,
+        },
+      ],
+    }
     if (typeof props.startSession === 'function') {
       props.startSession({ prompt: draft, clearPreviousDraft: true })
       return
@@ -1889,7 +1957,8 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           if (isInstalled) {
             setView({ kind: 'platform', id: item.id, from: 'public' })
           } else {
-            setConnectModalPlatform(item)
+            toggleInstallPlatform(item.id)
+            setMcpToast(t('platformConnectionSuccess'))
           }
         }}
         role="button"
@@ -1900,7 +1969,8 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
             if (isInstalled) {
               setView({ kind: 'platform', id: item.id, from: 'public' })
             } else {
-              setConnectModalPlatform(item)
+              toggleInstallPlatform(item.id)
+              setMcpToast(t('platformConnectionSuccess'))
             }
           }
         }}
@@ -1992,14 +2062,119 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
               type="button"
               className={css.platformPlusBtn}
               aria-label={`Connect ${item.name}`}
-              title={`Click to connect ${item.name} with API Key`}
+              title={`Connect ${item.name}`}
               onClick={(e) => {
                 e.stopPropagation()
-                setConnectModalPlatform(item)
+                toggleInstallPlatform(item.id)
+                setMcpToast(t('platformConnectionSuccess'))
               }}
             >
-              <IconPlusOutlineRegular size={14} className={css.platformPlusIcon} />
+              <IconPlusOutlineMedium size={18} className={css.platformPlusIcon} />
             </button>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  const renderPackageCardAsPlatform = (pkg: PackageView): ReactNode => {
+    const { title, description } = packageText(pkg, resolveText)
+    const desc = description ?? pkg.description ?? ''
+    return (
+      <div
+        key={pkg.name}
+        className={css.platformCard}
+        onClick={() => {
+          setView({ kind: 'package', name: pkg.name })
+        }}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            setView({ kind: 'package', name: pkg.name })
+          }
+        }}
+        title={title}
+      >
+        <div className={css.platformCardLeft}>
+          <div className={css.platformLogoWrap}>
+            <PackageArtwork
+              pkgName={pkg.name}
+              key={pkg.meta?.icon}
+              src={pkg.meta?.icon}
+              size={26}
+            />
+          </div>
+          <div className={css.platformCardMeta}>
+            <div className={css.platformNameRow}>
+              <span className={css.platformName}>{title}</span>
+            </div>
+            <span className={css.platformDesc}>{desc}</span>
+          </div>
+        </div>
+        <div className={css.platformCardRight} onClick={(e) => { e.stopPropagation() }}>
+          <button
+            type="button"
+            className={css.platformDotsBtn}
+            aria-label={`Options for ${title}`}
+            aria-haspopup="menu"
+            aria-expanded={openMenuId === pkg.name}
+            onClick={(e) => {
+              e.stopPropagation()
+              setOpenMenuId(prev => prev === pkg.name ? null : pkg.name)
+            }}
+          >
+            <IconThreeDots size={16} />
+          </button>
+
+          {openMenuId === pkg.name && (
+            <div
+              className={css.platformContextMenu}
+              role="menu"
+              onClick={(e) => { e.stopPropagation() }}
+            >
+              <button
+                type="button"
+                className={css.contextMenuItem}
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenuId(null)
+                  handleLaunchPackage(pkg)
+                }}
+              >
+                <IconTryChat size={16} className={css.contextMenuIcon} />
+                <span>Try now</span>
+              </button>
+
+              <button
+                type="button"
+                className={css.contextMenuItem}
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenuId(null)
+                  setView({ kind: 'package', name: pkg.name })
+                }}
+              >
+                <IconSettingsOutlineRegular size={16} className={css.contextMenuIcon} />
+                <span>Configure</span>
+              </button>
+
+              <div className={css.contextMenuDivider} />
+
+              <button
+                type="button"
+                className={`${css.contextMenuItem} ${css.contextMenuItemDanger}`}
+                role="menuitem"
+                onClick={() => {
+                  setOpenMenuId(null)
+                  props.uninstall(pkg.name)
+                }}
+              >
+                <IconTrashOutlineRegular size={16} className={css.contextMenuIcon} />
+                <span>Uninstall</span>
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -2273,8 +2448,17 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
             onToggleEnabled={(enabled) => {
               togglePlatformEnabled(openPlatform.id, enabled)
             }}
+            onSettings={() => {
+              setConnectModalPlatform(openPlatform)
+            }}
             onReconfigureCredentials={() => {
               setConnectModalPlatform(openPlatform)
+            }}
+            onTryNow={() => {
+              handleLaunchPlatform(openPlatform)
+            }}
+            onToast={(msg) => {
+              setMcpToast(msg)
             }}
             onUninstall={() => {
               removePlatformCredential(openPlatform.id)
@@ -2628,44 +2812,70 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                             </button>
                           </Tooltip>
                         ))}
+                        {userInstalled.map((pkg) => {
+                          const itemTitle = packageText(pkg, resolveText).title
+                          return (
+                            <Tooltip key={pkg.name} label={itemTitle} delayMs={300} side="top" portal>
+                              <button
+                                type="button"
+                                className={css.platformIconTile}
+                                onClick={() => {
+                                  setView({ kind: 'package', name: pkg.name })
+                                }}
+                                aria-label={itemTitle}
+                              >
+                                <span className={css.platformIconInner}>
+                                  <PackageArtwork
+                                    pkgName={pkg.name}
+                                    key={pkg.meta?.icon}
+                                    src={pkg.meta?.icon}
+                                    size={22}
+                                  />
+                                </span>
+                              </button>
+                            </Tooltip>
+                          )
+                        })}
                       </div>
 
-                      <div className={css.scrollbarRow}>
-                        <button
-                          type="button"
-                          className={css.scrollArrow}
-                          disabled={!canScrollLeft}
-                          onClick={() => { scrollCarousel(-220) }}
-                          aria-label="Scroll left"
-                        >
-                          <IconChevronLeftOutlineMedium size={14} />
-                        </button>
+                      {hasOverflow && (
+                        <div className={css.scrollbarRow}>
+                          <button
+                            type="button"
+                            className={css.scrollArrow}
+                            disabled={!canScrollLeft}
+                            onClick={() => { scrollCarousel(-220) }}
+                            aria-label="Scroll left"
+                          >
+                            <IconChevronLeftOutlineMedium size={14} />
+                          </button>
 
-                        <div
-                          ref={trackRef}
-                          className={css.scrollTrack}
-                          onClick={handleTrackClick}
-                        >
                           <div
-                            className={css.scrollThumb}
-                            style={{
-                              left: `${thumbLeftPct}%`,
-                              width: `${thumbWidthPct}%`,
-                            }}
-                            onMouseDown={handleThumbMouseDown}
-                          />
-                        </div>
+                            ref={trackRef}
+                            className={css.scrollTrack}
+                            onClick={handleTrackClick}
+                          >
+                            <div
+                              className={css.scrollThumb}
+                              style={{
+                                left: `${thumbLeftPct}%`,
+                                width: `${thumbWidthPct}%`,
+                              }}
+                              onMouseDown={handleThumbMouseDown}
+                            />
+                          </div>
 
-                        <button
-                          type="button"
-                          className={css.scrollArrow}
-                          disabled={!canScrollRight}
-                          onClick={() => { scrollCarousel(220) }}
-                          aria-label="Scroll right"
-                        >
-                          <IconChevronRightOutlineRegular size={14} />
-                        </button>
-                      </div>
+                          <button
+                            type="button"
+                            className={css.scrollArrow}
+                            disabled={!canScrollRight}
+                            onClick={() => { scrollCarousel(220) }}
+                            aria-label="Scroll right"
+                          >
+                            <IconChevronRightOutlineRegular size={14} />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
 
@@ -2673,41 +2883,80 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                     {searchQuery ? (
                       (() => {
                         const normalized = searchQuery.trim().toLowerCase()
-                        const filtered = PLATFORMS_CATALOG.filter(item =>
+                        const filteredPlatforms = PLATFORMS_CATALOG.filter(item =>
                           item.name.toLowerCase().includes(normalized) ||
                           item.category.toLowerCase().includes(normalized) ||
                           item.description.toLowerCase().includes(normalized),
                         )
-                        if (filtered.length === 0) {
+                        const filteredPackages = userInstalled.filter((pkg) => {
+                          const tInfo = packageText(pkg, resolveText)
+                          return pkg.name.toLowerCase().includes(normalized) ||
+                            tInfo.title.toLowerCase().includes(normalized) ||
+                            (tInfo.description?.toLowerCase().includes(normalized) ?? false) ||
+                            (pkg.description?.toLowerCase().includes(normalized) ?? false)
+                        })
+                        if (filteredPlatforms.length === 0 && filteredPackages.length === 0) {
                           return <p className={css.empty}>{t('partsFilterEmpty')}</p>
                         }
                         return (
                           <div className={css.platformCategorySection}>
                             <div className={css.platformCategoryHead}>
                               <h3 className={css.platformCategoryTitle}>
-                                Platforms &amp; Tools ({filtered.length})
+                                Results ({filteredPlatforms.length + filteredPackages.length})
                               </h3>
                             </div>
                             <div className={css.platformGrid}>
-                              {filtered.map(renderPlatformCard)}
+                              {filteredPackages.map(renderPackageCardAsPlatform)}
+                              {filteredPlatforms.map(renderPlatformCard)}
                             </div>
                           </div>
                         )
                       })()
                     ) : (
                       <>
-                        {/* 8 Categories */}
+                        {userInstalled.length > 0 && (
+                          <div className={css.platformCategorySection}>
+                            <button
+                              type="button"
+                              className={css.platformCategoryHead}
+                              onClick={() => { toggleCategory('__installed__') }}
+                              aria-expanded={userInstalled.length <= 6 || !!expandedCategories['__installed__']}
+                            >
+                              <h3 className={css.platformCategoryTitle}>Installed Plugins ({userInstalled.length})</h3>
+                              {userInstalled.length > 6 && (
+                                <IconChevronRightOutlineRegular
+                                  className={`${css.platformCategoryChevron}${expandedCategories['__installed__'] ? ` ${css.platformCategoryChevronExpanded}` : ''}`}
+                                  aria-hidden="true"
+                                />
+                              )}
+                            </button>
+                            <div className={css.platformGrid}>
+                              {(expandedCategories['__installed__'] ? userInstalled : userInstalled.slice(0, 6)).map(renderPackageCardAsPlatform)}
+                            </div>
+                          </div>
+                        )}
+                        {/* Categories */}
                         {PLATFORM_CATEGORIES.map((category) => {
                           const items = PLATFORMS_CATALOG.filter(p => p.category === category)
                           if (items.length === 0) return null
+                          const isExpanded = !!expandedCategories[category]
+                          const visibleItems = isExpanded ? items : items.slice(0, 6)
                           return (
                             <div key={category} className={css.platformCategorySection}>
-                              <div className={css.platformCategoryHead}>
+                              <button
+                                type="button"
+                                className={css.platformCategoryHead}
+                                onClick={() => { toggleCategory(category) }}
+                                aria-expanded={isExpanded}
+                              >
                                 <h3 className={css.platformCategoryTitle}>{category}</h3>
-                                <IconChevronRightOutlineRegular className={css.platformCategoryChevron} aria-hidden />
-                              </div>
+                                <IconChevronRightOutlineRegular
+                                  className={`${css.platformCategoryChevron}${isExpanded ? ` ${css.platformCategoryChevronExpanded}` : ''}`}
+                                  aria-hidden="true"
+                                />
+                              </button>
                               <div className={css.platformGrid}>
-                                {items.map(renderPlatformCard)}
+                                {visibleItems.map(renderPlatformCard)}
                               </div>
                             </div>
                           )

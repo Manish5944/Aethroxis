@@ -111,7 +111,7 @@ describe('the new-session chip', () => {
     expect(screen.getByRole('menuitem', { name: /^mine/ })).toBeTruthy()
     expect(screen.queryByRole('menuitem', { name: /^PTC mode/ }) !== null).toBe(enabled)
     expect(screen.queryByRole('menuitem', { name: /^Minimal mode/ }) !== null).toBe(enabled)
-    fireEvent.click(screen.getByRole('menuitem', { name: /^Creator mode/ }))
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Plugin Creator/ }))
     expect(actions.select).toHaveBeenCalledWith('cordis')
   })
 

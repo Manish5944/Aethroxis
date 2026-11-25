@@ -6,7 +6,7 @@
  * the onboarding plugin's shared modal, so the key is entered once.
  */
 import type { TrackProductEvent } from '@deepseek-ai/dsh-client-product-analytics/client'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { InjectFace, PropsRuntime, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots'
@@ -56,8 +56,7 @@ function assertNever(_value: never): never {
  * @returns the onboarding modal or null when onboarding needs no intervention.
  */
 export function DeepSeekOnboardingDialog(props: DeepSeekOnboardingDialogProps): ReactNode {
-  const { complete, controller, useModels, operations, schema, t, renderSlot, automatic, explicit = false } = props
-  const [apiKey, setApiKey] = useState(explicit)
+  const { complete, controller, useModels, operations, schema, t, automatic, explicit = false } = props
   const state = useModels(snapshot => snapshot)
   const readiness = onboardingReadiness(state)
 
@@ -66,24 +65,19 @@ export function DeepSeekOnboardingDialog(props: DeepSeekOnboardingDialogProps): 
   }, [controller, state.status, automatic, explicit])
 
   useEffect(() => {
-    if (
-      (!automatic && !explicit)
-      || readiness.kind === 'adapter-absent'
-      || (!explicit && readiness.kind === 'provider-ready')
-      || readiness.kind === 'unavailable'
-    ) complete()
+    if (automatic || !explicit || readiness.kind === 'adapter-absent' || readiness.kind === 'unavailable') {
+      complete()
+    }
   }, [complete, readiness.kind, explicit, automatic])
 
-  if (!automatic && !explicit) return null
+  if (!explicit) return null
 
   switch (readiness.kind) {
     case 'loading':
     case 'adapter-absent':
     case 'unavailable':
-      return null
     case 'provider-ready':
-      if (!explicit) return null
-      break
+      return null
     case 'credential-missing':
       break
     /* v8 ignore next -- every current readiness variant is handled above */
@@ -133,5 +127,5 @@ export function DeepSeekOnboardingDialog(props: DeepSeekOnboardingDialogProps): 
       </div>
     </OnboardingModal>
   )
-  return apiKey ? editor : renderSlot('settings.models.sign-in', { complete, useApiKey: () => { setApiKey(true) } }, { fallback: editor })
+  return editor
 }

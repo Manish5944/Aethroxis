@@ -552,6 +552,29 @@ export function apply(ctx: ClientContext): void {
   const theme = new ThemeRuntime(ctx, host)
   ctx.provide('theme', theme)
 
+  if (typeof window !== 'undefined' && typeof localStorage !== 'undefined') {
+    try {
+      const raw = localStorage.getItem('dsh_appearance_custom_theme')
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          light?: { accent?: string; font?: string }
+          dark?: { accent?: string; font?: string }
+        }
+        if (parsed?.light?.accent && parsed?.dark?.accent) {
+          theme.overrideTokens('dsh-appearance-custom', {
+            '--dsw-alias-brand-primary': { light: parsed.light.accent, dark: parsed.dark.accent },
+          })
+        }
+        const snap = theme.getTheme()
+        const scheme = snap?.active?.colorScheme ?? 'light'
+        const activeFont = scheme === 'dark' ? parsed?.dark?.font : parsed?.light?.font
+        if (activeFont && activeFont !== 'System') {
+          theme.setFontFamily('text', activeFont)
+        }
+      }
+    } catch { /* ignore */ }
+  }
+
   const store = createAppearanceRowStore()
   let bound: BoundActions<typeof store> | undefined
   const fontStore = createFontRowStore()
@@ -605,6 +628,7 @@ export function apply(ctx: ClientContext): void {
     inject: (): AppearanceSectionInjected => ({
       theme,
       getTheme: () => theme.getTheme(),
+      subscribe: (fn: (snapshot: ThemeSnapshot) => void) => ctx.on('theme/change', fn),
     }),
   }, AppearanceSection))
 }

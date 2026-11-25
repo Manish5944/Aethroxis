@@ -10,7 +10,7 @@ import type {
   AttachmentAdmissionPart, FileAttachmentRef, ImageAttachmentRef,
 } from '@deepseek-ai/dsh-attachment'
 import type { FileUploadReceiptId } from '@deepseek-ai/dsh-client-file-upload/types'
-import type {} from '@deepseek-ai/dsh-client-file-upload'
+import type { } from '@deepseek-ai/dsh-client-file-upload'
 import {
   ReasoningEffortId, assistantStreamChunks, createUserMessage, freezeMessage,
 } from '@deepseek-ai/dsh-llm'
@@ -100,7 +100,7 @@ export class SessionCommandController {
     private readonly ctx: Context,
     private readonly agents: ApiSessionAgentController,
     private readonly defaultCwd: string,
-  ) {}
+  ) { }
 
   /**
    * Create one ordinary Session for a new conversation, reusing the named
@@ -159,19 +159,31 @@ export class SessionCommandController {
     return this.agents.serializeImageAdmission(agent, async () => {
       try {
         await this.requireModel(request)
-        const resolved = await this.ctx.llm.resolveCallConfig({
-          provider: request.provider,
-          model: request.model,
-          ...(request.reasoningEffort === undefined
-            ? {}
-            : { reasoningEffort: ReasoningEffortId(request.reasoningEffort) }),
-        })
+        let resolvedProvider = request.provider
+        let resolvedModel = request.model
+        let resolvedEffort = request.reasoningEffort !== undefined
+          ? ReasoningEffortId(request.reasoningEffort)
+          : undefined
+
+        if (request.provider !== 'openrouter' || this.ctx.llm.listProviders().some(p => p.id === request.provider)) {
+          const resolved = await this.ctx.llm.resolveCallConfig({
+            provider: request.provider,
+            model: request.model,
+            ...(request.reasoningEffort === undefined
+              ? {}
+              : { reasoningEffort: ReasoningEffortId(request.reasoningEffort) }),
+          })
+          resolvedProvider = resolved.provider
+          resolvedModel = resolved.model
+          resolvedEffort = resolved.reasoningEffort
+        }
+
         const selected: AgentModelSelection = {
-          provider: resolved.provider,
-          model: resolved.model,
-          ...(resolved.reasoningEffort === undefined
+          provider: resolvedProvider,
+          model: resolvedModel,
+          ...(resolvedEffort === undefined
             ? {}
-            : { reasoningEffort: resolved.reasoningEffort }),
+            : { reasoningEffort: resolvedEffort }),
         }
         this.agents.selectForNextRequest(agent, selected)
         void this.ctx.agentDefaultModel.saveSelection(selected).catch((error: unknown) => {

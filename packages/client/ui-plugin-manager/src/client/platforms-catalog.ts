@@ -2988,3 +2988,41 @@ export function resolvePlatformStarterPrompt(platform: PlatformCatalogItem): str
       return `Connect with ${platform.name} and explore available integration actions and workflows`
   }
 }
+
+/**
+ * Creates an inline platform reference draft with authentic icon and starter prompt.
+ * @param platform - catalog platform definition.
+ * @returns draft snapshot object with text and rich platform reference chip.
+ */
+export function createPlatformDraft(platform: PlatformCatalogItem): {
+  text: string
+  references: Array<{
+    source: string
+    ref: string
+    offset: number
+    length: number
+    label: string
+    appearance: 'platform'
+    iconUri: string
+    clipboardText: string
+  }>
+} {
+  const starterPrompt = resolvePlatformStarterPrompt(platform)
+  const clipboardText = `@${platform.name}`
+  const text = `${clipboardText} ${starterPrompt}`
+  return {
+    text,
+    references: [
+      {
+        source: 'platform',
+        ref: `@${platform.name}`,
+        offset: 0,
+        length: clipboardText.length,
+        label: platform.name,
+        appearance: 'platform',
+        iconUri: platform.iconUri,
+        clipboardText,
+      },
+    ],
+  }
+}

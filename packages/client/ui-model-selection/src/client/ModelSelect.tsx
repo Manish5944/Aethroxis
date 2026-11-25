@@ -32,7 +32,7 @@ import {
 } from 'react'
 import { createPortal } from 'react-dom'
 import clsx from 'clsx'
-import type { ModelReasoningEffort, ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ModelSelection } from '@deepseek-ai/dsh-api-remotes/client'
 import {
   IconCheckOutlineRegular, IconChevronDownOutlineRegular, IconChevronRightOutlineRegular, IconCloseFillRegular,
   IconDataOutlineRegular, IconWarningOutlineRegular, Input, rankByName, StateDot, Toast,
@@ -41,8 +41,8 @@ import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/d
 import type { ModelCatalogModel } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { ModelLabelOwner, ModelSelectInjected } from './slots.ts'
 import css from './ModelSelect.module.css'
-import { ManageModelsModal } from './ManageModelsModal.tsx'
-import { loadDisabledModelIds, saveDisabledModelIds } from './model-visibility.ts'
+import { loadDisabledModelIds } from './model-visibility.ts'
+import { orderModelProviders } from './provider-order.ts'
 
 /** Which pane the dropdown shows: the two-row root or one drilled-in list. */
 type Pane = 'root' | 'model' | 'effort'
@@ -54,21 +54,43 @@ interface EffortChoice {
   label: string
 }
 
+/** Default selectable reasoning efforts exposed for OpenRouter models. */
+const OPENROUTER_REASONING_EFFORTS: NonNullable<ModelCatalogModel['reasoning']> = {
+  defaultEffort: 'high',
+  efforts: [
+    { id: 'off', name: 'Off' },
+    { id: 'low', name: 'Low' },
+    { id: 'medium', name: 'Medium' },
+    { id: 'high', name: 'High' },
+    { id: 'max', name: 'Max' },
+  ],
+}
+
+const OPENROUTER_ALWAYS_REASONING_EFFORTS: NonNullable<ModelCatalogModel['reasoning']> = {
+  defaultEffort: 'high',
+  efforts: [
+    { id: 'low', name: 'Low' },
+    { id: 'medium', name: 'Medium' },
+    { id: 'high', name: 'High' },
+    { id: 'max', name: 'Max' },
+  ],
+}
+
 /** Default high-capability OpenRouter models for Aethroxis Account */
-const BUILTIN_ACCOUNT_OPENROUTER_MODELS: readonly ModelCatalogModel[] = [
-  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA: Nemotron 3.5 Lightning (free)' },
-  { id: 'anthropic/claude-3.5-sonnet', name: 'Anthropic: Claude 3.5 Sonnet' },
-  { id: 'anthropic/claude-3.5-haiku', name: 'Anthropic: Claude 3.5 Haiku' },
-  { id: 'anthropic/claude-3-opus', name: 'Anthropic: Claude 3 Opus' },
-  { id: 'openai/gpt-4o', name: 'OpenAI: GPT-4o' },
-  { id: 'openai/gpt-4o-mini', name: 'OpenAI: GPT-4o Mini' },
-  { id: 'openai/o1', name: 'OpenAI: o1' },
-  { id: 'google/gemini-2.0-flash-001', name: 'Google: Gemini 2.0 Flash' },
-  { id: 'google/gemini-pro-1.5', name: 'Google: Gemini 1.5 Pro' },
-  { id: 'deepseek/deepseek-chat', name: 'DeepSeek: DeepSeek V3 (OpenRouter)' },
-  { id: 'deepseek/deepseek-r1', name: 'DeepSeek: DeepSeek R1 (OpenRouter)' },
-  { id: 'meta-llama/llama-3.3-70b-instruct', name: 'Meta: Llama 3.3 70B' },
-  { id: 'mistralai/mistral-large-2411', name: 'Mistral: Mistral Large' },
+export const BUILTIN_ACCOUNT_OPENROUTER_MODELS: readonly ModelCatalogModel[] = [
+  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA: Nemotron 3.5 Lightning (free)', reasoning: OPENROUTER_REASONING_EFFORTS },
+  { id: 'anthropic/claude-3.5-sonnet', name: 'Anthropic: Claude 3.5 Sonnet', reasoning: OPENROUTER_REASONING_EFFORTS },
+  { id: 'anthropic/claude-3.5-haiku', name: 'Anthropic: Claude 3.5 Haiku', reasoning: OPENROUTER_REASONING_EFFORTS },
+  { id: 'anthropic/claude-3-opus', name: 'Anthropic: Claude 3 Opus', reasoning: OPENROUTER_REASONING_EFFORTS },
+  { id: 'openai/gpt-4o', name: 'OpenAI: GPT-4o', reasoning: OPENROUTER_REASONING_EFFORTS },
+  { id: 'openai/gpt-4o-mini', name: 'OpenAI: GPT-4o Mini', reasoning: OPENROUTER_REASONING_EFFORTS },
+  { id: 'openai/o1', name: 'OpenAI: o1', reasoning: { ...OPENROUTER_ALWAYS_REASONING_EFFORTS, defaultEffort: 'medium' } },
+  { id: 'google/gemini-2.0-flash-001', name: 'Google: Gemini 2.0 Flash', reasoning: OPENROUTER_REASONING_EFFORTS },
+  { id: 'google/gemini-pro-1.5', name: 'Google: Gemini 1.5 Pro', reasoning: OPENROUTER_REASONING_EFFORTS },
+  { id: 'deepseek/deepseek-chat', name: 'DeepSeek: DeepSeek V3 (OpenRouter)', reasoning: OPENROUTER_REASONING_EFFORTS },
+  { id: 'deepseek/deepseek-r1', name: 'DeepSeek: DeepSeek R1 (OpenRouter)', reasoning: OPENROUTER_ALWAYS_REASONING_EFFORTS },
+  { id: 'meta-llama/llama-3.3-70b-instruct', name: 'Meta: Llama 3.3 70B', reasoning: OPENROUTER_REASONING_EFFORTS },
+  { id: 'mistralai/mistral-large-2411', name: 'Mistral: Mistral Large', reasoning: OPENROUTER_REASONING_EFFORTS },
 ]
 
 /** Unplaced portal card: hidden but laid out at a fixed origin so offsetWidth/offsetHeight are real (Menu primitive's measure pass). */
@@ -81,7 +103,7 @@ const MEASURE_STYLE: CSSProperties = { visibility: 'hidden', left: 0, top: 0 }
  * @returns the trigger and, while open, the two-level menu.
  */
 export function ModelSelect(
-  { locked, available, directory, load, select, t, renderSlot }:
+  { locked, available, directory, load, includeBuiltinAccountModels, select, t, renderSlot }:
   ModelSelectInjected & Pick<PropsRuntime<'conversation.input.model'>, 'locked'> & PropsLocale<'model'>
     & Omit<PropsRenderSlots<'conversation.input.model.label'>, 'SessionProvider'>,
 ) {
@@ -94,8 +116,13 @@ export function ModelSelect(
   const [query, setQuery] = useState('')
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null)
   const [selectionFocus, setSelectionFocus] = useState(false)
-  const [manageModalOpen, setManageModalOpen] = useState(false)
   const [disabledIds, setDisabledIds] = useState<Set<string>>(() => loadDisabledModelIds())
+
+  useEffect(() => {
+    const handleStorage = () => { setDisabledIds(loadDisabledModelIds()) }
+    window.addEventListener('storage', handleStorage)
+    return () => { window.removeEventListener('storage', handleStorage) }
+  }, [])
   // The in-menu error strip serves catalog loads (its Retry re-runs the
   // load); a rejected SELECTION announces through the transient toast
   // instead, so the strip renders only while the latest failure-capable
@@ -112,51 +139,47 @@ export function ModelSelect(
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([])
   const id = useId()
 
-  const allAvailableModels = useMemo<readonly ModelCatalogModel[]>(() => {
-    const openrouterGroup = state.groups.find(g => g.id === 'openrouter')
-    return openrouterGroup && openrouterGroup.models.length > 0
-      ? openrouterGroup.models
-      : BUILTIN_ACCOUNT_OPENROUTER_MODELS
-  }, [state.groups])
-
   const accountProviderName = t('provider.account')
   const groups = useMemo(() => {
-    const rawNonDeepSeek = state.groups.filter(g =>
-      g.id !== 'deepseek' &&
-      g.id !== 'deepseek-official' &&
-      g.id !== 'deepseek-account',
-    )
-    const result = []
-
-    const accountModels = allAvailableModels.filter(m => !disabledIds.has(m.id))
-    const effectiveModels = accountModels.length > 0 ? accountModels : allAvailableModels
-
-    result.push({
-      id: 'openrouter',
-      name: accountProviderName,
-      models: effectiveModels,
-      provider: {
-        id: 'openrouter',
-        name: accountProviderName,
-      },
-    })
-
-    for (const g of rawNonDeepSeek) {
-      if (g.id !== 'openrouter') {
-        const nonDeepSeekModels = g.models.filter(m => !disabledIds.has(m.id))
-        result.push({
-          ...g,
-          models: nonDeepSeekModels.length > 0 ? nonDeepSeekModels : g.models,
-          provider: {
-            id: g.id,
-            name: g.name,
-          },
+    const baseGroups = includeBuiltinAccountModels && !state.groups.some(g => g.id === 'openrouter')
+      ? [
+        ...state.groups,
+        {
+          id: 'openrouter',
+          name: 'OpenRouter',
+          models: BUILTIN_ACCOUNT_OPENROUTER_MODELS,
+        },
+      ]
+      : state.groups
+    if (baseGroups.length === 0) return []
+    const withOpenRouterReasoning = includeBuiltinAccountModels
+      ? baseGroups.map(group => group.id !== 'openrouter'
+        ? group
+        : {
+          ...group,
+          models: group.models.map(m => m.reasoning === undefined
+            ? { ...m, reasoning: OPENROUTER_REASONING_EFFORTS }
+            : m),
         })
-      }
-    }
-
-    return result
-  }, [state.groups, allAvailableModels, disabledIds, accountProviderName])
+      : baseGroups
+    const ordered = orderModelProviders(withOpenRouterReasoning).map(group => ({
+      ...group,
+      models: group.models.filter(m => !disabledIds.has(m.id)),
+      provider: {
+        id: group.id,
+        name: group.id === 'deepseek-account' ? accountProviderName : group.name,
+      },
+    }))
+    const nonEmpty = ordered.filter(group => group.models.length > 0)
+    if (nonEmpty.length > 0) return nonEmpty
+    return orderModelProviders(withOpenRouterReasoning).map(group => ({
+      ...group,
+      provider: {
+        id: group.id,
+        name: group.id === 'deepseek-account' ? accountProviderName : group.name,
+      },
+    }))
+  }, [state.groups, includeBuiltinAccountModels, disabledIds, accountProviderName])
   const choices = useMemo(() => groups.flatMap(group =>
     group.models.map(model => ({
       group,
@@ -177,7 +200,8 @@ export function ModelSelect(
     provider: group.id, model: model.id,
   }))), [filteredGroups])
   const currentVisibleIndex = visibleModels.findIndex(model =>
-    model.provider === state.current?.provider && model.model === state.current.model)
+    (model.provider === state.current?.provider || (model.provider === 'openrouter' && (state.current?.provider === 'deepseek-account' || state.current?.provider === 'deepseek' || state.current?.provider === 'deepseek-official')))
+    && model.model === state.current.model)
   const activeModelIndex = Math.min(highlightedIndex ?? Math.max(0, currentVisibleIndex), visibleModels.length - 1)
   const selectedIndex = state.current === null
     ? -1
@@ -185,10 +209,10 @@ export function ModelSelect(
       (c.selection.provider === state.current?.provider || (c.selection.provider === 'openrouter' && (state.current?.provider === 'deepseek-account' || state.current?.provider === 'deepseek' || state.current?.provider === 'deepseek-official')))
         && c.selection.model === state.current.model,
     )
-  const currentChoice = choices[selectedIndex] ?? (state.current !== null && choices.length > 0 ? choices[0] : undefined)
+  const currentChoice = choices[selectedIndex]
   const reasoning = currentChoice?.model.reasoning
-  const effectiveEffort = state.current?.reasoningEffort ?? reasoning?.defaultEffort
-  const effortLabel = currentChoice === undefined
+  const effectiveEffort: string | undefined = state.current?.reasoningEffort ?? reasoning?.defaultEffort
+  const effortLabel: string | undefined = currentChoice === undefined
     ? undefined
     : reasoning === undefined
       ? state.retainedEffort
@@ -201,7 +225,7 @@ export function ModelSelect(
       ...reasoning.defaultEffort === undefined
         ? [{ key: 'provider-default', effort: undefined, label: t('effort.providerDefault') }]
         : [],
-      ...reasoning.efforts.map((effort: ModelReasoningEffort) => ({
+      ...reasoning.efforts.map((effort: { id: string; name: string }) => ({
         key: `effort:${effort.id}`,
         effort: effort.id,
         label: effort.name,
@@ -455,7 +479,7 @@ export function ModelSelect(
     // Disabled option rows cannot retain focus while a selection is pending.
     setSelectionFocus(true)
     triggerRef.current?.focus()
-    void select(selection).then(settleSelection)
+    void select(selection)?.then(settleSelection)
   }
 
   const choose = (selection: ModelSelection): void => {
@@ -581,20 +605,6 @@ export function ModelSelect(
                   <IconChevronRightOutlineRegular className={css.cellChevron} />
                 </button>
               )}
-              <button
-                ref={itemRef()}
-                type="button"
-                role="menuitem"
-                className={css.cell}
-                onClick={() => {
-                  close(true)
-                  setManageModalOpen(true)
-                }}
-              >
-                <span className={css.cellLabel}>{t('menu.manage')}</span>
-                <span className={css.cellValue}>{t('menu.models')}</span>
-                <IconChevronRightOutlineRegular className={css.cellChevron} />
-              </button>
             </>
           )}
 
@@ -657,7 +667,9 @@ export function ModelSelect(
                     <MenuGroup key={group.id} label={group.provider.name}>
                       {group.models.map((model) => {
                         const index = modelIndex++
-                        const selected = state.current?.provider === group.id && state.current.model === model.id
+                        const isMatchingProvider = state.current?.provider === group.id
+                          || (group.id === 'openrouter' && (state.current?.provider === 'deepseek-account' || state.current?.provider === 'deepseek' || state.current?.provider === 'deepseek-official'))
+                        const selected = isMatchingProvider && state.current?.model === model.id
                         return (
                           <button
                             ref={itemRef()}
@@ -747,22 +759,6 @@ export function ModelSelect(
           onDone={() => { setToast(null) }}
         />
       )}
-      <ManageModelsModal
-        open={manageModalOpen}
-        onClose={() => setManageModalOpen(false)}
-        allModels={allAvailableModels}
-        disabledIds={disabledIds}
-        onToggle={(modelId, enabled) => {
-          setDisabledIds((prev) => {
-            const next = new Set(prev)
-            if (enabled) next.delete(modelId)
-            else next.add(modelId)
-            saveDisabledModelIds(next)
-            return next
-          })
-        }}
-        t={t}
-      />
     </div>
   )
 }

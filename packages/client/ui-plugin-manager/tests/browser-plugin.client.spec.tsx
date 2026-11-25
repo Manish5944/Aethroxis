@@ -12,7 +12,6 @@ import { allowAllAccess, TestRemote, usePinnedBrowserLanguages } from '@deepseek
 import * as settings from '@deepseek-ai/dsh-client-ui-settings/client'
 import { apply, inject, NS, PANEL_ID } from '../src/client/index.ts'
 import { PluginManagerPage, PluginManagerSection } from '../src/client/PluginManagerPage.tsx'
-import { ToolsSection } from '../src/client/ToolsPage.tsx'
 import { PluginRefreshToast, type PluginRefreshToastFace } from '../src/client/PluginRefreshToast.tsx'
 import { PluginsPanelIcon } from '../src/client/PluginsPanelIcon.tsx'
 import type { PluginManagerFace } from '../src/client/manager-store.ts'
@@ -200,17 +199,12 @@ describe('ui-plugin-manager browser plugin', () => {
     face.editInstallSpec('pkg')
     b.remote.emit('plugin-manager/install-log', [{ jobId: 'j', argv: ['pnpm', 'add', 'pkg'], cwd: '/p', stream: 'stdout', text: 'early' }])
     const settingsSections = b.slots.entries('settings.section')
-    expect(settingsSections).toHaveLength(2)
+    expect(settingsSections).toHaveLength(1)
     const settingsSection = settingsSections[0]!
     expect(settingsSection.component).toBe(PluginManagerSection)
     expect(settingsSection.options).toMatchObject({ id: 'plugin-manager', order: 35 })
     expect(settingsSection.locale).toBe(NS)
     expect(resolveSlotLabel(settingsSection.options.label)).toBe('插件')
-    const toolsSection = settingsSections[1]!
-    expect(toolsSection.component).toBe(ToolsSection)
-    expect(toolsSection.options).toMatchObject({ id: 'tools', order: 40 })
-    expect(toolsSection.locale).toBe(NS)
-    expect(resolveSlotLabel(toolsSection.options.label)).toBe('工具')
 
     await fiber.dispose()
     expect(b.slots.entries('settings.section')).toHaveLength(0)

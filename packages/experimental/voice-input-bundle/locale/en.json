@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Voice input",
-    "description": "Transcribe recordings locally with SenseVoice; first use requires installing dependencies"
+    "description": "Local speech-to-text voice input and real-time voice commands"
   }
 }

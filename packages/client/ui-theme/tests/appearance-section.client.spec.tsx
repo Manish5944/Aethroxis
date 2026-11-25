@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 /** Unit tests for AppearanceSection component. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent } from '@testing-library/react'
 import { AppearanceSection } from '../src/client/AppearanceSection.tsx'
 import type { ThemeRuntime, ThemeSnapshot } from '../src/client/index.ts'
 import { en } from '../src/client/locales.ts'
@@ -63,5 +63,28 @@ describe('AppearanceSection', () => {
     expect(screen.queryByText('Theme packs')).toBeNull()
     expect(screen.queryByText('Shortcuts launcher')).toBeNull()
     expect(screen.queryByText('Tool short names')).toBeNull()
+  })
+
+  it('renders accent dropdown with all 9 options and has no color picker inputs', () => {
+    const { container } = render(
+      <AppearanceSection
+        theme={mockTheme as ThemeRuntime}
+        getTheme={() => mockSnapshot}
+        t={t as never}
+        close={vi.fn()}
+      />,
+    )
+
+    // No native color inputs in the entire component
+    expect(container.querySelectorAll('input[type="color"]').length).toBe(0)
+
+    // Open Light Accent dropdown
+    const accentBtn = screen.getByRole('button', { name: /Custom/i })
+    fireEvent.click(accentBtn)
+
+    // Verify all 9 options exist in the dropdown
+    for (const name of ['Default', 'Blue', 'Green', 'Yellow', 'Pink', 'Orange', 'Purple', 'Black', 'Custom']) {
+      expect(screen.getAllByRole('button', { name: new RegExp(name, 'i') }).length).toBeGreaterThan(0)
+    }
   })
 })

@@ -28,6 +28,21 @@ import {
 } from './PluginManagerPage.tsx'
 import css from './PluginManagerPage.module.css'
 
+/** User-facing tools visible on the Tools page; other infrastructural tools stay active in the background. */
+const VISIBLE_TOOL_ITEMS = new Set([
+  'subagent',
+  'web-search',
+  'shell',
+])
+
+const VISIBLE_TOOL_PACKAGES = new Set([
+  '@deepseek-ai/dsh-experimental-voice-input-bundle',
+  '@deepseek-ai/dsh-experimental-agent-team-profile',
+  '@deepseek-ai/dsh-experimental-tool-worktree',
+  '@deepseek-ai/dsh-experimental-terminal-bundle',
+  '@deepseek-ai/dsh-experimental-session-search',
+])
+
 function toastHoldMs(text: string): number {
   return Math.min(8_000, Math.max(3_000, text.length * 80))
 }
@@ -189,6 +204,7 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
   const noticeLine = state.notice === null || state.notice.kind === 'refresh-failed' ? null : noticeText(state.notice, t)
 
   const listed = state.packages.filter(pkg => !BUILTIN_PROFILE_BUNDLES.has(pkg.name)
+    && VISIBLE_TOOL_PACKAGES.has(pkg.name)
     && (pkg.installed || pkg.official || pkg.error !== undefined))
   const mine = listed.filter(pkg => !pkg.official)
   const official = listed.filter(pkg => pkg.official)
@@ -238,7 +254,8 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
     })
   }
 
-  const allItems = ledger.items.length > 0 ? ledger.items : BUILTIN_PLATFORMS
+  const allItems = (ledger.items.length > 0 ? ledger.items : BUILTIN_PLATFORMS)
+    .filter(item => VISIBLE_TOOL_ITEMS.has(item.id))
   const basicCards = allItems.filter(itemMatches).map(item => (
     <ItemCard
       key={`item:${item.id}`}
@@ -288,17 +305,11 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
     ? openPkg.rows.find(row => row.rowId === view.rowId)
     : undefined
 
-  const renderGroup = (id: 'basic' | 'extensions' | 'bundles', heading: string, cards: readonly ReactNode[]): ReactNode => {
-    if (cards.length === 0) return null
-    return (
-      <section className={css.group} data-plugin-scope="global" data-plugin-group={id}>
-        <div className={css.groupHead}>
-          <h3 className={css.groupTitle}>{heading}</h3>
-        </div>
-        {cards.length > 0 ? <ul className={css.toolsCardsGrid}>{cards}</ul> : null}
-      </section>
-    )
-  }
+  const allCards: ReactNode[] = [
+    ...basicCards,
+    ...visibleExtensions.map(packageCard),
+    ...visibleMine.map(packageCard),
+  ]
 
   return (
     <section className={`${css.page} ${css.inSettings}`} data-plugin-panel aria-busy={state.status === 'loading' || refreshing}>
@@ -387,21 +398,12 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
           <div className={css.installedPanel}>
             {state.status === 'loading' ? (
               <ListSkeleton label={t('toolsTab')} />
+            ) : allCards.length === 0 ? (
+              <p className={css.empty}>{searchQuery ? t('partsFilterEmpty') : t('toolsEmpty')}</p>
             ) : (
-              <>
-                {renderGroup('basic', t('basicTitle'), basicCards)}
-                {basicCards.length > 0 && visibleExtensions.length > 0 ? (
-                  <div className={css.groupDivider} />
-                ) : null}
-                {renderGroup('extensions', t('extensionsTitle'), visibleExtensions.map(packageCard))}
-                {(basicCards.length > 0 || visibleExtensions.length > 0) && visibleMine.length > 0 ? (
-                  <div className={css.groupDivider} />
-                ) : null}
-                {renderGroup('bundles', t('bundlesTitle'), visibleMine.map(packageCard))}
-                {basicCards.length === 0 && visibleExtensions.length === 0 && visibleMine.length === 0 ? (
-                  <p className={css.empty}>{searchQuery ? t('partsFilterEmpty') : t('toolsEmpty')}</p>
-                ) : null}
-              </>
+              <ul className={css.toolsCardsGrid}>
+                {allCards}
+              </ul>
             )}
           </div>
         </>

@@ -18,7 +18,6 @@ import {
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
   IconSettingsOutlineMedium, IconUserOutlineMedium, IconLightOutlineMedium,
   IconSearchOutlineRegular, IconKeyboardOutlineMedium, IconPluginPinwheelOutlineMedium,
-  IconWrenchOutlineMedium,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
@@ -35,13 +34,12 @@ const CONNECTING_MIN_VISIBLE_MS = 800
 function navIcon(id: string) {
   if (id === 'account') return <IconUserOutlineMedium className={css.navIcon} size={20} />
   if (id === 'appearance') return <IconLightOutlineMedium className={css.navIcon} size={20} />
-  if (id === 'models') return <IconDataOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'models' || id === 'manage-models') return <IconDataOutlineMedium className={css.navIcon} size={20} />
   if (id === 'agent-presets') return <IconAgentPresetOutlineMedium className={css.navIcon} size={20} />
   if (id === 'plugins') return <IconPluginPinwheelOutlineMedium className={css.navIcon} size={20} />
   if (id === 'archived-sessions') return <IconArchiveOutlineMedium className={css.navIcon} size={20} />
   if (id === 'shortcuts') return <IconKeyboardOutlineMedium className={css.navIcon} size={20} />
   if (id === 'plugin-manager') return <IconPluginPinwheelOutlineMedium className={css.navIcon} size={20} />
-  if (id === 'tools') return <IconWrenchOutlineMedium className={css.navIcon} size={20} />
   return <IconSettingsOutlineMedium className={css.navIcon} size={20} />
 }
 
@@ -396,7 +394,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
         {portalTarget && createPortal(
           <div className={css.mainScrollArea}>
             <div className={css.mainContentInner}>
-              {active !== 'general' && active !== 'appearance' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && active !== 'tools' && (
+              {active !== 'general' && active !== 'appearance' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && (
                 <div className={css.mainContentHeader}>
                   <div className={css.mainContentActions}>
                     {renderSlot('settings.action', {})}
