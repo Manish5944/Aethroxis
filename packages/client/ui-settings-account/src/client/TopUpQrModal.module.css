@@ -1,0 +1,231 @@
+.modalBody {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 4px 0 0;
+  color: var(--dsw-alias-label-primary);
+}
+
+.amountSection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sectionLabel {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.tierGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.tierBtn {
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid var(--dsw-alias-border-regular, rgba(0, 0, 0, 0.12));
+  background: var(--dsw-alias-bg-subtle, rgba(0, 0, 0, 0.03));
+  color: var(--dsw-alias-label-primary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.tierBtn:hover {
+  border-color: var(--dsw-alias-accent-primary, #3b82f6);
+}
+
+.tierBtnActive {
+  border-color: var(--dsw-alias-label-primary);
+  background: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-bg-base, #ffffff);
+}
+
+.customRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.currencyPrefix {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.summaryCard {
+  background: var(--dsw-alias-bg-subtle, rgba(0, 0, 0, 0.03));
+  border: 1px solid var(--dsw-alias-border-regular, rgba(0, 0, 0, 0.08));
+  border-radius: 12px;
+  padding: 12px;
+  text-align: center;
+}
+
+.summaryCaption {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.summaryAmount {
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--dsw-alias-label-primary);
+}
+
+.summarySub {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-status-success, #059669);
+  margin-top: 2px;
+}
+
+.qrWrap {
+  display: flex;
+  justify-content: center;
+}
+
+.qrBox {
+  padding: 12px;
+  background: #ffffff;
+  border: 2px solid var(--dsw-alias-border-regular, rgba(0, 0, 0, 0.1));
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.appsRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.appPill {
+  padding: 3px 10px;
+  border-radius: 9999px;
+  background: var(--dsw-alias-bg-subtle, rgba(0, 0, 0, 0.04));
+  border: 1px solid var(--dsw-alias-border-regular, rgba(0, 0, 0, 0.08));
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.vpaCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--dsw-alias-border-regular, rgba(0, 0, 0, 0.16));
+  background: var(--dsw-alias-bg-subtle, rgba(0, 0, 0, 0.02));
+}
+
+.vpaMeta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.vpaLabel {
+  font-size: 11px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.vpaValue {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dsw-alias-label-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vpaActions {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.successBanner {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(5, 150, 105, 0.12);
+  color: #059669;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.actionsRow {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.historyList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.historyItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--dsw-alias-border-regular, rgba(0, 0, 0, 0.08));
+  background: var(--dsw-alias-bg-subtle, rgba(0, 0, 0, 0.02));
+}
+
+.historyLeft {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.historyRef {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--dsw-alias-label-primary);
+}
+
+.historyDate {
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.historyAmount {
+  font-size: 14px;
+  font-weight: 700;
+  color: #059669;
+}
+
+.emptyHistory {
+  text-align: center;
+  padding: 20px 12px;
+  font-size: 13px;
+  color: var(--dsw-alias-label-tertiary);
+}

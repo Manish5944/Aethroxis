@@ -159,31 +159,19 @@ export class SessionCommandController {
     return this.agents.serializeImageAdmission(agent, async () => {
       try {
         await this.requireModel(request)
-        let resolvedProvider = request.provider
-        let resolvedModel = request.model
-        let resolvedEffort = request.reasoningEffort !== undefined
-          ? ReasoningEffortId(request.reasoningEffort)
-          : undefined
-
-        if (request.provider !== 'openrouter' || this.ctx.llm.listProviders().some(p => p.id === request.provider)) {
-          const resolved = await this.ctx.llm.resolveCallConfig({
-            provider: request.provider,
-            model: request.model,
-            ...(request.reasoningEffort === undefined
-              ? {}
-              : { reasoningEffort: ReasoningEffortId(request.reasoningEffort) }),
-          })
-          resolvedProvider = resolved.provider
-          resolvedModel = resolved.model
-          resolvedEffort = resolved.reasoningEffort
-        }
-
-        const selected: AgentModelSelection = {
-          provider: resolvedProvider,
-          model: resolvedModel,
-          ...(resolvedEffort === undefined
+        const resolved = await this.ctx.llm.resolveCallConfig({
+          provider: request.provider,
+          model: request.model,
+          ...(request.reasoningEffort === undefined
             ? {}
-            : { reasoningEffort: resolvedEffort }),
+            : { reasoningEffort: ReasoningEffortId(request.reasoningEffort) }),
+        })
+        const selected: AgentModelSelection = {
+          provider: resolved.provider,
+          model: resolved.model,
+          ...(resolved.reasoningEffort === undefined
+            ? {}
+            : { reasoningEffort: resolved.reasoningEffort }),
         }
         this.agents.selectForNextRequest(agent, selected)
         void this.ctx.agentDefaultModel.saveSelection(selected).catch((error: unknown) => {

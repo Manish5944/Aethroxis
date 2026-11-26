@@ -15,7 +15,6 @@ import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { ModelCatalogModel } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { ModelCatalogState } from './catalog.ts'
 import { loadDisabledModelIds, saveDisabledModelIds } from './model-visibility.ts'
-import { BUILTIN_ACCOUNT_OPENROUTER_MODELS } from './ModelSelect.tsx'
 import type { ModelKey } from './locales.ts'
 import styles from './ManageModelsSection.module.css'
 
@@ -44,9 +43,6 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
       for (const model of group.models) {
         if (!byId.has(model.id)) byId.set(model.id, model)
       }
-    }
-    for (const model of BUILTIN_ACCOUNT_OPENROUTER_MODELS) {
-      if (!byId.has(model.id)) byId.set(model.id, model)
     }
     return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
   }, [catalogState.value])
@@ -116,7 +112,7 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
           type="text"
           className={styles.searchField}
           value={search}
-          onChange={e => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value) }}
           placeholder={t('manage.search')}
           aria-label={t('manage.search')}
         />
@@ -124,7 +120,7 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
           <button
             type="button"
             className={styles.searchClear}
-            onClick={() => setSearch('')}
+            onClick={() => { setSearch('') }}
             aria-label={t('search.clear')}
           >
             <IconCloseFillRegular size={14} />
@@ -152,7 +148,7 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
                 <div className={styles.modelToggle}>
                   <Switch
                     checked={isEnabled}
-                    onChange={checked => toggleModel(model.id, checked)}
+                    onChange={(checked) => { toggleModel(model.id, checked) }}
                     label={model.name}
                   />
                 </div>

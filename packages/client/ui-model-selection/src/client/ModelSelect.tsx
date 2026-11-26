@@ -38,7 +38,6 @@ import {
   IconDataOutlineRegular, IconWarningOutlineRegular, Input, rankByName, StateDot, Toast,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { ModelCatalogModel } from '@deepseek-ai/dsh-api-session-controller/types'
 import type { ModelLabelOwner, ModelSelectInjected } from './slots.ts'
 import css from './ModelSelect.module.css'
 import { loadDisabledModelIds } from './model-visibility.ts'
@@ -54,45 +53,6 @@ interface EffortChoice {
   label: string
 }
 
-/** Default selectable reasoning efforts exposed for OpenRouter models. */
-const OPENROUTER_REASONING_EFFORTS: NonNullable<ModelCatalogModel['reasoning']> = {
-  defaultEffort: 'high',
-  efforts: [
-    { id: 'off', name: 'Off' },
-    { id: 'low', name: 'Low' },
-    { id: 'medium', name: 'Medium' },
-    { id: 'high', name: 'High' },
-    { id: 'max', name: 'Max' },
-  ],
-}
-
-const OPENROUTER_ALWAYS_REASONING_EFFORTS: NonNullable<ModelCatalogModel['reasoning']> = {
-  defaultEffort: 'high',
-  efforts: [
-    { id: 'low', name: 'Low' },
-    { id: 'medium', name: 'Medium' },
-    { id: 'high', name: 'High' },
-    { id: 'max', name: 'Max' },
-  ],
-}
-
-/** Default high-capability OpenRouter models for Aethroxis Account */
-export const BUILTIN_ACCOUNT_OPENROUTER_MODELS: readonly ModelCatalogModel[] = [
-  { id: 'nvidia/nemotron-3.5-lightning:free', name: 'NVIDIA: Nemotron 3.5 Lightning (free)', reasoning: OPENROUTER_REASONING_EFFORTS },
-  { id: 'anthropic/claude-3.5-sonnet', name: 'Anthropic: Claude 3.5 Sonnet', reasoning: OPENROUTER_REASONING_EFFORTS },
-  { id: 'anthropic/claude-3.5-haiku', name: 'Anthropic: Claude 3.5 Haiku', reasoning: OPENROUTER_REASONING_EFFORTS },
-  { id: 'anthropic/claude-3-opus', name: 'Anthropic: Claude 3 Opus', reasoning: OPENROUTER_REASONING_EFFORTS },
-  { id: 'openai/gpt-4o', name: 'OpenAI: GPT-4o', reasoning: OPENROUTER_REASONING_EFFORTS },
-  { id: 'openai/gpt-4o-mini', name: 'OpenAI: GPT-4o Mini', reasoning: OPENROUTER_REASONING_EFFORTS },
-  { id: 'openai/o1', name: 'OpenAI: o1', reasoning: { ...OPENROUTER_ALWAYS_REASONING_EFFORTS, defaultEffort: 'medium' } },
-  { id: 'google/gemini-2.0-flash-001', name: 'Google: Gemini 2.0 Flash', reasoning: OPENROUTER_REASONING_EFFORTS },
-  { id: 'google/gemini-pro-1.5', name: 'Google: Gemini 1.5 Pro', reasoning: OPENROUTER_REASONING_EFFORTS },
-  { id: 'deepseek/deepseek-chat', name: 'DeepSeek: DeepSeek V3 (OpenRouter)', reasoning: OPENROUTER_REASONING_EFFORTS },
-  { id: 'deepseek/deepseek-r1', name: 'DeepSeek: DeepSeek R1 (OpenRouter)', reasoning: OPENROUTER_ALWAYS_REASONING_EFFORTS },
-  { id: 'meta-llama/llama-3.3-70b-instruct', name: 'Meta: Llama 3.3 70B', reasoning: OPENROUTER_REASONING_EFFORTS },
-  { id: 'mistralai/mistral-large-2411', name: 'Mistral: Mistral Large', reasoning: OPENROUTER_REASONING_EFFORTS },
-]
-
 /** Unplaced portal card: hidden but laid out at a fixed origin so offsetWidth/offsetHeight are real (Menu primitive's measure pass). */
 const MEASURE_STYLE: CSSProperties = { visibility: 'hidden', left: 0, top: 0 }
 
@@ -103,7 +63,7 @@ const MEASURE_STYLE: CSSProperties = { visibility: 'hidden', left: 0, top: 0 }
  * @returns the trigger and, while open, the two-level menu.
  */
 export function ModelSelect(
-  { locked, available, directory, load, includeBuiltinAccountModels, select, t, renderSlot }:
+  { locked, available, directory, load, select, t, renderSlot }:
   ModelSelectInjected & Pick<PropsRuntime<'conversation.input.model'>, 'locked'> & PropsLocale<'model'>
     & Omit<PropsRenderSlots<'conversation.input.model.label'>, 'SessionProvider'>,
 ) {
@@ -141,28 +101,8 @@ export function ModelSelect(
 
   const accountProviderName = t('provider.account')
   const groups = useMemo(() => {
-    const baseGroups = includeBuiltinAccountModels && !state.groups.some(g => g.id === 'openrouter')
-      ? [
-        ...state.groups,
-        {
-          id: 'openrouter',
-          name: 'OpenRouter',
-          models: BUILTIN_ACCOUNT_OPENROUTER_MODELS,
-        },
-      ]
-      : state.groups
-    if (baseGroups.length === 0) return []
-    const withOpenRouterReasoning = includeBuiltinAccountModels
-      ? baseGroups.map(group => group.id !== 'openrouter'
-        ? group
-        : {
-          ...group,
-          models: group.models.map(m => m.reasoning === undefined
-            ? { ...m, reasoning: OPENROUTER_REASONING_EFFORTS }
-            : m),
-        })
-      : baseGroups
-    const ordered = orderModelProviders(withOpenRouterReasoning).map(group => ({
+    if (state.groups.length === 0) return []
+    const ordered = orderModelProviders(state.groups).map(group => ({
       ...group,
       models: group.models.filter(m => !disabledIds.has(m.id)),
       provider: {
@@ -172,14 +112,14 @@ export function ModelSelect(
     }))
     const nonEmpty = ordered.filter(group => group.models.length > 0)
     if (nonEmpty.length > 0) return nonEmpty
-    return orderModelProviders(withOpenRouterReasoning).map(group => ({
+    return orderModelProviders(state.groups).map(group => ({
       ...group,
       provider: {
         id: group.id,
         name: group.id === 'deepseek-account' ? accountProviderName : group.name,
       },
     }))
-  }, [state.groups, includeBuiltinAccountModels, disabledIds, accountProviderName])
+  }, [state.groups, disabledIds, accountProviderName])
   const choices = useMemo(() => groups.flatMap(group =>
     group.models.map(model => ({
       group,
@@ -200,15 +140,11 @@ export function ModelSelect(
     provider: group.id, model: model.id,
   }))), [filteredGroups])
   const currentVisibleIndex = visibleModels.findIndex(model =>
-    (model.provider === state.current?.provider || (model.provider === 'openrouter' && (state.current?.provider === 'deepseek-account' || state.current?.provider === 'deepseek' || state.current?.provider === 'deepseek-official')))
-    && model.model === state.current.model)
+    model.provider === state.current?.provider && model.model === state.current.model)
   const activeModelIndex = Math.min(highlightedIndex ?? Math.max(0, currentVisibleIndex), visibleModels.length - 1)
   const selectedIndex = state.current === null
     ? -1
-    : choices.findIndex(c =>
-      (c.selection.provider === state.current?.provider || (c.selection.provider === 'openrouter' && (state.current?.provider === 'deepseek-account' || state.current?.provider === 'deepseek' || state.current?.provider === 'deepseek-official')))
-        && c.selection.model === state.current.model,
-    )
+    : choices.findIndex(c => c.selection.provider === state.current?.provider && c.selection.model === state.current.model)
   const currentChoice = choices[selectedIndex]
   const reasoning = currentChoice?.model.reasoning
   const effectiveEffort: string | undefined = state.current?.reasoningEffort ?? reasoning?.defaultEffort
@@ -479,7 +415,7 @@ export function ModelSelect(
     // Disabled option rows cannot retain focus while a selection is pending.
     setSelectionFocus(true)
     triggerRef.current?.focus()
-    void select(selection)?.then(settleSelection)
+    void select(selection).then(settleSelection)
   }
 
   const choose = (selection: ModelSelection): void => {
@@ -667,9 +603,7 @@ export function ModelSelect(
                     <MenuGroup key={group.id} label={group.provider.name}>
                       {group.models.map((model) => {
                         const index = modelIndex++
-                        const isMatchingProvider = state.current?.provider === group.id
-                          || (group.id === 'openrouter' && (state.current?.provider === 'deepseek-account' || state.current?.provider === 'deepseek' || state.current?.provider === 'deepseek-official'))
-                        const selected = isMatchingProvider && state.current?.model === model.id
+                        const selected = state.current?.provider === group.id && state.current.model === model.id
                         return (
                           <button
                             ref={itemRef()}

@@ -990,32 +990,3 @@ it('restores the account model name after login without changing the saved route
   expect(screen.getByRole('button', { name: /选择模型，当前/ }).textContent).toBe('DeepSeek FlashHigh')
   expect(directory.getSnapshot().current).toEqual(selected)
 })
-
-it('exposes the Effort selector for OpenRouter account models when includeBuiltinAccountModels is enabled', () => {
-  const selected = { provider: 'openrouter', model: 'anthropic/claude-3.5-sonnet', reasoningEffort: 'high' }
-  const directory = createSnapshotStore(state({ current: selected }))
-  const select = vi.fn().mockResolvedValue({ ok: true, value: undefined })
-  render(
-    <ModelSelect
-      renderSlot={renderLabel}
-      locked={false}
-      available
-      includeBuiltinAccountModels
-      directory={directory}
-      load={vi.fn()}
-      select={select}
-      t={t}
-    />,
-  )
-  const trigger = screen.getByRole('button', { name: /Anthropic: Claude 3\.5 Sonnet.*High/ })
-  fireEvent.click(trigger)
-  const effortCell = screen.getByRole('menuitem', { name: /推理等级/ })
-  expect(effortCell.textContent).toContain('High')
-  fireEvent.click(effortCell)
-  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Low' }))
-  expect(select).toHaveBeenCalledWith({
-    provider: 'openrouter',
-    model: 'anthropic/claude-3.5-sonnet',
-    reasoningEffort: 'low',
-  })
-})
