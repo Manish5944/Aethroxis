@@ -11,9 +11,6 @@ import { AccountAvatar } from './AccountAvatar.tsx'
 import type { AccountAvatarSnapshot } from './account-avatar.ts'
 import { authorizeUrlWithTheme } from './authorize-url.ts'
 import type { BonusNotice } from './bonus-notices.ts'
-import { TopUpQrModal } from './TopUpQrModal.tsx'
-import { UsageModal } from './UsageModal.tsx'
-import { loadLocalWallet, WALLET_UPDATED_EVENT, type LocalWalletState } from './upi-qr.ts'
 import css from './AccountSection.module.css'
 
 /** Safe account snapshot shared by the settings page and launcher. */
@@ -104,18 +101,6 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
   const releasePage = useRef<(() => void) | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [topUpOpen, setTopUpOpen] = useState(false)
-  const [usageOpen, setUsageOpen] = useState(false)
-  const [localWallet, setLocalWallet] = useState<LocalWalletState>(() => loadLocalWallet())
-  useEffect(() => {
-    const syncWallet = () => { setLocalWallet(loadLocalWallet()) }
-    window.addEventListener(WALLET_UPDATED_EVENT, syncWallet)
-    window.addEventListener('storage', syncWallet)
-    return () => {
-      window.removeEventListener(WALLET_UPDATED_EVENT, syncWallet)
-      window.removeEventListener('storage', syncWallet)
-    }
-  }, [])
   const profile = details?.profile?.status === 'ready' ? details.profile.value : undefined
   const wallets = details?.balance?.status === 'ready' ? details.balance.value : undefined
   const bonusWallets = details?.balance?.status === 'ready'
@@ -144,22 +129,8 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
    * @param event - click on a Platform destination link.
    * @returns nothing; on Desktop the embedded page replaces the pending navigation.
    */
-  const blockDeepSeekLinks = isDeepSeekUrl(state?.links.usageUrl) || isDeepSeekUrl(state?.links.topUpUrl)
   const openUsage = (event: MouseEvent<HTMLAnchorElement>): void => {
-    if (blockDeepSeekLinks) {
-      event.preventDefault()
-      setUsageOpen(true)
-      return
-    }
     if (openPlatformPage !== undefined && signedIn) { event.preventDefault(); showPage(openPlatformPage, 'usage') }
-  }
-  const openTopUp = (event: MouseEvent<HTMLAnchorElement>): void => {
-    if (blockDeepSeekLinks || !signedIn) {
-      event.preventDefault()
-      setTopUpOpen(true)
-      return
-    }
-    if (openPlatformPage !== undefined) { event.preventDefault(); showPage(openPlatformPage, 'top-up') }
   }
   /**
    * The Platform entry the balance rows share with the Usage action: an embedded page on
@@ -171,15 +142,14 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
    * @returns the Platform anchor.
    */
   const platformLink = (label: string, className: string | undefined) => (
-    <a className={className} href={blockDeepSeekLinks ? '#usage' : state?.links.usageUrl ?? '#'}
-      aria-disabled={blockDeepSeekLinks ? undefined : state === undefined}
-      target={blockDeepSeekLinks ? undefined : '_blank'} rel={blockDeepSeekLinks ? undefined : 'noreferrer'} onClick={openUsage}>{label}</a>
+    <a className={className} href={state?.links.usageUrl ?? '#'} aria-disabled={state === undefined}
+      target="_blank" rel="noreferrer" onClick={openUsage}>{label}</a>
   )
   const status = failed || streamFailed || attempt?.phase === 'failed' ? t('failed')
     : attempt?.phase === 'expired' ? t('expired')
       : active ? t(attempt.phase === 'initializing' ? 'initializing' : attempt.phase === 'waiting-browser' ? 'waiting' : 'completing')
         : signedIn ? profile?.contact ?? t(details?.profile === undefined ? 'loading' : 'profileUnavailable') : t('signInDescription')
-  if (!signedIn && !active && !blockDeepSeekLinks) return (
+  if (!signedIn && !active) return (
     <section className={css.signedOut} aria-label={t('nav')}>
       <div className={css.signedOutContent}>
         <div className={css.signedOutCopy}>
@@ -205,21 +175,9 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
             <span className={css.status} role="status">{status}</span>
           </div>
         </div>
-        {(signedIn || blockDeepSeekLinks) && (
-          <a
-            className={css.accountInfo}
-            href={blockDeepSeekLinks ? '#account-info' : state?.links.usageUrl ? new URL('/', state.links.usageUrl).href : '#'}
-            target={blockDeepSeekLinks ? undefined : '_blank'}
-            rel={blockDeepSeekLinks ? undefined : 'noopener noreferrer'}
-            onClick={(event) => {
-              if (blockDeepSeekLinks) {
-                event.preventDefault()
-                setUsageOpen(true)
-              }
-            }}
-          >
-            {t('accountInfo')}
-            {!blockDeepSeekLinks && <IconRightUpOutlineRegular size={12} />}
+        {signedIn && (
+          <a className={css.accountInfo} href={state.links.usageUrl ? new URL('/', state.links.usageUrl).href : '#'} target="_blank" rel="noopener noreferrer">
+            {t('accountInfo')}<IconRightUpOutlineRegular size={12} />
           </a>
         )}
       </div>
@@ -235,15 +193,13 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
       <div className={css.balanceCard}>
         <div className={css.row}>
           <span>{t('balance')}</span>
-          {blockDeepSeekLinks || localWallet.balanceInr > 0
-            ? <span className={css.amount}>{formatBalance(localWallet.balanceInr.toFixed(2), '₹')}</span>
-            : signedIn && wallets !== undefined && wallets.length > 0
-              ? <span className={css.amount}>{wallets.map(wallet => <span key={wallet.currency}>
-                {formatBalance(wallet.balance, wallet.currency === 'USD' ? '$' : '₹')}
-              </span>)}</span>
-              : !signedIn || details?.balance === undefined
-                ? <span className={css.unavailable}>{t(!signedIn ? 'balanceSignedOut' : 'loading')}</span>
-                : platformLink(t('balanceUnavailable'), css.unavailableLink)}
+          {signedIn && wallets !== undefined && wallets.length > 0
+            ? <span className={css.amount}>{wallets.map(wallet => <span key={wallet.currency}>
+              {formatBalance(wallet.balance, wallet.currency === 'USD' ? '$' : '₹')}
+            </span>)}</span>
+            : !signedIn || details?.balance === undefined
+              ? <span className={css.unavailable}>{t(!signedIn ? 'balanceSignedOut' : 'loading')}</span>
+              : platformLink(t('balanceUnavailable'), css.unavailableLink)}
         </div>
         {signedIn && showBonusRow && <>
           <div className={css.divider} />
@@ -254,11 +210,9 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
                 ? <span className={css.amount}>{bonusWallets.map(wallet => <span key={wallet.currency}>
                   {formatBalance(wallet.balance, wallet.currency === 'USD' ? '$' : '₹')}
                 </span>)}</span>
-                : blockDeepSeekLinks
-                  ? <span className={css.amount}>{formatBalance(localWallet.bonusInr.toFixed(2), '₹')}</span>
-                  : details?.balance === undefined
-                    ? <span className={css.unavailable}>{t('loading')}</span>
-                    : platformLink(t('balanceUnavailable'), css.unavailableLink)}
+                : details?.balance === undefined
+                  ? <span className={css.unavailable}>{t('loading')}</span>
+                  : platformLink(t('balanceUnavailable'), css.unavailableLink)}
             </span>
           </div>
         </>}
@@ -267,21 +221,12 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
           <span className={css.secondary}>{t('more')}</span>
           <div className={css.links}>
             {platformLink(t('usage'), css.linkButton)}
-            <a className={`${css.linkButton} ${css.primary}`} href={blockDeepSeekLinks ? '#top-up' : state?.links.topUpUrl ?? '#'}
-              aria-disabled={blockDeepSeekLinks ? undefined : state === undefined}
-              target={blockDeepSeekLinks ? undefined : '_blank'} rel={blockDeepSeekLinks ? undefined : 'noreferrer'}
-              onClick={openTopUp}>{t('topUp')}</a>
+            <a className={`${css.linkButton} ${css.primary}`} href={state?.links.topUpUrl ?? '#'} aria-disabled={state === undefined}
+              target="_blank" rel="noreferrer"
+              onClick={(event) => { if (openPlatformPage !== undefined && signedIn) { event.preventDefault(); showPage(openPlatformPage, 'top-up') } }}>{t('topUp')}</a>
           </div>
         </div>
       </div>
-      <TopUpQrModal open={topUpOpen} currentBalanceInr={localWallet.balanceInr} onClose={() => { setTopUpOpen(false) }} t={t} />
-      <UsageModal
-        open={usageOpen}
-        onClose={() => { setUsageOpen(false) }}
-        onOpenTopUp={() => { setTopUpOpen(true) }}
-        wallet={localWallet}
-        t={t}
-      />
     </section>
   )
 }
