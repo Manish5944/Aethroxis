@@ -3,14 +3,17 @@
 import { execFileSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
 import { cpSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { cp } from 'node:fs/promises'
+import { cp, stat } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import extractZip from 'extract-zip'
 import { x as extractTar } from 'tar'
-import { copyPrimaryRuntime, parsePrimaryRuntime, workspaceDependencyPaths, type PrimaryRuntimeManifest } from '@deepseek-ai/dsh-tool-workspace-dependencies'
+import {
+  copyPrimaryRuntime, parsePrimaryRuntime, primaryRuntimePythonAliases, readPrimaryRuntime,
+  workspaceDependencyPaths, type PrimaryRuntimeManifest,
+} from '@deepseek-ai/dsh-tool-workspace-dependencies'
 import lock from './lock.json' with { type: 'json' }
 import { prunePrimaryRuntimePythonTests } from './prune-python-tests.ts'
 
@@ -180,6 +183,47 @@ export interface PreparePrimaryRuntimeOptions {
   readonly pythonOnly?: boolean
 }
 
+async function isPreparedPrimaryRuntimeValid(destination: string, expected: PrimaryRuntimeManifest): Promise<boolean> {
+  try {
+    const actual = await readPrimaryRuntime(destination)
+    if (JSON.stringify(actual) !== JSON.stringify(expected)) return false
+    await primaryRuntimePythonAliases(destination, actual)
+    const entries = workspaceDependencyPaths(destination, actual)
+    for (const [path, kind] of [
+      [entries.python, 'file'],
+      [entries.node, 'file'],
+      [entries.pnpm, 'file'],
+      [entries.pythonPackages, 'directory'],
+      [entries.nodePackages, 'directory'],
+    ] as const) {
+      if (path === undefined) continue
+      const info = await stat(path)
+      if (!(kind === 'file' ? info.isFile() : info.isDirectory())) return false
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function copyStagedRuntime(output: string, destination: string, manifest: PrimaryRuntimeManifest): Promise<void> {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    rmSync(destination, { recursive: true, force: true })
+    try {
+      await copyPrimaryRuntime(output, destination, manifest)
+      return
+    } catch (error) {
+      rmSync(destination, { recursive: true, force: true })
+      const code = (error as NodeJS.ErrnoException).code
+      if (attempt === 0 && (code === 'ENOENT' || code === 'EBUSY' || code === 'EPERM')) {
+        await new Promise((resolveDelay) => { setTimeout(resolveDelay, 200) })
+        continue
+      }
+      throw error
+    }
+  }
+}
+
 /**
  * Materialize locked interpreters, libraries and Office resources without executing target code.
  * @param options - Explicit target and carrier-owned output locations.
@@ -190,47 +234,55 @@ export async function preparePrimaryRuntime(options: PreparePrimaryRuntimeOption
   const paths = { runtime: resolve(options.output), downloads: resolve(options.cache) }
   mkdirSync(paths.runtime, { recursive: true })
   mkdirSync(paths.downloads, { recursive: true })
-  const staging = mkdtempSync(join(tmpdir(), 'dsh-primary-'))
-  try {
-    const output = join(staging, 'payload')
-    const dependencies = join(output, 'dependencies')
-    mkdirSync(dependencies, { recursive: true })
-    let pnpmVersion: string | undefined
-    if (!options.pythonOnly) {
-      const node = join(dependencies, 'node')
-      await downloadNodeRuntime(target, node, paths.downloads)
-      mkdirSync(join(node, 'node_modules'))
-      writeFileSync(join(node, 'node_modules', 'README.txt'), 'Reserved for bundled Node packages. pnpm uses its default installation directories.\n')
-      if (options.pnpmArchive !== undefined) {
-        pnpmVersion = options.pnpmArchive.version
-        await downloadRuntimeNpmPackage(options.pnpmArchive, join(dependencies, 'pnpm'), paths.downloads)
-      } else {
-        const pnpmManifest = createRequire(import.meta.url).resolve('pnpm')
-        pnpmVersion = (JSON.parse(readFileSync(pnpmManifest, 'utf8')) as { version: string }).version
-        await cp(dirname(pnpmManifest), join(dependencies, 'pnpm'), { recursive: true, dereference: true })
+  let pnpmVersion: string | undefined
+  let pnpmSource: string | undefined
+  if (!options.pythonOnly) {
+    if (options.pnpmArchive !== undefined) {
+      pnpmVersion = options.pnpmArchive.version
+    } else {
+      const pnpmManifest = createRequire(import.meta.url).resolve('pnpm')
+      pnpmVersion = (JSON.parse(readFileSync(pnpmManifest, 'utf8')) as { version: string }).version
+      pnpmSource = dirname(pnpmManifest)
+    }
+  }
+  const manifest: PrimaryRuntimeManifest = {
+    desktopVersion: options.version,
+    platform: target === 'win-x64' ? 'win32' : target.startsWith('linux-') ? 'linux' : 'darwin',
+    arch: target.endsWith('-arm64') ? 'arm64' : 'x64',
+    payloadDigest: primaryRuntimePayloadDigest(target, lock, pnpmVersion),
+    python: lock.pythonVersion,
+    ...(pnpmVersion === undefined ? {} : { node: lock.nodeVersion, pnpm: pnpmVersion }),
+    pythonPackages: lock.pythonPackages,
+  }
+  const destination = join(paths.runtime, 'primary-runtime')
+  if (!(await isPreparedPrimaryRuntimeValid(destination, manifest))) {
+    const staging = mkdtempSync(join(tmpdir(), 'dsh-primary-'))
+    try {
+      const output = join(staging, 'payload')
+      const dependencies = join(output, 'dependencies')
+      mkdirSync(dependencies, { recursive: true })
+      if (!options.pythonOnly) {
+        const node = join(dependencies, 'node')
+        await downloadNodeRuntime(target, node, paths.downloads)
+        mkdirSync(join(node, 'node_modules'))
+        writeFileSync(join(node, 'node_modules', 'README.txt'), 'Reserved for bundled Node packages. pnpm uses its default installation directories.\n')
+        if (options.pnpmArchive !== undefined) {
+          await downloadRuntimeNpmPackage(options.pnpmArchive, join(dependencies, 'pnpm'), paths.downloads)
+        } else if (pnpmSource !== undefined) {
+          await cp(pnpmSource, join(dependencies, 'pnpm'), { recursive: true, dereference: true })
+        }
       }
+      await extractTar({ file: await pythonArchive(target, paths.downloads), cwd: dependencies })
+      const entries = workspaceDependencyPaths(output, manifest)
+      for (const wheel of [...lock.targets[target].wheels, ...lock.wheels]) {
+        await unpackPrimaryRuntimeWheel(await downloadPrimaryRuntimeAsset(wheel.url, wheel.sha256, paths.downloads), entries.pythonPackages)
+      }
+      prunePrimaryRuntimePythonTests(entries.pythonPackages)
+      writeFileSync(join(output, 'runtime.json'), `${JSON.stringify(manifest, undefined, 2)}\n`)
+      await copyStagedRuntime(output, destination, manifest)
+    } finally {
+      rmSync(staging, { recursive: true, force: true })
     }
-    await extractTar({ file: await pythonArchive(target, paths.downloads), cwd: dependencies })
-    const manifest: PrimaryRuntimeManifest = {
-      desktopVersion: options.version,
-      platform: target === 'win-x64' ? 'win32' : target.startsWith('linux-') ? 'linux' : 'darwin',
-      arch: target.endsWith('-arm64') ? 'arm64' : 'x64',
-      payloadDigest: primaryRuntimePayloadDigest(target, lock, pnpmVersion),
-      python: lock.pythonVersion,
-      ...(pnpmVersion === undefined ? {} : { node: lock.nodeVersion, pnpm: pnpmVersion }),
-      pythonPackages: lock.pythonPackages,
-    }
-    const entries = workspaceDependencyPaths(output, manifest)
-    for (const wheel of [...lock.targets[target].wheels, ...lock.wheels]) {
-      await unpackPrimaryRuntimeWheel(await downloadPrimaryRuntimeAsset(wheel.url, wheel.sha256, paths.downloads), entries.pythonPackages)
-    }
-    prunePrimaryRuntimePythonTests(entries.pythonPackages)
-    writeFileSync(join(output, 'runtime.json'), `${JSON.stringify(manifest, undefined, 2)}\n`)
-    const destination = join(paths.runtime, 'primary-runtime')
-    rmSync(destination, { recursive: true, force: true })
-    await copyPrimaryRuntime(output, destination, manifest)
-  } finally {
-    rmSync(staging, { recursive: true, force: true })
   }
   const assets = options.skillSource ?? join(dirname(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-skill-office/package.json')), 'assets')
   await prepareOfficeSkillAssets(assets,

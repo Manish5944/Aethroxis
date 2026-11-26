@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { zipSync } from 'fflate'
 import { expect, it } from 'vitest'
-import { downloadPrimaryRuntimeAsset, prepareOfficeSkillAssets, primaryRuntimePayloadDigest, smokePrimaryRuntime, unpackPrimaryRuntimeWheel } from './prepare.ts'
+import { downloadPrimaryRuntimeAsset, prepareOfficeSkillAssets, preparePrimaryRuntime, primaryRuntimePayloadDigest, smokePrimaryRuntime, unpackPrimaryRuntimeWheel } from './prepare.ts'
 import lock from './lock.json' with { type: 'json' }
 
 it('covers every SDK wheel target with the shared interpreter lock', () => {
@@ -166,4 +166,48 @@ it('keeps carrier pnpm versions aligned with the shared payload build', () => {
   }
   expect(desktop.devDependencies.pnpm).toBe(root.devDependencies.pnpm)
   expect(root.packageManager).toBe(`pnpm@${root.devDependencies.pnpm}`)
+})
+
+it('reuses a prepared primary runtime payload whose manifest and entries match without redownloading', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'desktop-reuse-runtime-'))
+  try {
+    const output = join(root, 'runtime')
+    const primary = join(output, 'primary-runtime')
+    const skillSource = join(root, 'skills')
+    await mkdir(join(primary, 'dependencies/python/Lib/site-packages'), { recursive: true })
+    await mkdir(join(primary, 'dependencies/node/bin'), { recursive: true })
+    await mkdir(join(primary, 'dependencies/node/node_modules'), { recursive: true })
+    await mkdir(join(primary, 'dependencies/pnpm/bin'), { recursive: true })
+    await mkdir(join(skillSource, 'office-docx'), { recursive: true })
+    await writeFile(join(primary, 'dependencies/python/python.exe'), 'python')
+    await writeFile(join(primary, 'dependencies/node/bin/node.exe'), 'node')
+    await writeFile(join(primary, 'dependencies/pnpm/bin/pnpm.mjs'), 'pnpm')
+    await writeFile(join(skillSource, 'office-docx/SKILL.md'), '# docx\n')
+    const manifest = {
+      desktopVersion: '0.2.1-rc.2',
+      platform: 'win32',
+      arch: 'x64',
+      payloadDigest: primaryRuntimePayloadDigest('win-x64', lock, '11.28.5'),
+      python: lock.pythonVersion,
+      node: lock.nodeVersion,
+      pnpm: '11.28.5',
+      pythonPackages: lock.pythonPackages,
+    }
+    await writeFile(join(primary, 'runtime.json'), `${JSON.stringify(manifest, undefined, 2)}\n`)
+    const before = await stat(join(primary, 'dependencies/python/python.exe'))
+    await preparePrimaryRuntime({
+      target: 'win-x64',
+      output,
+      cache: join(root, 'empty-cache'),
+      version: '0.2.1-rc.2',
+      skillSource,
+      pnpmArchive: { name: 'pnpm', version: '11.28.5', url: 'https://unused.invalid/pnpm.tgz', integrity: `sha512-${'a'.repeat(86)}==` },
+    })
+    const after = await stat(join(primary, 'dependencies/python/python.exe'))
+    expect(after.ino).toBe(before.ino)
+    expect(after.mtimeMs).toBe(before.mtimeMs)
+    expect(await readFile(join(output, 'office-skills/office-docx/SKILL.md'), 'utf8')).toBe('# docx\n')
+  } finally {
+    await rm(root, { recursive: true, force: true })
+  }
 })
