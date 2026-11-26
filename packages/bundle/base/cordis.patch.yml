@@ -90,7 +90,7 @@
     - id: agent-default-model
       name: '@deepseek-ai/dsh-agent-default-model'
       config:
-        provider: deepseek-official
+        provider: deepseek
         model: deepseek-flash
 
     - id: jobs
@@ -136,6 +136,12 @@
       name: '@deepseek-ai/dsh-llm-pi-ai'
       config:
         providers:
+          deepseek:
+            displayName: DeepSeek
+            apiKeyEnv: DEEPSEEK_API_KEY
+            models:
+              - id: deepseek-flash
+              - id: deepseek-v4-pro
           anthropic:
             displayName: Anthropic
             apiKeyEnv: ANTHROPIC_API_KEY
@@ -547,6 +553,7 @@
     # choice.
     - id: llm-deepseek
       name: '@deepseek-ai/dsh-llm-deepseek-api-key'
+      disabled: true
 
     - id: llm-deepseek-account
       name: '@deepseek-ai/dsh-llm-deepseek-account'
