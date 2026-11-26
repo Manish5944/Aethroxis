@@ -77,8 +77,10 @@ export function PlatformDetail({
   const handleCopyLink = (): void => {
     setOpenMenu(false)
     const url = docInfo.docUrl || window.location.href
-    if (navigator.clipboard) {
+    try {
       void navigator.clipboard.writeText(url)
+    } catch {
+      // Clipboard API may be unavailable in restricted contexts.
     }
     onToast?.(t('copied') || 'Link copied to clipboard')
   }
@@ -161,7 +163,7 @@ export function PlatformDetail({
               className={css.platformSettingsBtn}
               onClick={handleSettingsClick}
             >
-              <IconSettingsOutlineRegular size={15} />
+              <IconSettingsOutlineRegular size={16} />
               <span>Settings</span>
             </button>
 
