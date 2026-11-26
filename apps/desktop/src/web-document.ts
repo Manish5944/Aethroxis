@@ -28,10 +28,15 @@ export async function serveWebDocument(request: Request, root: string): Promise<
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return new Response(null, { status: 404 })
     throw error
   }
-  const content = pathname === '/' || pathname === '/index.html'
+  const isHtmlDocument = pathname === '/' || pathname === '/index.html'
+  const content = isHtmlDocument
     ? body.toString().replace('<head>', '<head>' + BOOT) : new Uint8Array(body)
   return new Response(request.method === 'HEAD' ? null : content, {
-    headers: { 'content-type': MIME[extname(target)] ?? 'application/octet-stream' },
+    headers: {
+      'content-type': MIME[extname(target)] ?? 'application/octet-stream',
+      // A Web rebuild replaces hashed assets; reloads must read the matching document rather than cached HTML.
+      ...(isHtmlDocument ? { 'cache-control': 'no-store' } : {}),
+    },
   })
 }
 

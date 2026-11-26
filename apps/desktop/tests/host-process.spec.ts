@@ -40,6 +40,10 @@ process.on('message', message => {
     process.send({ type: 'quit-inspection', requestId: message.requestId, activeTasks: false, scheduledTasks: message.requestId % 2 === 1 })
     return
   }
+  if (message.type === 'boot-injections') {
+    process.send({ type: 'boot-injections', requestId: message.requestId, injections: [{ kind: 'script-src', placement: 'head', src: 'plugins/??next' }] })
+    return
+  }
   if (message.type !== 'shutdown') return
   server.close(() => {
     writeFileSync(join(process.argv[3], 'stopped'), '')
@@ -76,9 +80,11 @@ describe('desktop host process', () => {
   it('correlates task inspections and admission changes over private IPC', async () => {
     const host = hostProcess(projectWithHost())
     await expect(host.updateTasks('inspect')).rejects.toThrow('Host is unavailable')
+    await expect(host.bootInjections()).rejects.toThrow('desktop boot: Host is unavailable')
     await host.start()
     expect(await Promise.all([host.updateTasks('inspect'), host.updateTasks('lock'), host.updateTasks('unlock')]))
       .toEqual([false, true, false])
+    expect(await host.bootInjections()).toEqual([{ kind: 'script-src', placement: 'head', src: 'plugins/??next' }])
     await host.stop(true)
     await expect(host.updateTasks('inspect')).rejects.toThrow('Host is unavailable')
   })

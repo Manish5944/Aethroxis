@@ -444,6 +444,7 @@ async function main(): Promise<void> {
   let hostCookie: string | undefined
   const browserGuests = new DesktopBrowserGuests(() => hostUrl)
   let injections: readonly unknown[] = []
+  let servedInitialInjections = false
   let welcomeBackend: DesktopWelcomeBackend | undefined
   let reportedLaunch = false
   let analyticsEnabled = false
@@ -496,6 +497,7 @@ async function main(): Promise<void> {
         hostUrl = ready.url
         if (ready.injections === undefined) throw new Error('Desktop Host did not provide boot injections')
         injections = ready.injections
+        servedInitialInjections = false
         const equalIdx = hostCookie.indexOf('=')
         const cleanOrigin = new URL(ready.url).origin
         if (equalIdx > 0) {
@@ -576,6 +578,7 @@ async function main(): Promise<void> {
       },
       updateTasks: (action: 'inspect' | 'lock' | 'unlock') => host.updateTasks(action),
       inspectQuit: () => host.inspectQuit(),
+      bootInjections: typeof host.bootInjections === 'function' ? () => host.bootInjections() : undefined,
     }
   }, (state) => {
     if (state.phase === 'error') reportFatal(state.failure, 'host')
@@ -758,6 +761,11 @@ async function main(): Promise<void> {
     assertDesktopSender(event, ['app'])
     await startup
     if (backend.host === undefined || hostUrl === undefined) throw new Error('Desktop Host is unavailable')
+    // Reusing startup-cached injections across reloads breaks after plugin graph/bundle changes revoke old rev URLs.
+    if (servedInitialInjections && backend.host.bootInjections !== undefined) {
+      injections = await backend.host.bootInjections()
+    }
+    servedInitialInjections = true
     return { injections, streamBaseUrl: new URL(hostUrl).origin }
   })
 
@@ -1140,8 +1148,7 @@ async function main(): Promise<void> {
         {
           label: currentDesktopLocale().messages.reloadPageMenu,
           accelerator: 'Ctrl+R',
-          role: 'reload',
-          click: () => { window.webContents.reload() },
+          click: () => { if (!window.isDestroyed()) window.webContents.reload() },
         },
         { type: 'separator' },
         {
@@ -1228,7 +1235,7 @@ async function main(): Promise<void> {
                     {
                       label: currentDesktopLocale().messages.browserReloadMenu,
                       accelerator: 'Ctrl+R',
-                      click: () => { window.webContents.reload() },
+                      click: () => { if (!window.isDestroyed()) window.webContents.reload() },
                     },
                     {
                       label: currentDesktopLocale().messages.browserDevToolsMenu,

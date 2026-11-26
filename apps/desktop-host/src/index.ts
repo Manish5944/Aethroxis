@@ -41,6 +41,7 @@ async function main(): Promise<void> {
     }),
   })
   let stopping: Promise<void> | undefined
+  const isStopping = (): boolean => stopping !== undefined
   const control: {
     updateTasks?: ReturnType<typeof installDesktopUpdateTaskControl>
     quitInspection?: ReturnType<typeof installDesktopQuitInspection>
@@ -70,6 +71,22 @@ async function main(): Promise<void> {
         } catch (error) {
           // The shell treats an unknown state as interruptible work and asks before quitting.
           await send({ type: 'quit-inspection', requestId, activeTasks: true, scheduledTasks: false,
+            error: error instanceof Error ? error.message : String(error) })
+        }
+      })().catch((error: unknown) => { console.error(error) })
+      return
+    }
+    if (message.type === 'boot-injections') {
+      if (!('requestId' in message) || !Number.isSafeInteger(message.requestId)) return
+      const requestId = message.requestId
+      void (async () => {
+        try {
+          if (isStopping()) throw new Error('desktop boot: Host is unavailable')
+          const running = await application
+          if (isStopping()) throw new Error('desktop boot: Host is unavailable')
+          await send({ type: 'boot-injections', requestId, injections: running.ctx.webServer.collectIndexInjections() })
+        } catch (error) {
+          await send({ type: 'boot-injections', requestId,
             error: error instanceof Error ? error.message : String(error) })
         }
       })().catch((error: unknown) => { console.error(error) })

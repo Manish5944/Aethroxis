@@ -132,6 +132,7 @@ const harness = await vi.hoisted(async () => {
   class FakeHost {
     readonly updateTasks = vi.fn(async (_action: 'inspect' | 'lock' | 'unlock') => false)
     readonly inspectQuit = vi.fn(async () => ({ activeTasks: false, scheduledTasks: false }))
+    readonly bootInjections = vi.fn(async (): Promise<readonly unknown[]> => [])
     url = 'http://127.0.0.1:3080/?token=test'
     fetch = vi.fn(async () => Response.json({ hasApiKey: true, writable: true, localePreference: null }))
     readonly ready = deferred()
@@ -1152,6 +1153,12 @@ describe('desktop main startup', () => {
     expect(settled).toBe(false)
     harness.hosts[0]!.ready.resolve()
     await expect(boot).resolves.toEqual({ injections: [], streamBaseUrl: 'http://127.0.0.1:3080' })
+    expect(harness.hosts[0]!.bootInjections).not.toHaveBeenCalled()
+    harness.hosts[0]!.bootInjections.mockResolvedValueOnce([{ kind: 'script-src', placement: 'head', src: 'plugins/??rebuilt' }])
+    await expect(handler({ senderFrame: { url: 'dsh-app://app/' } })).resolves.toEqual({
+      injections: [{ kind: 'script-src', placement: 'head', src: 'plugins/??rebuilt' }],
+      streamBaseUrl: 'http://127.0.0.1:3080',
+    })
     expect(harness.windows[0]!.urls).toEqual(['dsh-app://app/'])
   })
 

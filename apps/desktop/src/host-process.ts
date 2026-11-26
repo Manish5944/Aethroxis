@@ -34,6 +34,11 @@ type DesktopHostEvent = ReadyEvent | FatalEvent | PlatformSessionEvent | { reado
   readonly activeTasks: boolean
   readonly scheduledTasks: boolean
   readonly error?: string
+} | {
+  readonly type: 'boot-injections'
+  readonly requestId: number
+  readonly injections?: readonly unknown[] | undefined
+  readonly error?: string
 }
 
 /** Correlated answer to one shell control request. */
@@ -85,6 +90,11 @@ function isDesktopHostEvent(message: unknown): message is DesktopHostEvent {
     case 'quit-inspection':
       return Number.isSafeInteger(candidate.requestId) && typeof candidate.activeTasks === 'boolean'
         && typeof candidate.scheduledTasks === 'boolean' && (candidate.error === undefined || typeof candidate.error === 'string')
+    case 'boot-injections':
+      return Number.isSafeInteger(candidate.requestId)
+        && (candidate.injections === undefined || Array.isArray(candidate.injections))
+        && (candidate.error === undefined || typeof candidate.error === 'string')
+        && (candidate.injections !== undefined || candidate.error !== undefined)
     default:
       return false
   }
@@ -257,13 +267,31 @@ export class DesktopHostProcess {
     return { activeTasks: response.activeTasks, scheduledTasks: response.scheduledTasks }
   }
 
+  /**
+   * Read the Host's current structured boot injections so page reloads observe live module graphs and preferences.
+   * @returns Fresh injection rows from the running Host.
+   */
+  async bootInjections(): Promise<readonly unknown[]> {
+    const response = await this.control({ type: 'boot-injections' }, 5_000, 'desktop boot: injection query timed out')
+    if (response.type !== 'boot-injections' || response.injections === undefined) {
+      throw new Error('desktop boot: Host answered with a different control response')
+    }
+    return response.injections
+  }
+
   private async control(
-    request: { readonly type: 'update-tasks'; readonly action: 'inspect' | 'lock' | 'unlock' } | { readonly type: 'quit-inspection' },
+    request:
+      | { readonly type: 'update-tasks'; readonly action: 'inspect' | 'lock' | 'unlock' }
+      | { readonly type: 'quit-inspection' }
+      | { readonly type: 'boot-injections' },
     deadlineMs: number, deadlineMessage: string,
   ): Promise<DesktopHostControlResponse> {
     const child = this.child
     if (child === undefined || !child.connected || this.failureReported || this.stopping) {
-      throw new Error(`${request.type === 'update-tasks' ? 'desktop update' : 'desktop quit'}: Host is unavailable`)
+      const scope = request.type === 'update-tasks'
+        ? 'desktop update'
+        : request.type === 'quit-inspection' ? 'desktop quit' : 'desktop boot'
+      throw new Error(`${scope}: Host is unavailable`)
     }
     const requestId = this.nextControlId++
     let timer: ReturnType<typeof setTimeout> | undefined
