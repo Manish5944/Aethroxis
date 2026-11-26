@@ -29,6 +29,11 @@ export type ManageModelsSectionProps =
 const EMPTY_CATALOG: ModelCatalogState = { value: null, status: 'idle', error: null }
 const noopSubscribe = () => () => {}
 
+interface ManagedModelEntry {
+  model: ModelCatalogModel
+  providerName: string
+}
+
 export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
   const [disabledIds, setDisabledIds] = useState<Set<string>>(() => loadDisabledModelIds())
   const [search, setSearch] = useState('')
@@ -37,14 +42,14 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
     catalog ? () => catalog.getSnapshot() : () => EMPTY_CATALOG,
   )
 
-  const allModels = useMemo<readonly ModelCatalogModel[]>(() => {
-    const byId = new Map<string, ModelCatalogModel>()
+  const allModels = useMemo<readonly ManagedModelEntry[]>(() => {
+    const byId = new Map<string, ManagedModelEntry>()
     for (const group of catalogState.value?.groups ?? []) {
       for (const model of group.models) {
-        if (!byId.has(model.id)) byId.set(model.id, model)
+        if (!byId.has(model.id)) byId.set(model.id, { model, providerName: group.name })
       }
     }
-    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name))
+    return [...byId.values()].sort((a, b) => a.model.name.localeCompare(b.model.name))
   }, [catalogState.value])
 
   const toggleModel = (id: string, enabled: boolean) => {
@@ -54,7 +59,7 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
         next.delete(id)
       } else {
         // Keep at least one model enabled
-        const currentlyEnabled = allModels.filter(m => !next.has(m.id)).length
+        const currentlyEnabled = allModels.filter(entry => !next.has(entry.model.id)).length
         if (currentlyEnabled <= 1) return prev
         next.add(id)
       }
@@ -78,12 +83,14 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
   const filteredModels = useMemo(() => {
     const q = search.trim().toLowerCase()
     if (!q) return allModels
-    return allModels.filter(m =>
-      m.name.toLowerCase().includes(q) || m.id.toLowerCase().includes(q),
+    return allModels.filter(entry =>
+      entry.model.name.toLowerCase().includes(q)
+      || entry.model.id.toLowerCase().includes(q)
+      || entry.providerName.toLowerCase().includes(q),
     )
   }, [allModels, search])
 
-  const enabledCount = allModels.filter(m => !disabledIds.has(m.id)).length
+  const enabledCount = allModels.filter(entry => !disabledIds.has(entry.model.id)).length
 
   return (
     <div className={styles.section}>
@@ -132,7 +139,7 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
         {filteredModels.length === 0 ? (
           <div className={styles.emptyState}>{t('search.empty')}</div>
         ) : (
-          filteredModels.map((model) => {
+          filteredModels.map(({ model, providerName }) => {
             const isEnabled = !disabledIds.has(model.id)
             return (
               <div key={model.id} className={styles.modelCard}>
@@ -143,7 +150,7 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
                       <span className={styles.reasoningBadge}>Reasoning</span>
                     )}
                   </div>
-                  <span className={styles.modelId}>{model.id}</span>
+                  <span className={styles.modelId}>{`${providerName} · ${model.id}`}</span>
                 </div>
                 <div className={styles.modelToggle}>
                   <Switch

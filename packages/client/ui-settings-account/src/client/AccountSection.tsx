@@ -171,7 +171,8 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
    * @returns the Platform anchor.
    */
   const platformLink = (label: string, className: string | undefined) => (
-    <a className={className} href={blockDeepSeekLinks ? '#usage' : state?.links.usageUrl ?? '#'} aria-disabled={state === undefined}
+    <a className={className} href={blockDeepSeekLinks ? '#usage' : state?.links.usageUrl ?? '#'}
+      aria-disabled={blockDeepSeekLinks ? undefined : state === undefined}
       target={blockDeepSeekLinks ? undefined : '_blank'} rel={blockDeepSeekLinks ? undefined : 'noreferrer'} onClick={openUsage}>{label}</a>
   )
   const status = failed || streamFailed || attempt?.phase === 'failed' ? t('failed')
@@ -204,10 +205,10 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
             <span className={css.status} role="status">{status}</span>
           </div>
         </div>
-        {signedIn && (
+        {(signedIn || blockDeepSeekLinks) && (
           <a
             className={css.accountInfo}
-            href={blockDeepSeekLinks ? '#account-info' : state.links.usageUrl ? new URL('/', state.links.usageUrl).href : '#'}
+            href={blockDeepSeekLinks ? '#account-info' : state?.links.usageUrl ? new URL('/', state.links.usageUrl).href : '#'}
             target={blockDeepSeekLinks ? undefined : '_blank'}
             rel={blockDeepSeekLinks ? undefined : 'noopener noreferrer'}
             onClick={(event) => {
@@ -217,7 +218,8 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
               }
             }}
           >
-            {t('accountInfo')}<IconRightUpOutlineRegular size={12} />
+            {t('accountInfo')}
+            {!blockDeepSeekLinks && <IconRightUpOutlineRegular size={12} />}
           </a>
         )}
       </div>
@@ -233,17 +235,15 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
       <div className={css.balanceCard}>
         <div className={css.row}>
           <span>{t('balance')}</span>
-          {localWallet.balanceInr > 0
+          {blockDeepSeekLinks || localWallet.balanceInr > 0
             ? <span className={css.amount}>{formatBalance(localWallet.balanceInr.toFixed(2), '₹')}</span>
             : signedIn && wallets !== undefined && wallets.length > 0
               ? <span className={css.amount}>{wallets.map(wallet => <span key={wallet.currency}>
                 {formatBalance(wallet.balance, wallet.currency === 'USD' ? '$' : '₹')}
               </span>)}</span>
-              : blockDeepSeekLinks
-                ? <span className={css.amount}>{formatBalance(localWallet.balanceInr.toFixed(2), '₹')}</span>
-                : !signedIn || details?.balance === undefined
-                  ? <span className={css.unavailable}>{t(!signedIn ? 'balanceSignedOut' : 'loading')}</span>
-                  : platformLink(t('balanceUnavailable'), css.unavailableLink)}
+              : !signedIn || details?.balance === undefined
+                ? <span className={css.unavailable}>{t(!signedIn ? 'balanceSignedOut' : 'loading')}</span>
+                : platformLink(t('balanceUnavailable'), css.unavailableLink)}
         </div>
         {signedIn && showBonusRow && <>
           <div className={css.divider} />
@@ -267,13 +267,14 @@ export function AccountSection({ t, useAccount, useTheme, start, cancel, openPla
           <span className={css.secondary}>{t('more')}</span>
           <div className={css.links}>
             {platformLink(t('usage'), css.linkButton)}
-            <a className={`${css.linkButton} ${css.primary}`} href={blockDeepSeekLinks ? '#top-up' : state?.links.topUpUrl ?? '#'} aria-disabled={state === undefined}
+            <a className={`${css.linkButton} ${css.primary}`} href={blockDeepSeekLinks ? '#top-up' : state?.links.topUpUrl ?? '#'}
+              aria-disabled={blockDeepSeekLinks ? undefined : state === undefined}
               target={blockDeepSeekLinks ? undefined : '_blank'} rel={blockDeepSeekLinks ? undefined : 'noreferrer'}
               onClick={openTopUp}>{t('topUp')}</a>
           </div>
         </div>
       </div>
-      <TopUpQrModal open={topUpOpen} onClose={() => { setTopUpOpen(false) }} t={t} />
+      <TopUpQrModal open={topUpOpen} currentBalanceInr={localWallet.balanceInr} onClose={() => { setTopUpOpen(false) }} t={t} />
       <UsageModal
         open={usageOpen}
         onClose={() => { setUsageOpen(false) }}

@@ -137,7 +137,26 @@
       config:
         providers:
           anthropic:
+            displayName: Anthropic
             apiKeyEnv: ANTHROPIC_API_KEY
+            models:
+              - id: claude-opus-5-5
+              - id: claude-sonnet-5-5
+              - id: claude-opus-4-8
+              - id: claude-sonnet-4-6
+              - id: claude-opus-4-6
+              - id: claude-haiku-5-5
+          openai:
+            displayName: OpenAI
+            apiKeyEnv: OPENAI_API_KEY
+            models:
+              - id: gpt-6.1-sol
+              - id: gpt-6-sol
+              - id: gpt-6-astra
+              - id: gpt-5.5
+              - id: gpt-5.4
+              - id: gpt-5.3-codex
+              - id: o3
 
     - id: session-persistence-jsonl
       name: '@deepseek-ai/dsh-session-persistence-jsonl'

@@ -259,6 +259,16 @@ export function loadSavedUpiName(): string {
   }
 }
 
+/** Save merchant display name to localStorage. */
+export function saveUpiName(name: string): void {
+  try {
+    const trimmed = name.trim()
+    if (trimmed) globalThis.localStorage.setItem(UPI_NAME_KEY, trimmed)
+  } catch {
+    // Ignore storage errors in restricted environments.
+  }
+}
+
 /** Read local INR wallet balance and recharge history. */
 export function loadLocalWallet(): LocalWalletState {
   try {
