@@ -1,226 +1,195 @@
-/**
- * Interactive platform selector, OS auto-detection, theme toggle, and clipboard helpers
- * for the Aethroxis cross-platform download website.
- */
-
-const OS_ICONS = {
-  windows: `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.2L21 2.8V11.5H11.5V4.2ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.2L11.5 19.8V12.5Z"/></svg>`,
-  macos: `<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M16.52 12.74c-.02-2.25 1.84-3.33 1.92-3.38-1.05-1.53-2.68-1.74-3.25-1.77-1.37-.14-2.7.82-3.4.82-.71 0-1.79-.8-2.95-.78-1.5.02-2.9.88-3.67 2.23-1.58 2.74-.4 6.79 1.12 8.99.75 1.09 1.63 2.31 2.79 2.26 1.13-.04 1.56-.72 2.92-.72s1.75.72 2.93.7c1.21-.02 1.98-1.1 2.71-2.19.87-1.26 1.22-2.49 1.24-2.55-.03-.01-2.34-.9-2.36-3.41zM14.29 6.13c.61-.75 1.03-1.79.91-2.83-.89.04-1.99.6-2.62 1.34-.56.65-1.06 1.72-.93 2.73 1 .08 2.02-.5 2.64-1.24z"/></svg>`,
-  linux: `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M7 20c0-3.5 2.2-6 5-6s5 2.5 5 6"/><circle cx="10.5" cy="7.5" r="0.6" fill="currentColor"/><circle cx="13.5" cy="7.5" r="0.6" fill="currentColor"/></svg>`,
+const OS_SVG = {
+  windows: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.2L21 2.8V11.5H11.5V4.2ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.2L11.5 19.8V12.5Z"/></svg>',
+  macos: '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M16.37 12.64c-.02-2.16 1.76-3.2 1.84-3.25-1-1.46-2.56-1.66-3.11-1.69-1.31-.14-2.58.78-3.25.78-.68 0-1.7-.76-2.8-.74-1.43.02-2.76.84-3.49 2.11-1.5 2.6-.38 6.44 1.07 8.54.71 1.03 1.56 2.18 2.67 2.14 1.08-.04 1.49-.7 2.79-.7 1.3 0 1.67.7 2.8.67 1.16-.02 1.89-1.05 2.59-2.08.82-1.2 1.15-2.36 1.17-2.42-.03-.01-2.25-.86-2.28-3.36zM14.23 6.32c.59-.72.99-1.72.88-2.72-.85.04-1.88.57-2.49 1.28-.54.63-1.02 1.65-.89 2.63.95.07 1.92-.48 2.5-1.19z"/></svg>',
+  linux: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><polyline points="8 10 11 13 8 16"/><line x1="13" y1="16" x2="17" y2="16"/></svg>',
 }
 
-const CHECK_ICON = `<svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor"><path fill-rule="evenodd" d="M16.704 5.29a1 1 0 0 1 .006 1.414l-7.25 7.3a1 1 0 0 1-1.42 0l-3.75-3.75a1 1 0 1 1 1.414-1.414L8.75 11.88l6.543-6.584a1 1 0 0 1 1.41-.006z" clip-rule="evenodd"/></svg>`
+let toastTimer = null
+let activeCatalog = {}
+let selectedMacArch = 'arm64'
 
-const PLATFORMS = {
-  windows: {
-    name: 'Windows',
-    heroLabel: 'Download for Windows (x64)',
-    heroMeta: 'Installer: Aethroxis Setup (.exe · NSIS)',
-    title: 'Aethroxis for Windows',
-    subtitle: 'Windows 10 & 11 (64-bit) · User-level NSIS Installer (.exe)',
-    shellName: 'PowerShell (Windows)',
-    downloadText: 'Download Windows Installer (.exe)',
-    note: 'Installs per-user without admin UAC elevation; supports tray & differential auto-updates.',
-    arches: [
-      {
-        id: 'win-x64',
-        label: 'x64 Installer (.exe)',
-        command: `# Package & launch Windows Desktop from source:\npnpm run build\npnpm --filter @deepseek-ai/dsh-desktop run package:win:x64:unsigned\n\n# Or run immediately on this machine:\npnpm run dev:desktop`,
-      },
-      {
-        id: 'win-cli',
-        label: 'CLI / Web Mode',
-        command: `# Run the web workspace locally in your browser:\npnpm run dev:web\n\n# Or execute a headless task via CLI:\npnpm dsh --profile headless "Inspect repository"`,
-      },
-    ],
-    features: [
-      'No Administrator prompt (per-user AppData installation)',
-      'Native Windows custom caption titlebar & system tray',
-      'Bundled primary runtime with Node & pnpm isolation',
-    ],
-  },
-  macos: {
-    name: 'macOS',
-    heroLabel: 'Download for macOS',
-    heroMeta: 'Disk Image: Aethroxis (.dmg · Apple Silicon & Intel)',
-    title: 'Aethroxis for macOS',
-    subtitle: 'macOS 13 Ventura or newer · Universal / Apple Silicon & Intel (.dmg)',
-    shellName: 'Zsh / Terminal (macOS)',
-    downloadText: 'Download macOS Disk Image (.dmg)',
-    note: 'Includes hardened runtime entitlements, ULMO disk image compression, and vibrant sidebar.',
-    arches: [
-      {
-        id: 'mac-arm64',
-        label: 'Apple Silicon (arm64 · .dmg)',
-        command: `# Build Apple Silicon (M1–M4) .dmg package:\npnpm run build\npnpm --filter @deepseek-ai/dsh-desktop run package:mac:arm64:unsigned\n\n# Or launch development app directly:\npnpm run dev:desktop`,
-      },
-      {
-        id: 'mac-x64',
-        label: 'Intel (x64 · .dmg)',
-        command: `# Build Intel Mac (x64) .dmg package:\npnpm run build\npnpm --filter @deepseek-ai/dsh-desktop run package:mac:x64:unsigned\n\n# Or launch development app directly:\npnpm run dev:desktop`,
-      },
-    ],
-    features: [
-      'Apple Silicon (M1/M2/M3/M4) native & Intel x64 support',
-      'Translucent macOS vibrancy sidebar with hiddenInset traffic lights',
-      'Native Cmd shortcuts & Sparkle-compatible update feed',
-    ],
-  },
-  linux: {
-    name: 'Linux',
-    heroLabel: 'Download for Linux (.AppImage)',
-    heroMeta: 'Portable Binary: Aethroxis (.AppImage · x64)',
-    title: 'Aethroxis for Linux',
-    subtitle: 'Ubuntu 22.04+, Debian, Fedora, Arch · Portable AppImage',
-    shellName: 'Bash (Linux)',
-    downloadText: 'Download Linux AppImage',
-    note: 'Mark executable once with chmod +x and run cleanly with Landlock/bubblewrap sandbox support.',
-    arches: [
-      {
-        id: 'linux-appimage',
-        label: 'x64 AppImage',
-        command: `# Run downloaded AppImage:\nchmod +x deepseek-harness-0.2.1-rc.2-linux-x64.AppImage\n./deepseek-harness-0.2.1-rc.2-linux-x64.AppImage\n\n# Or launch Web / Desktop directly from source:\npnpm run dev:desktop`,
-      },
-      {
-        id: 'linux-web',
-        label: 'Headless / Web UI',
-        command: `# Start local Web server on Linux (port 3080):\npnpm run dev:web\n\n# Or run CLI directly:\npnpm dsh --profile headless "Run test suite"`,
-      },
-    ],
-    features: [
-      'Zero root install required — portable single-file AppImage',
-      'X11 & Wayland Electron desktop shell compatibility',
-      'Native Linux Landlock process confinement for agent shell tools',
-    ],
-  },
+function showToast(message) {
+  const el = document.getElementById('toast')
+  if (!el) return
+  el.textContent = message
+  el.classList.add('visible')
+  if (toastTimer) clearTimeout(toastTimer)
+  toastTimer = setTimeout(() => {
+    el.classList.remove('visible')
+  }, 2600)
 }
-
-let activeOs = detectUserOs()
-let activeArchIndex = 0
 
 function detectUserOs() {
-  const ua = `${navigator.userAgentData?.platform ?? ''} ${navigator.platform ?? ''} ${navigator.userAgent ?? ''}`.toLowerCase()
-  if (ua.includes('mac') || ua.includes('darwin')) return 'macos'
-  if (ua.includes('linux') && !ua.includes('android')) return 'linux'
+  const uaData = 'userAgentData' in navigator ? navigator.userAgentData : null
+  const hint = `${uaData?.platform ?? ''} ${navigator.platform ?? ''} ${navigator.userAgent ?? ''}`.toLowerCase()
+  if (hint.includes('mac') || hint.includes('darwin')) return 'macos'
+  if (hint.includes('linux') || hint.includes('x11')) return 'linux'
   return 'windows'
 }
 
-function showToast(message) {
-  const toast = document.getElementById('toast')
-  if (!toast) return
-  toast.textContent = message
-  toast.classList.add('visible')
-  clearTimeout(showToast.timer)
-  showToast.timer = setTimeout(() => toast.classList.remove('visible'), 2000)
-}
-
-function copyText(text, notice) {
-  if (!navigator.clipboard) {
-    showToast('Clipboard unavailable in this browser context')
-    return
-  }
-  navigator.clipboard.writeText(text).then(
-    () => showToast(notice ?? 'Copied to clipboard'),
-    () => showToast('Could not copy to clipboard'),
-  )
-}
-
-function renderPlatform(osKey, archIndex = 0) {
-  const spec = PLATFORMS[osKey]
-  activeOs = osKey
-  activeArchIndex = Math.min(archIndex, spec.arches.length - 1)
-  const arch = spec.arches[activeArchIndex]
-
-  document.querySelectorAll('.os-tab').forEach((tab) => {
-    const isActive = tab.dataset.os === osKey
-    tab.classList.toggle('active', isActive)
-    tab.setAttribute('aria-selected', String(isActive))
-  })
-
-  document.getElementById('panel-os-icon').innerHTML = OS_ICONS[osKey]
-  document.getElementById('panel-os-title').textContent = spec.title
-  document.getElementById('panel-os-subtitle').textContent = spec.subtitle
-  document.getElementById('panel-download-text').textContent = spec.downloadText
-  document.getElementById('terminal-shell-name').textContent = spec.shellName
-  document.getElementById('terminal-command-code').textContent = arch.command
-  document.getElementById('terminal-note-text').textContent = spec.note
-
-  const archContainer = document.getElementById('panel-arch-pills')
-  archContainer.innerHTML = ''
-  spec.arches.forEach((item, index) => {
-    const btn = document.createElement('button')
-    btn.type = 'button'
-    btn.className = `arch-pill${index === activeArchIndex ? ' active' : ''}`
-    btn.textContent = item.label
-    btn.addEventListener('click', () => renderPlatform(osKey, index))
-    archContainer.append(btn)
-  })
-
-  const checklist = document.getElementById('panel-checklist')
-  checklist.innerHTML = spec.features
-    .map(feature => `<li>${CHECK_ICON}<span>${feature}</span></li>`)
-    .join('')
-}
-
-function initHeroCta() {
-  const detected = PLATFORMS[activeOs]
-  document.getElementById('hero-os-icon').innerHTML = OS_ICONS[activeOs]
-  document.getElementById('hero-download-label').textContent = detected.heroLabel
-  document.getElementById('hero-package-detail').textContent = detected.heroMeta
-}
-
-function initTheme() {
-  const saved = localStorage.getItem('aethroxis-site-theme')
-  const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
-  const initial = saved ?? (prefersDark ? 'dark' : 'light')
-  applyTheme(initial)
-
-  document.getElementById('theme-toggle')?.addEventListener('click', () => {
-    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
-    applyTheme(next)
-    localStorage.setItem('aethroxis-site-theme', next)
-  })
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return ''
+  if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme
-  const icon = document.getElementById('theme-icon')
-  if (!icon) return
-  icon.innerHTML = theme === 'dark'
-    ? '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>'
-    : '<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>'
+  try {
+    localStorage.setItem('aethroxis-site-theme', theme)
+  } catch { /* ignore */ }
 }
 
-function initEvents() {
-  document.querySelectorAll('.os-tab').forEach((tab) => {
-    tab.addEventListener('click', () => renderPlatform(tab.dataset.os, 0))
+function initTheme() {
+  let saved = null
+  try {
+    saved = localStorage.getItem('aethroxis-site-theme')
+  } catch { /* ignore */ }
+  const preferred = saved ?? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+  applyTheme(preferred)
+
+  document.getElementById('theme-toggle')?.addEventListener('click', () => {
+    const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'
+    applyTheme(next)
+  })
+}
+
+function wireDownloadLink(anchor, item, fallbackLabel) {
+  if (!anchor) return
+  if (!item) {
+    anchor.removeAttribute('download')
+    anchor.href = '#platforms'
+    if (fallbackLabel) {
+      const span = anchor.querySelector('span')
+      if (span) span.textContent = fallbackLabel
+    }
+    return
+  }
+  anchor.href = item.url
+  anchor.setAttribute('download', item.filename)
+  anchor.onclick = () => {
+    showToast(`Downloading ${item.filename}...`)
+  }
+}
+
+function wireChecksumButton(button, item) {
+  if (!button) return
+  if (!item) {
+    button.disabled = true
+    button.textContent = 'Unavailable'
+    return
+  }
+  button.disabled = false
+  button.textContent = `SHA-256: ${item.sha256.slice(0, 8)}…`
+  button.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(item.sha256)
+      showToast(`Copied SHA-256 for ${item.filename}`)
+    } catch {
+      showToast(item.sha256)
+    }
+  }
+}
+
+function renderCatalog() {
+  const userOs = detectUserOs()
+  const winItem = activeCatalog['win-x64'] ?? null
+  const macItem = activeCatalog[`mac-${selectedMacArch}`] ?? activeCatalog['mac-arm64'] ?? activeCatalog['mac-x64'] ?? null
+  const linuxItem = activeCatalog['linux-x64'] ?? null
+
+  // Windows card
+  wireDownloadLink(document.getElementById('dl-win'), winItem)
+  const dlWinLabel = document.querySelector('#dl-win span')
+  if (dlWinLabel && winItem) dlWinLabel.textContent = `Download Installer (${winItem.ext})`
+  const metaWin = document.getElementById('meta-win')
+  if (metaWin) metaWin.textContent = winItem ? `${winItem.filename} · ${formatBytes(winItem.size)}` : 'Run npm build to generate .exe'
+  wireChecksumButton(document.getElementById('sha-win'), winItem)
+
+  // macOS card
+  wireDownloadLink(document.getElementById('dl-mac'), macItem)
+  const dlMacLabel = document.getElementById('dl-mac-label')
+  if (dlMacLabel && macItem) {
+    dlMacLabel.textContent = macItem.kind === 'native-installer'
+      ? `Download macOS (${macItem.ext})`
+      : `Download macOS Setup (${macItem.ext})`
+  }
+  const metaMac = document.getElementById('meta-mac')
+  if (metaMac) metaMac.textContent = macItem ? `${macItem.filename} · ${formatBytes(macItem.size)}` : 'Unavailable'
+  wireChecksumButton(document.getElementById('sha-mac'), macItem)
+
+  // Linux card
+  wireDownloadLink(document.getElementById('dl-linux'), linuxItem)
+  const dlLinuxLabel = document.getElementById('dl-linux-label')
+  if (dlLinuxLabel && linuxItem) {
+    dlLinuxLabel.textContent = linuxItem.kind === 'native-installer'
+      ? `Download AppImage (${linuxItem.ext})`
+      : `Download Linux Bundle (${linuxItem.ext})`
+  }
+  const metaLinux = document.getElementById('meta-linux')
+  if (metaLinux) metaLinux.textContent = linuxItem ? `${linuxItem.filename} · ${formatBytes(linuxItem.size)}` : 'Unavailable'
+  wireChecksumButton(document.getElementById('sha-linux'), linuxItem)
+
+  // Highlight user's OS card
+  document.querySelectorAll('.os-card').forEach((card) => {
+    const isMatch = card.dataset.os === userOs
+    card.classList.toggle('recommended', isMatch)
+    const badge = card.querySelector('[data-badge-for]')
+    if (badge) badge.hidden = !isMatch
   })
 
-  document.getElementById('terminal-copy-btn')?.addEventListener('click', () => {
-    const text = document.getElementById('terminal-command-code')?.textContent ?? ''
-    copyText(text, 'Commands copied to clipboard')
-  })
+  // Primary Hero + Navbar Download CTAs
+  const primary = userOs === 'macos' ? macItem : userOs === 'linux' ? linuxItem : winItem
+  const osNames = {
+    windows: 'Download for Windows (x64)',
+    macos: `Download for macOS (${selectedMacArch})`,
+    linux: 'Download for Linux (x64)',
+  }
+  const heroIcon = document.getElementById('hero-os-icon')
+  if (heroIcon) heroIcon.innerHTML = OS_SVG[userOs]
+  const heroLabel = document.getElementById('hero-download-label')
+  if (heroLabel) heroLabel.textContent = osNames[userOs]
 
-  document.getElementById('copy-command-btn')?.addEventListener('click', () => {
-    const text = document.getElementById('terminal-command-code')?.textContent ?? ''
-    copyText(text, 'Install command copied')
-  })
+  const heroBtn = document.getElementById('hero-download-btn')
+  const navBtn = document.getElementById('nav-download-btn')
+  wireDownloadLink(heroBtn, primary)
+  wireDownloadLink(navBtn, primary)
 
-  document.querySelectorAll('[data-copy-target]').forEach((btn) => {
+  const heroFileName = document.getElementById('hero-file-name')
+  const heroFileSize = document.getElementById('hero-file-size')
+  if (heroFileName) {
+    heroFileName.innerHTML = primary ? `<code>${primary.filename}</code>` : '<code>No local artifact found</code>'
+  }
+  if (heroFileSize) {
+    heroFileSize.textContent = primary ? `${formatBytes(primary.size)} · Direct local download` : ''
+  }
+}
+
+async function loadInstallers() {
+  try {
+    const res = await fetch('/api/installers', { cache: 'no-store' })
+    if (!res.ok) throw new Error(`HTTP ${res.status}`)
+    const data = await res.json()
+    activeCatalog = data.installers ?? {}
+    const versionEl = document.getElementById('nav-version')
+    if (versionEl && data.version) versionEl.textContent = `v${data.version}`
+  } catch {
+    showToast('Could not load installer catalog from server.')
+  }
+  renderCatalog()
+}
+
+function initMacArchSwitch() {
+  document.querySelectorAll('[data-mac-arch]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const target = document.getElementById(btn.dataset.copyTarget)
-      if (target) copyText(target.textContent ?? '', 'Source build script copied')
-    })
-  })
-
-  document.querySelectorAll('.swatch[data-copy]').forEach((swatch) => {
-    swatch.addEventListener('click', () => {
-      copyText(swatch.dataset.copy, `Token ${swatch.dataset.copy} copied`)
+      selectedMacArch = btn.dataset.macArch ?? 'arm64'
+      document.querySelectorAll('[data-mac-arch]').forEach((b) => {
+        b.classList.toggle('active', b === btn)
+      })
+      renderCatalog()
     })
   })
 }
 
 initTheme()
-initHeroCta()
-renderPlatform(activeOs, 0)
-initEvents()
+initMacArchSwitch()
+loadInstallers()
