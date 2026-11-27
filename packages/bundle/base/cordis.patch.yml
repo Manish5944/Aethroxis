@@ -163,6 +163,17 @@
               - id: gpt-5.4
               - id: gpt-5.3-codex
               - id: o3
+          zai:
+            displayName: Z.ai
+            apiKeyEnv: ZAI_API_KEY
+            models:
+              - id: glm-5.3
+              - id: glm-5.3-highspeed
+              - id: glm-5.3-flash
+              - id: glm-5.2
+              - id: glm-5.2-highspeed
+              - id: glm-5-turbo
+              - id: glm-4.7
 
     - id: session-persistence-jsonl
       name: '@deepseek-ai/dsh-session-persistence-jsonl'
