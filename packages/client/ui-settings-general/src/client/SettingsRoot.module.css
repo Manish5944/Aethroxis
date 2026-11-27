@@ -428,6 +428,10 @@
   min-height: 32px;
 }
 
+.mainContentHeader:has(.mainContentActions:empty) {
+  display: none;
+}
+
 .mainContentActions {
   display: flex;
   align-items: center;
