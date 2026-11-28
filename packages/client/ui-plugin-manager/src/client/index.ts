@@ -122,6 +122,28 @@ export function apply(ctx: ClientContext): void {
       store,
       inject: () => ({
         ...face,
+        platformIntegrations: (() => {
+          const r = ctx.remote.platformIntegrations
+          if (r === undefined || typeof r.getState !== 'function') return undefined
+          const unwrap = <T>(
+            res: { readonly ok: true; readonly value: T }
+              | { readonly ok: false; readonly error: { readonly message: string } },
+          ): T => {
+            if (!res.ok) throw new Error(res.error.message)
+            return res.value
+          }
+          return {
+            getState: async () => unwrap(await r.getState()),
+            syncPlatformState: async (input: import('../shared/platform-integrations-types.ts').SyncPlatformStateInput) =>
+              unwrap(await r.syncPlatformState(input)),
+            removePlatform: async (platformId: string) => unwrap(await r.removePlatform(platformId)),
+            saveCustomMcp: async (server: import('../shared/platform-integrations-types.ts').CustomMcpServerConfig) =>
+              unwrap(await r.saveCustomMcp(server)),
+            toggleCustomMcp: async (id: string, enabled: boolean) => unwrap(await r.toggleCustomMcp(id, enabled)),
+            deleteCustomMcp: async (id: string) => unwrap(await r.deleteCustomMcp(id)),
+            testPlatformConnection: async (platformId: string) => unwrap(await r.testPlatformConnection(platformId)),
+          }
+        })(),
         selectPanel: (id: MainPanelId | null) => { ctx.layout.selectPanel(id) },
         startSession: (options?: { prompt?: unknown; clearPreviousDraft?: boolean }) => {
           const uiWorkspace = ctx.get('uiWorkspace') as {

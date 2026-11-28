@@ -2992,9 +2992,10 @@ export function resolvePlatformStarterPrompt(platform: PlatformCatalogItem): str
 /**
  * Creates an inline platform reference draft with authentic icon and starter prompt.
  * @param platform - catalog platform definition.
+ * @param customPrompt - optional starter prompt override selected by the user.
  * @returns draft snapshot object with text and rich platform reference chip.
  */
-export function createPlatformDraft(platform: PlatformCatalogItem): {
+export function createPlatformDraft(platform: PlatformCatalogItem, customPrompt?: string): {
   text: string
   references: Array<{
     source: string
@@ -3007,7 +3008,8 @@ export function createPlatformDraft(platform: PlatformCatalogItem): {
     clipboardText: string
   }>
 } {
-  const starterPrompt = resolvePlatformStarterPrompt(platform)
+  const trimmed = customPrompt?.trim()
+  const starterPrompt = trimmed && trimmed.length > 0 ? trimmed : resolvePlatformStarterPrompt(platform)
   const clipboardText = `@${platform.name}`
   const text = `${clipboardText} ${starterPrompt}`
   return {

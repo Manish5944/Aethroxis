@@ -330,6 +330,8 @@ export interface PluginManagerFace {
    * @param options - session content and draft initialization options.
    */
   startSession?: ((options?: { prompt?: unknown; clearPreviousDraft?: boolean }) => void) | undefined
+  /** Optional Host bridge for persistent platform credentials, skills, and MCP servers. */
+  platformIntegrations?: import('./platform-integrations-bridge.ts').PlatformIntegrationsFace | undefined
   /** Resolve local package text in the current Client locale at render time. */
   resolveText: (text: LocalizedText) => string
   /** Resolve a configuration form by the Host entry id. */

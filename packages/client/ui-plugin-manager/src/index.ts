@@ -4,6 +4,19 @@ import type { Context } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
 import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import { PlatformIntegrationsService } from './platform-integrations-service.ts'
+
+export { PlatformIntegrationsService } from './platform-integrations-service.ts'
+export type {
+  CustomMcpServerConfig,
+  McpLiveStatus,
+  PlatformConnectionTestResult,
+  PlatformIntegrationsSnapshot,
+  RedactedCustomMcpState,
+  RedactedPlatformState,
+  StoredPlatformCredential,
+  SyncPlatformStateInput,
+} from './shared/platform-integrations-types.ts'
 
 declare module '@deepseek-ai/cordis' {
   interface Context {
@@ -35,6 +48,7 @@ export default class PluginRegistryProbe extends TypertRemoteService {
 
   constructor(ctx: Context, private readonly config: Config) {
     super(ctx, 'pluginRegistryProbe')
+    ctx.plugin(PlatformIntegrationsService)
     ctx.effect(() => async () => {
       this.lifetime.abort()
       await this.pending

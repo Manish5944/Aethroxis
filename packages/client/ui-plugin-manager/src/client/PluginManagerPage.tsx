@@ -57,6 +57,11 @@ import {
 import { CustomMcpModal } from './CustomMcpModal.tsx'
 import { ConnectPlatformModal } from './ConnectPlatformModal.tsx'
 import { PlatformDetail } from './PlatformDetail.tsx'
+import type {
+  PlatformIntegrationsSnapshot,
+  RedactedPlatformState,
+  SyncPlatformStateInput,
+} from '../shared/platform-integrations-types.ts'
 import {
   loadPlatformCredentials,
   removePlatformCredential,
@@ -1686,20 +1691,69 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     }))
   }
 
+  const [hostPlatformStates, setHostPlatformStates] = useState<Readonly<Record<string, RedactedPlatformState>>>({})
+  const hostIntegrations = props.platformIntegrations
+
+  const applyHostSnapshot = (snap: PlatformIntegrationsSnapshot): void => {
+    const map: Record<string, RedactedPlatformState> = {}
+    const hostInstalled: string[] = []
+    const hostDisabled: string[] = []
+    for (const p of snap.platforms) {
+      map[p.platformId] = p
+      if (p.installed) {
+        hostInstalled.push(p.platformId)
+        if (!p.enabled) hostDisabled.push(p.platformId)
+      }
+    }
+    setHostPlatformStates(map)
+    if (hostInstalled.length > 0) {
+      setInstalledPlatformIds((prev) => {
+        const merged = [...new Set([...prev, ...hostInstalled])]
+        try { localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(merged)) } catch { /* ignore */ }
+        return merged
+      })
+      setDisabledPlatformIds((prev) => {
+        const next = prev.filter(id => !(id in map))
+        for (const id of hostDisabled) {
+          if (!next.includes(id)) next.push(id)
+        }
+        try { localStorage.setItem('dsh_disabled_platform_ids', JSON.stringify(next)) } catch { /* ignore */ }
+        return next
+      })
+    }
+    if (snap.customMcps.length > 0) {
+      setCustomMcpServers(snap.customMcps.map(m => m.config))
+    }
+  }
+
+  const syncPlatformToHost = (input: SyncPlatformStateInput): void => {
+    if (!hostIntegrations) return
+    void hostIntegrations.syncPlatformState(input).then(applyHostSnapshot).catch(() => undefined)
+  }
+
   const handleSaveCustomMcp = (newServer: CustomMcpServerConfig): void => {
     const updated = saveCustomMcpServer(newServer)
     setCustomMcpServers(updated)
     setMcpToast(t('mcpServerAddedToast', { name: newServer.serverName }))
+    if (hostIntegrations) {
+      void hostIntegrations.saveCustomMcp(newServer).then(applyHostSnapshot).catch(() => undefined)
+    }
   }
 
   const handleDeleteCustomMcp = (id: string): void => {
     const updated = deleteCustomMcpServer(id)
     setCustomMcpServers(updated)
+    if (hostIntegrations) {
+      void hostIntegrations.deleteCustomMcp(id).then(applyHostSnapshot).catch(() => undefined)
+    }
   }
 
   const handleToggleCustomMcp = (id: string, enabled: boolean): void => {
     const updated = toggleCustomMcpServer(id, enabled)
     setCustomMcpServers(updated)
+    if (hostIntegrations) {
+      void hostIntegrations.toggleCustomMcp(id, enabled).then(applyHostSnapshot).catch(() => undefined)
+    }
   }
 
   const showsMoreList = onInstalled && showsCards && (view.kind === 'more' || detailFromMore)
@@ -1779,6 +1833,11 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       try {
         localStorage.setItem('dsh_disabled_platform_ids', JSON.stringify(next))
       } catch { /* ignore */ }
+      syncPlatformToHost({
+        platformId,
+        installed: installedPlatformIds.includes(platformId) || platformCredentials[platformId] !== undefined,
+        enabled: !shouldBeDisabled,
+      })
       return next
     })
   }
@@ -1801,10 +1860,57 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           const { [platformId]: _, ...remaining } = curr
           return remaining
         })
+        if (hostIntegrations) {
+          void hostIntegrations.removePlatform(platformId).then(applyHostSnapshot).catch(() => undefined)
+        }
+      } else {
+        const existingCred = platformCredentials[platformId]
+        syncPlatformToHost({
+          platformId,
+          installed: true,
+          enabled: !disabledPlatformIds.includes(platformId),
+          ...(existingCred ? {
+            credential: {
+              apiKey: existingCred.apiKey,
+              secondaryKey: existingCred.secondaryKey,
+              fields: existingCred.fields ?? {},
+            },
+          } : {}),
+        })
       }
       return next
     })
   }
+
+  useEffect(() => {
+    if (!hostIntegrations) return
+    let active = true
+    void hostIntegrations.getState().then(async (snap) => {
+      if (!active) return
+      applyHostSnapshot(snap)
+      const known = new Set(snap.platforms.map(p => p.platformId))
+      for (const id of installedPlatformIds) {
+        if (known.has(id)) continue
+        const cred = platformCredentials[id]
+        const nextSnap = await hostIntegrations.syncPlatformState({
+          platformId: id,
+          installed: true,
+          enabled: !disabledPlatformIds.includes(id),
+          ...(cred ? {
+            credential: {
+              apiKey: cred.apiKey,
+              secondaryKey: cred.secondaryKey,
+              fields: cred.fields ?? {},
+            },
+          } : {}),
+        }).catch(() => null)
+        if (active && nextSnap !== null) {
+          applyHostSnapshot(nextSnap)
+        }
+      }
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [hostIntegrations])
 
   const installedPlatforms = installedPlatformIds
     .map(id => PLATFORMS_CATALOG.find(p => p.id === id))
@@ -1902,8 +2008,8 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     }
   }, [openMenuId])
 
-  const handleLaunchPlatform = (item: PlatformCatalogItem): void => {
-    const draft = createPlatformDraft(item)
+  const handleLaunchPlatform = (item: PlatformCatalogItem, customPrompt?: string): void => {
+    const draft = createPlatformDraft(item, customPrompt)
     if (typeof props.startSession === 'function') {
       props.startSession({ prompt: draft, clearPreviousDraft: true })
       return
@@ -1954,24 +2060,14 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         key={item.id}
         className={css.platformCard}
         onClick={() => {
-          if (isInstalled) {
-            setView({ kind: 'platform', id: item.id, from: 'public' })
-          } else {
-            toggleInstallPlatform(item.id)
-            setMcpToast(t('platformConnectionSuccess'))
-          }
+          setView({ kind: 'platform', id: item.id, from: 'public' })
         }}
         role="button"
         tabIndex={0}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') {
             e.preventDefault()
-            if (isInstalled) {
-              setView({ kind: 'platform', id: item.id, from: 'public' })
-            } else {
-              toggleInstallPlatform(item.id)
-              setMcpToast(t('platformConnectionSuccess'))
-            }
+            setView({ kind: 'platform', id: item.id, from: 'public' })
           }
         }}
         title={item.name}
@@ -2438,6 +2534,8 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
             platform={openPlatform}
             credential={platformCredentials[openPlatform.id] ?? null}
             isEnabled={!disabledPlatformIds.includes(openPlatform.id)}
+            isInstalled={installedPlatformIds.includes(openPlatform.id)}
+            liveState={hostPlatformStates[openPlatform.id]}
             t={t}
             onBack={() => {
               if ('from' in view && view.from === 'settings') {
@@ -2448,18 +2546,42 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
             onToggleEnabled={(enabled) => {
               togglePlatformEnabled(openPlatform.id, enabled)
             }}
-            onSettings={() => {
+            onToggleMcp={(mcpEnabled) => {
+              syncPlatformToHost({
+                platformId: openPlatform.id,
+                installed: true,
+                enabled: !disabledPlatformIds.includes(openPlatform.id),
+                mcpEnabled,
+              })
+            }}
+            onOpenSettings={() => {
               setConnectModalPlatform(openPlatform)
             }}
-            onReconfigureCredentials={() => {
-              setConnectModalPlatform(openPlatform)
+            onInstall={() => {
+              if (!installedPlatformIds.includes(openPlatform.id)) {
+                toggleInstallPlatform(openPlatform.id)
+              }
+              setMcpToast(t('platformConnectionSuccess'))
             }}
-            onTryNow={() => {
-              handleLaunchPlatform(openPlatform)
+            onTryNow={(promptText) => {
+              handleLaunchPlatform(openPlatform, promptText)
             }}
-            onToast={(msg) => {
-              setMcpToast(msg)
+            onDisconnect={() => {
+              removePlatformCredential(openPlatform.id)
+              setPlatformCredentials((prev) => {
+                const { [openPlatform.id]: _, ...remaining } = prev
+                return remaining
+              })
+              if (hostIntegrations) {
+                syncPlatformToHost({
+                  platformId: openPlatform.id,
+                  installed: installedPlatformIds.includes(openPlatform.id),
+                  enabled: !disabledPlatformIds.includes(openPlatform.id),
+                })
+              }
+              setMcpToast(t('platformDisconnectBtn'))
             }}
+            onTestConnection={hostIntegrations ? () => hostIntegrations.testPlatformConnection(openPlatform.id) : undefined}
             onUninstall={() => {
               removePlatformCredential(openPlatform.id)
               setPlatformCredentials((prev) => {
@@ -2473,6 +2595,9 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                 } catch { /* ignore */ }
                 return next
               })
+              if (hostIntegrations) {
+                void hostIntegrations.removePlatform(openPlatform.id).then(applyHostSnapshot).catch(() => undefined)
+              }
               if ('from' in view && view.from === 'settings') {
                 setInSettingsView(true)
               }
@@ -3099,6 +3224,16 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                 return next
               })
             }
+            syncPlatformToHost({
+              platformId: connectModalPlatform.id,
+              installed: true,
+              enabled: !disabledPlatformIds.includes(connectModalPlatform.id),
+              credential: {
+                apiKey: resolvedApiKey,
+                ...(resolvedSecondary ? { secondaryKey: resolvedSecondary } : {}),
+                fields: cred.fields,
+              },
+            })
             setMcpToast(t('platformConnectionSuccess'))
           }
           setConnectModalPlatform(null)
@@ -3117,6 +3252,9 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
               } catch { /* ignore */ }
               return next
             })
+            if (hostIntegrations) {
+              void hostIntegrations.removePlatform(connectModalPlatform.id).then(applyHostSnapshot).catch(() => undefined)
+            }
           }
           setConnectModalPlatform(null)
         }}

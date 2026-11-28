@@ -241,219 +241,178 @@ Categories=Development;IDE;
   return outName
 }
 
-function stageWindowsApp() {
-  rmSync(STAGE_WIN_DIR, { recursive: true, force: true })
-  const appDir = join(STAGE_WIN_DIR, 'app')
-  const outDir = join(STAGE_WIN_DIR, 'dist')
-  mkdirSync(join(appDir, 'assets'), { recursive: true })
-  mkdirSync(outDir, { recursive: true })
-
-  copyFileSync(join(DESKTOP_DIR, 'resources', 'icon-windows.png'), join(appDir, 'assets', 'icon.png'))
-  copyFileSync(join(DESKTOP_DIR, 'resources', 'tray-windows.ico'), join(appDir, 'assets', 'tray.ico'))
-  copyFileSync(join(SITE_DIR, 'assets', 'aethroxis-mark.svg'), join(appDir, 'assets', 'aethroxis-mark.svg'))
-  copyFileSync(join(DESKTOP_DIR, 'renderer', 'assets', 'welcome-brand.svg'), join(appDir, 'assets', 'welcome-brand.svg'))
-
-  writeFileSync(join(appDir, 'package.json'), `${JSON.stringify({
-    name: 'aethroxis-desktop',
-    productName: 'Aethroxis',
-    version: APP_VERSION,
-    description: 'Aethroxis Desktop AI Coding Workspace',
-    author: 'Aethroxis',
-    main: 'main.cjs',
-  }, null, 2)}\n`)
-
-  writeFileSync(join(appDir, 'main.cjs'), `'use strict'
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, dialog } = require('electron')
-const { spawn } = require('node:child_process')
-const fs = require('node:fs')
-const path = require('node:path')
-
-let mainWindow = null
-let tray = null
-
-function findRepoRoot() {
-  const candidates = [
-    process.env.AETHROXIS_WORKSPACE,
-    path.join(app.getPath('home'), '.aethroxis-desktop', 'source'),
-    'G:\\\\deepseek-harness-master\\\\deepseek-harness-master',
-  ].filter(Boolean)
-  for (const dir of candidates) {
-    if (fs.existsSync(path.join(dir, 'apps', 'desktop', 'lib', 'main.js'))) return dir
-  }
-  return null
+function buildPnpmCommand(args) {
+  return process.platform === 'win32'
+    ? { file: 'cmd.exe', args: ['/d', '/s', '/c', 'pnpm', ...args] }
+    : { file: 'pnpm', args: [...args] }
 }
 
-function createWindow() {
-  mainWindow = new BrowserWindow({
-    width: 1080,
-    height: 740,
-    minWidth: 780,
-    minHeight: 560,
-    title: 'Aethroxis',
-    icon: path.join(__dirname, 'assets', 'icon.png'),
-    backgroundColor: '#0c0d10',
-    autoHideMenuBar: true,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs'),
-      contextIsolation: true,
-      nodeIntegration: false,
-    },
-  })
-  mainWindow.loadFile(path.join(__dirname, 'index.html'))
-}
-
-app.whenReady().then(() => {
-  createWindow()
-  try {
-    tray = new Tray(path.join(__dirname, 'assets', 'tray.ico'))
-    tray.setToolTip('Aethroxis')
-    tray.setContextMenu(Menu.buildFromTemplate([
-      { label: 'Open Aethroxis', click: () => mainWindow?.show() },
-      { label: 'Quit', click: () => app.quit() },
-    ]))
-    tray.on('click', () => mainWindow?.show())
-  } catch { /* optional */ }
-
-  ipcMain.handle('ax:info', () => ({
-    version: app.getVersion(),
-    platform: process.platform,
-    arch: process.arch,
-    repoRoot: findRepoRoot(),
-  }))
-
-  ipcMain.handle('ax:launch-workspace', async (_event, customDir) => {
-    const dir = (customDir && fs.existsSync(customDir)) ? customDir : findRepoRoot()
-    if (!dir) {
-      const picked = await dialog.showOpenDialog(mainWindow, {
-        title: 'Select Aethroxis Workspace Folder',
-        properties: ['openDirectory'],
-      })
-      if (picked.canceled || !picked.filePaths[0]) return { ok: false, reason: 'cancelled' }
-      return spawnWorkspace(picked.filePaths[0])
-    }
-    return spawnWorkspace(dir)
-  })
-
-  ipcMain.handle('ax:open-external', (_event, url) => shell.openExternal(url))
-})
-
-function spawnWorkspace(cwd) {
-  const child = spawn(process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm', ['run', 'start:desktop'], {
+function runCommand(command, args, cwd, env = process.env) {
+  execFileSync(command, args, {
     cwd,
-    detached: true,
-    stdio: 'ignore',
-    windowsHide: false,
+    env,
+    stdio: 'inherit',
+    windowsHide: true,
   })
-  child.unref()
-  return { ok: true, cwd }
 }
 
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
-})
-`)
+function runPnpmSync(args, cwd = REPO_ROOT, env = process.env) {
+  const { file, args: fullArgs } = buildPnpmCommand(args)
+  runCommand(file, fullArgs, cwd, env)
+}
 
-  writeFileSync(join(appDir, 'preload.cjs'), `'use strict'
-const { contextBridge, ipcRenderer } = require('electron')
-contextBridge.exposeInMainWorld('aethroxisDesktop', {
-  info: () => ipcRenderer.invoke('ax:info'),
-  launchWorkspace: (dir) => ipcRenderer.invoke('ax:launch-workspace', dir),
-  openExternal: (url) => ipcRenderer.invoke('ax:open-external', url),
-})
-`)
+async function prepareRealWin64DesktopPayload(forceRebuild) {
+  const targetDir = join(DESKTOP_DIR, '.desktop-build', 'targets', 'win-x64')
+  const runtimeDir = join(targetDir, 'runtime')
+  const dshDir = join(targetDir, 'dsh')
+  const electronDir = join(targetDir, 'electron')
+  const packedDsh = join(targetDir, 'packed', 'dsh')
+  const packedVendor = join(targetDir, 'packed', 'vendor')
+  const packedLandlock = join(targetDir, 'packed', 'landlock')
 
-  writeFileSync(join(appDir, 'index.html'), `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<title>Aethroxis Desktop</title>
-<style>
-  :root { color-scheme: dark; }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
-    background: radial-gradient(900px 500px at 50% -10%, rgba(200,90,40,0.16), transparent), #0b0c0f;
-    color: #f4f4f6; min-height: 100vh; display: grid; place-items: center; padding: 32px;
-  }
-  .card {
-    width: min(640px, 100%); background: rgba(20, 22, 28, 0.9);
-    border: 1px solid rgba(255,255,255,0.08); border-radius: 20px;
-    padding: 40px; box-shadow: 0 24px 64px rgba(0,0,0,0.5); text-align: center;
-  }
-  .logo { width: 64px; height: 64px; margin: 0 auto 18px; display: block; }
-  h1 { margin: 0 0 10px; font-size: 28px; font-weight: 650; letter-spacing: -0.02em; }
-  p { margin: 0 0 24px; color: #a1a7b3; line-height: 1.6; font-size: 15px; }
-  .pill {
-    display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px;
-    border-radius: 999px; background: rgba(200,90,40,0.14); border: 1px solid rgba(200,90,40,0.3);
-    color: #f39a72; font-size: 12px; font-weight: 600; margin-bottom: 20px;
-  }
-  .actions { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
-  button {
-    border: 0; border-radius: 10px; padding: 12px 20px; font-size: 14px; font-weight: 600;
-    cursor: pointer; transition: transform .15s ease, opacity .15s ease;
-  }
-  button:hover { transform: translateY(-1px); }
-  .primary { background: #c85a28; color: #fff; }
-  .secondary { background: rgba(255,255,255,0.08); color: #f4f4f6; }
-  .status { margin-top: 18px; font-size: 13px; color: #8b92a1; min-height: 20px; }
-</style>
-</head>
-<body>
-  <main class="card">
-    <img class="logo" src="assets/aethroxis-mark.svg" alt="Aethroxis" />
-    <div class="pill" id="meta">Aethroxis Desktop</div>
-    <h1>Welcome to Aethroxis</h1>
-    <p>Installed cleanly on your desktop. Launch your local Aethroxis AI workspace or connect an existing project folder with DeepSeek, Anthropic, OpenAI, and Z.ai.</p>
-    <div class="actions">
-      <button class="primary" id="launchBtn">Launch Desktop Workspace</button>
-      <button class="secondary" id="pickBtn">Select Workspace Folder</button>
-    </div>
-    <div class="status" id="status"></div>
-  </main>
-  <script>
-    const api = window.aethroxisDesktop;
-    api.info().then((info) => {
-      document.getElementById('meta').textContent = 'v' + info.version + ' · ' + info.platform + '-' + info.arch;
-      if (info.repoRoot) {
-        document.getElementById('status').textContent = 'Workspace detected: ' + info.repoRoot;
-      }
-    });
-    document.getElementById('launchBtn').onclick = async () => {
-      document.getElementById('status').textContent = 'Starting Aethroxis Workspace...';
-      const res = await api.launchWorkspace();
-      document.getElementById('status').textContent = res.ok ? ('Running from ' + res.cwd) : 'Workspace selection cancelled.';
-    };
-    document.getElementById('pickBtn').onclick = async () => {
-      const res = await api.launchWorkspace('__pick__');
-      if (res.ok) document.getElementById('status').textContent = 'Running from ' + res.cwd;
-    };
-  </script>
-</body>
-</html>
-`)
+  const isPrepared =
+    existsSync(join(runtimeDir, 'versions.json')) &&
+    existsSync(join(runtimeDir, 'bin')) &&
+    existsSync(join(runtimeDir, 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs')) &&
+    existsSync(join(dshDir, 'desktop-runtime.json')) &&
+    existsSync(join(dshDir, 'node_modules', '@deepseek-ai', 'dsh-desktop-host', 'lib', 'index.js')) &&
+    existsSync(join(electronDir, 'electron.exe'))
 
-  return { appDir, outDir }
+  if (isPrepared && !forceRebuild) {
+    console.log('Reusing prepared win-x64 desktop runtime & dsh payload (pass --rebuild to regenerate)...')
+    return { targetDir, runtimeDir, dshDir, electronDir }
+  }
+
+  const targetEnv = {
+    ...process.env,
+    DSH_DESKTOP_TARGET_PLATFORM: 'win32',
+    DSH_DESKTOP_TARGET_ARCH: 'x64',
+    DSH_DESKTOP_UNSIGNED: '1',
+  }
+
+  if (!existsSync(join(DESKTOP_DIR, 'lib', 'main.js')) || forceRebuild) {
+    console.log('Running official repository build (--profile official)...')
+    runPnpmSync(['run', 'build:official'], REPO_ROOT, targetEnv)
+  }
+
+  const packageSetJson = join(targetDir, 'package-set', 'desktop-package-set.json')
+  const hasRuntime =
+    existsSync(join(runtimeDir, 'versions.json')) &&
+    existsSync(join(runtimeDir, 'bin')) &&
+    existsSync(join(runtimeDir, 'primary-runtime', 'dependencies', 'pnpm', 'bin', 'pnpm.mjs')) &&
+    existsSync(join(electronDir, 'electron.exe'))
+  const hasPackageSet = existsSync(packageSetJson)
+
+  if (!hasPackageSet || forceRebuild) {
+    console.log('Packing workspace packages for desktop runtime closure...')
+    rmSync(packedDsh, { recursive: true, force: true })
+    rmSync(packedVendor, { recursive: true, force: true })
+    rmSync(packedLandlock, { recursive: true, force: true })
+    mkdirSync(packedDsh, { recursive: true })
+    mkdirSync(packedVendor, { recursive: true })
+    mkdirSync(packedLandlock, { recursive: true })
+
+    runPnpmSync(['run', 'release:pack', '--family', 'dsh', '--out', packedDsh], REPO_ROOT, targetEnv)
+    runPnpmSync(['--dir', 'apps/desktop-host', 'pack', '--pack-destination', packedDsh], REPO_ROOT, targetEnv)
+    runPnpmSync(['run', 'release:pack', '--family', 'vendor', '--out', packedVendor], REPO_ROOT, targetEnv)
+    runPnpmSync(['--dir', 'native/system', 'run', 'build:ts'], REPO_ROOT, targetEnv)
+    runPnpmSync(['--dir', 'native/system/packages/entry', 'pack', '--pack-destination', packedLandlock], REPO_ROOT, targetEnv)
+  }
+
+  if (!hasRuntime || forceRebuild) {
+    console.log('Preparing desktop target runtime (Electron + primary-runtime + CLI)...')
+    runPnpmSync(['run', 'prepare:runtime'], DESKTOP_DIR, targetEnv)
+  }
+
+  if (!hasPackageSet || forceRebuild) {
+    console.log('Preparing desktop package-set closure...')
+    runPnpmSync(['run', 'prepare:packages'], DESKTOP_DIR, targetEnv)
+  }
+
+  console.log('Materializing verified production dsh runtime...')
+  runPnpmSync(['run', 'prepare:dsh'], DESKTOP_DIR, targetEnv)
+
+  return { targetDir, runtimeDir, dshDir, electronDir }
 }
 
 async function buildWindowsInstaller() {
-  const { appDir, outDir } = stageWindowsApp()
+  const forceRebuild = process.argv.includes('--rebuild')
+  const { runtimeDir, dshDir, electronDir } = await prepareRealWin64DesktopPayload(forceRebuild)
+
+  rmSync(STAGE_WIN_DIR, { recursive: true, force: true })
+  mkdirSync(STAGE_WIN_DIR, { recursive: true })
+
+  const { officePackageDirectories } = await import('../../scripts/libreoffice-packages.mjs')
+  const { prepareWindowsAsarUnpack, verifyWindowsAsarUnpack } = await import('../../apps/desktop/scripts/windows-asar-unpack.mjs')
+  const { verifyDesktopRuntime } = await import('../../apps/desktop/lib/types/runtime-tree.js')
+
   const require = createRequire(join(DESKTOP_DIR, 'package.json'))
   const builder = require('electron-builder')
   const { Platform, Arch } = builder
   const artifactName = `Aethroxis-Setup-${APP_VERSION}-win-x64.exe`
+  const unpack = [
+    '**/*.{node,dylib,dll,so,exe}',
+    '**/*.so.*',
+    '**/spawn-helper',
+    '**/@vscode/ripgrep-*/bin/rg',
+    '**/node_modules/@deepseek-ai/libreoffice-kit-win32-x64/**/*',
+  ]
+
+  let windowsCode = []
   const config = {
     appId: 'ai.aethroxis.desktop',
     productName: 'Aethroxis',
-    directories: { app: appDir, output: outDir },
-    electronDist: join(DESKTOP_DIR, 'node_modules', 'electron', 'dist'),
+    protocols: [{ name: 'Aethroxis', schemes: ['dsh'] }],
+    extraMetadata: {
+      name: 'aethroxis-desktop',
+      description: 'Aethroxis AI Coding Workspace',
+      dshDesktopAppId: 'ai.aethroxis.desktop',
+      dshDesktopUpdateChannel: 'nightly',
+    },
+    directories: { app: DESKTOP_DIR, output: STAGE_WIN_DIR },
+    electronDist: electronDir,
     electronVersion: JSON.parse(readFileSync(join(DESKTOP_DIR, 'node_modules', 'electron', 'package.json'), 'utf8')).version,
+    electronFuses: { runAsNode: true },
     asar: true,
+    asarUnpack: unpack,
     npmRebuild: false,
     buildDependenciesFromSource: false,
+    files: [
+      'lib/main.js',
+      'lib/welcome/**/*',
+      'lib/preload-app.cjs',
+      'lib/preload-mandatory.cjs',
+      'lib/preload-platform-account.cjs',
+      'lib/preload-update-dialog.cjs',
+      'lib/preload-welcome.cjs',
+      'renderer/**/*',
+      'package.json',
+      '!node_modules/**/*.{js,cjs,mjs,ts,cts,mts,css}.map',
+      '!node_modules/**/*.tsbuildinfo',
+      { from: dshDir, to: 'dsh', filter: ['**/*'] },
+      { from: join(dshDir, 'node_modules'), to: 'dsh/node_modules', filter: ['**/*'] },
+    ],
+    extraResources: [
+      { from: runtimeDir, to: 'runtime' },
+      { from: join(DESKTOP_DIR, 'resources', 'icon-windows.png'), to: 'icon.png' },
+      { from: join(DESKTOP_DIR, 'resources', 'tray-windows.ico'), to: 'tray.ico' },
+    ],
+    beforePack: async (context) => {
+      const office = await officePackageDirectories(dshDir, { platform: 'win32', arch: 'x64' })
+      const patterns = office.map((directory) => `**/${directory.slice(dshDir.length + 1).replace(/\\/g, '/')}/**/*`)
+      const existing = context.packager.config.asarUnpack ?? []
+      context.packager.config.asarUnpack = [...(typeof existing === 'string' ? [existing] : existing), ...patterns]
+      windowsCode = await prepareWindowsAsarUnpack(context, dshDir)
+    },
+    afterPack: async (context) => {
+      const resourcesDir = context.packager.getResourcesDir(context.appOutDir)
+      await verifyDesktopRuntime(dshDir, APP_VERSION, { platform: 'win32', arch: 'x64' })
+      await verifyWindowsAsarUnpack(dshDir, resourcesDir, windowsCode)
+    },
     win: {
       icon: join(DESKTOP_DIR, 'resources', 'icon-windows.png'),
       signAndEditExecutable: true,
+      forceCodeSigning: false,
       target: [{ target: 'nsis', arch: ['x64'] }],
       artifactName,
     },
@@ -471,6 +430,7 @@ async function buildWindowsInstaller() {
       installerSidebar: join(DESKTOP_DIR, 'installer', 'assets', 'uninstaller-sidebar.png'),
       uninstallerSidebar: join(DESKTOP_DIR, 'installer', 'assets', 'uninstaller-sidebar.png'),
     },
+    detectUpdateChannel: false,
     publish: null,
   }
 
@@ -480,12 +440,14 @@ async function buildWindowsInstaller() {
     publish: 'never',
   })
 
-  const built = join(outDir, artifactName)
+  const built = join(STAGE_WIN_DIR, artifactName)
   if (!existsSync(built)) {
     throw new Error(`Expected built Windows installer missing: ${built}`)
   }
   copyFileSync(built, join(DOWNLOADS_DIR, artifactName))
-  rmSync(STAGE_WIN_DIR, { recursive: true, force: true })
+  if (!process.argv.includes('--keep-stage')) {
+    rmSync(STAGE_WIN_DIR, { recursive: true, force: true })
+  }
   return artifactName
 }
 

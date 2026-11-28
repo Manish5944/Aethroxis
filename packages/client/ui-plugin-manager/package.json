@@ -32,6 +32,9 @@
       "types": "./lib/typert.remote-client.d.ts",
       "default": "./lib/typert.remote-client.js"
     },
+    "./shared": {
+      "types": "./lib/types/shared/platform-integrations-types.d.ts"
+    },
     "./locale/*.json": "./locale/*.json"
   },
   "dsh": {
@@ -85,7 +88,11 @@
     "lib/typert.remote-client.d.ts"
   ],
   "dependencies": {
+    "@deepseek-ai/dsh-mcp-client": "workspace:*",
+    "@deepseek-ai/dsh-skill": "workspace:*",
+    "@deepseek-ai/dsh-storage-domain": "workspace:*",
     "@deepseek-ai/dsh-timeout": "workspace:*",
+    "@deepseek-ai/dsh-tools": "workspace:*",
     "@deepseek-ai/schemastery": "workspace:~",
     "zod": "4.4.3",
     "@deepseek-ai/dsh-typert-protocol": "workspace:*"

@@ -54,6 +54,7 @@
   ],
   "include": [
     "src/client",
+    "src/shared",
     "src/css-modules.d.ts"
   ]
 }

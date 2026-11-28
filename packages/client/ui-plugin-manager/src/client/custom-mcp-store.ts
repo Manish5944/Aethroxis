@@ -3,28 +3,9 @@
  * Persists servers in localStorage and generates cordis.yml configuration snippets.
  */
 
-export interface CustomMcpServerConfig {
-  readonly id: string
-  readonly serverName: string
-  readonly transport: 'stdio' | 'streamable-http'
-  readonly command?: string | undefined
-  readonly args?: readonly string[] | undefined
-  readonly env?: Readonly<Record<string, string>> | undefined
-  readonly cwd?: string | undefined
-  readonly url?: string | undefined
-  readonly headers?: Readonly<Record<string, string>> | undefined
-  readonly toolCallTimeoutMs?: number | undefined
-  readonly failOnStartupError?: boolean | undefined
-  readonly maxInstructionBytes?: number | undefined
-  readonly reconnect?: {
-    readonly enabled?: boolean | undefined
-    readonly initialDelayMs?: number | undefined
-    readonly maxDelayMs?: number | undefined
-    readonly maxAttempts?: number | undefined
-  } | undefined
-  readonly enabled: boolean
-  readonly createdAt: number
-}
+import type { CustomMcpServerConfig } from '../shared/platform-integrations-types.ts'
+
+export type { CustomMcpServerConfig } from '../shared/platform-integrations-types.ts'
 
 const STORAGE_KEY = 'dsh.custom_mcp_servers'
 
@@ -106,8 +87,8 @@ export function toggleCustomMcpServer(id: string, enabled: boolean): readonly Cu
 export function formatMcpYaml(server: CustomMcpServerConfig): string {
   const lines: string[] = [
     `- id: mcp-${server.serverName}`,
-    `  name: '@deepseek-ai/dsh-mcp-client'`,
-    `  config:`,
+    '  name: \'@deepseek-ai/dsh-mcp-client\'',
+    '  config:',
     `    serverName: ${server.serverName}`,
     `    transport: ${server.transport}`,
   ]
@@ -121,7 +102,7 @@ export function formatMcpYaml(server: CustomMcpServerConfig): string {
       lines.push(`    cwd: ${server.cwd.trim()}`)
     }
     if (server.env && Object.keys(server.env).length > 0) {
-      lines.push(`    env:`)
+      lines.push('    env:')
       for (const [key, val] of Object.entries(server.env)) {
         lines.push(`      ${key}: ${JSON.stringify(val)}`)
       }
@@ -129,7 +110,7 @@ export function formatMcpYaml(server: CustomMcpServerConfig): string {
   } else {
     lines.push(`    url: ${server.url ?? ''}`)
     if (server.headers && Object.keys(server.headers).length > 0) {
-      lines.push(`    headers:`)
+      lines.push('    headers:')
       for (const [key, val] of Object.entries(server.headers)) {
         lines.push(`      ${key}: ${JSON.stringify(val)}`)
       }
@@ -140,7 +121,7 @@ export function formatMcpYaml(server: CustomMcpServerConfig): string {
     lines.push(`    toolCallTimeoutMs: ${server.toolCallTimeoutMs}`)
   }
   if (server.failOnStartupError) {
-    lines.push(`    failOnStartupError: true`)
+    lines.push('    failOnStartupError: true')
   }
   if (server.maxInstructionBytes !== undefined && server.maxInstructionBytes !== 32_768) {
     lines.push(`    maxInstructionBytes: ${server.maxInstructionBytes}`)
@@ -154,7 +135,7 @@ export function formatMcpYaml(server: CustomMcpServerConfig): string {
       || (r.maxAttempts !== undefined && r.maxAttempts !== 10)
 
     if (customReconnect) {
-      lines.push(`    reconnect:`)
+      lines.push('    reconnect:')
       if (r.enabled !== undefined) lines.push(`      enabled: ${r.enabled}`)
       if (r.initialDelayMs !== undefined) lines.push(`      initialDelayMs: ${r.initialDelayMs}`)
       if (r.maxDelayMs !== undefined) lines.push(`      maxDelayMs: ${r.maxDelayMs}`)
