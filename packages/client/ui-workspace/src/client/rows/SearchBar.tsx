@@ -55,7 +55,7 @@ export function SearchBar({
   const searchRequest = useWorkspaceShortcuts(s => s.searchRequest)
   const shortcuts = useShortcuts(rows => rows)
   const searchShortcut = shortcuts.find(row => row.id === 'session.search')
-  const sessionList = useSessions ? useSessions(s => s) : undefined
+  const sessionList = useSessions(s => s)
 
   const [modalOpen, setModalOpen] = useState(false)
   const previousRequest = useRef(searchRequest)

@@ -108,7 +108,7 @@ export class ScheduleRuntime {
               create?: (req: { cwd?: string }) => Promise<{ sessionId: SessionId }>
               resolveAgent?: (id: SessionId) => Promise<typeof resolved>
               createSession?: (req: { cwd: string }) => Promise<{ agent: typeof resolved extends { agent: infer A } ? A : never }>
-            }
+            } | undefined
             if (sc?.create && sc.resolveAgent) {
               const fresh = await sc.create({ cwd })
               const freshResolved = await sc.resolveAgent(fresh.sessionId)
@@ -117,7 +117,7 @@ export class ScheduleRuntime {
                 task.sessionId = fresh.sessionId
                 const scRename = this.ctx.sessionController as unknown as {
                   rename?: (req: { sessionId: SessionId; title: string }) => Promise<unknown>
-                }
+                } | undefined
                 if (scRename?.rename) {
                   try {
                     await scRename.rename({ sessionId: fresh.sessionId, title: task.record.title })
@@ -132,7 +132,7 @@ export class ScheduleRuntime {
               task.sessionId = (fresh.agent as unknown as { id: SessionId }).id
               const scRename = this.ctx.sessionController as unknown as {
                 rename?: (req: { sessionId: SessionId; title: string }) => Promise<unknown>
-              }
+              } | undefined
               if (scRename?.rename) {
                 try {
                   await scRename.rename({ sessionId: task.sessionId, title: task.record.title })

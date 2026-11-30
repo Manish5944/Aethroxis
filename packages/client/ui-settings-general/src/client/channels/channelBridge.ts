@@ -24,16 +24,77 @@ interface ChatState {
   lastSessionId?: string
 }
 
-function extractAssistantText(event: any): string | null {
+interface ContentPartLike {
+  type?: string
+  text?: string
+}
+
+interface BridgeEvent {
+  data?: {
+    message?: { content?: unknown }
+    content?: unknown
+  }
+}
+
+interface ChannelEventEntry {
+  type?: string
+  event?: ({ type?: string } & BridgeEvent)
+}
+
+interface SessionBindingRef {
+  ready: Promise<void>
+  binding?: {
+    session?: {
+      rename: (title: string) => Promise<void>
+      prompt: (parts: readonly { type: 'text'; text: string }[], mode: string) => Promise<void>
+    }
+    eventSource?: {
+      getSnapshot?: () => { entries?: readonly ChannelEventEntry[] }
+      subscribe?: (cb: () => void) => () => void
+    }
+  }
+}
+
+interface SessionsServiceLike {
+  list?: {
+    getSnapshot?: () => {
+      ids?: readonly string[]
+      byId?: Record<string, { displayTitle?: string; title?: string } | undefined>
+    }
+  }
+  retain: (id: string, opts: { source: string }) => SessionBindingRef
+  create: (opts: { workspaceId?: string; cwd?: string }) => Promise<string | null | undefined>
+}
+
+interface WorkspacesServiceLike {
+  list?: {
+    getSnapshot?: () => {
+      items?: readonly { workspaceId: string; path?: string }[]
+    }
+  }
+}
+
+interface UiWorkspaceServiceLike {
+  openSession?: (id: string) => void
+}
+
+interface ClientContextLike {
+  get?: (name: string) => unknown
+  root?: {
+    get?: (name: string) => unknown
+  }
+}
+
+function extractAssistantText(event: BridgeEvent | undefined): string | null {
   if (!event || !event.data) return null
   const content = event.data.message?.content ?? event.data.content
   if (typeof content === 'string' && content.trim()) {
     return content.trim()
   }
   if (Array.isArray(content)) {
-    const textBlocks = content
-      .filter((b: any) => b && (b.type === 'text' || typeof b.text === 'string'))
-      .map((b: any) => b.text || '')
+    const textBlocks = (content as ContentPartLike[])
+      .filter(b => b.type === 'text' || typeof b.text === 'string')
+      .map(b => b.text || '')
       .join('')
       .trim()
     if (textBlocks) return textBlocks
@@ -41,38 +102,45 @@ function extractAssistantText(event: any): string | null {
   return null
 }
 
+function lookupContextProperty(target: object, name: string): unknown {
+  return (target as object & Partial<Record<string, unknown>>)[name]
+}
+
 export class ChannelSessionBridge {
-  private clientContext: any = null
+  private clientContext: ClientContextLike | null = null
   private chatStates = new Map<string, ChatState>()
   private activeTurns = new Set<string>()
 
   /** Set the Cordis client context for real sessions and workspaces access */
-  public setClientContext(ctx: any): void {
+  public setClientContext(ctx: ClientContextLike | null): void {
     this.clientContext = ctx
   }
 
-  public getContext(): any {
+  public getContext(): ClientContextLike | null {
     if (this.clientContext) return this.clientContext
-    if (typeof globalThis !== 'undefined' && (globalThis as any).__DSH_CLIENT_CONTEXT__) {
-      return (globalThis as any).__DSH_CLIENT_CONTEXT__
+    if (typeof globalThis !== 'undefined') {
+      const globalCtx = (globalThis as typeof globalThis & { __DSH_CLIENT_CONTEXT__?: ClientContextLike }).__DSH_CLIENT_CONTEXT__
+      if (globalCtx) return globalCtx
     }
     return null
   }
 
-  public getService<T = any>(name: string): T | undefined {
+  public getService(name: string): unknown {
     const ctx = this.getContext()
     if (!ctx) return undefined
     if (typeof ctx.get === 'function') {
       const s = ctx.get(name)
-      if (s) return s
+      if (s !== undefined) return s
     }
-    if (ctx[name]) return ctx[name]
+    const direct = lookupContextProperty(ctx, name)
+    if (direct !== undefined) return direct
     if (ctx.root) {
       if (typeof ctx.root.get === 'function') {
         const s = ctx.root.get(name)
-        if (s) return s
+        if (s !== undefined) return s
       }
-      if (ctx.root[name]) return ctx.root[name]
+      const rootDirect = lookupContextProperty(ctx.root, name)
+      if (rootDirect !== undefined) return rootDirect
     }
     return undefined
   }
@@ -115,10 +183,10 @@ export class ChannelSessionBridge {
     channel: ChannelId,
     chatId: string | number,
     senderName?: string,
-  ): Promise<{ sessionId: string; ref: any; isNew: boolean } | null> {
-    const sessions = this.getService('sessions')
-    const workspaces = this.getService('workspaces')
-    const uiWorkspace = this.getService('uiWorkspace')
+  ): Promise<{ sessionId: string; ref: SessionBindingRef; isNew: boolean } | null> {
+    const sessions = this.getService('sessions') as SessionsServiceLike | undefined
+    const workspaces = this.getService('workspaces') as WorkspacesServiceLike | undefined
+    const uiWorkspace = this.getService('uiWorkspace') as UiWorkspaceServiceLike | undefined
 
     if (!sessions) {
       console.warn(`[channel-bridge:${channel}] sessions service not found in context`)
@@ -192,7 +260,10 @@ export class ChannelSessionBridge {
         }
       }
 
-      const sessionId = await sessions.create({ workspaceId, cwd })
+      const sessionId = await sessions.create({
+        ...(workspaceId !== undefined ? { workspaceId } : {}),
+        ...(cwd !== undefined ? { cwd } : {}),
+      })
       if (!sessionId) {
         console.warn(`[channel-bridge:${channel}] failed to create new session from host`)
         return null
@@ -245,18 +316,19 @@ export class ChannelSessionBridge {
     try {
       // 1. Get or create the mapped session in Aethroxis
       const sessionInfo = await this.getOrCreateSession(channel, chatId, senderName)
-      if (!sessionInfo?.ref?.binding?.session) {
+      const binding = sessionInfo?.ref.binding
+      const session = binding?.session
+      if (!sessionInfo || !binding || !session) {
         if (typingInterval) clearInterval(typingInterval)
         await sendReply(`⚠️ Aethroxis session could not be established for ${channel}.`)
         return
       }
 
       const { ref, sessionId } = sessionInfo
-      const session = ref.binding.session
-      const eventSource = ref.binding.eventSource
+      const eventSource = binding.eventSource
 
       // Count existing entries to detect new response events from this turn
-      const initialEntryCount = eventSource?.getSnapshot?.()?.entries?.length ?? 0
+      const initialEntryCount = eventSource?.getSnapshot?.().entries?.length ?? 0
 
       // Desktop notification
       this.notifyDesktop(
@@ -268,7 +340,7 @@ export class ChannelSessionBridge {
       await session.prompt([{ type: 'text', text }], 'queue')
 
       // Ensure the chat is focused in the UI
-      const uiWorkspace = this.getService('uiWorkspace')
+      const uiWorkspace = this.getService('uiWorkspace') as UiWorkspaceServiceLike | undefined
       if (uiWorkspace && typeof uiWorkspace.openSession === 'function') {
         try {
           uiWorkspace.openSession(sessionId)
@@ -285,10 +357,11 @@ export class ChannelSessionBridge {
       } else {
         await sendReply(`✅ Message processed in session ${channel} · ${chatId}`)
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (typingInterval) clearInterval(typingInterval)
       console.error(`[channel-bridge:${channel}] error processing turn:`, err)
-      await sendReply(`❌ Error processing request: ${err?.message || 'unknown error'}`)
+      const message = err instanceof Error ? err.message : 'unknown error'
+      await sendReply(`❌ Error processing request: ${message}`)
     } finally {
       if (typingInterval) clearInterval(typingInterval)
       this.activeTurns.delete(turnKey)
@@ -299,7 +372,7 @@ export class ChannelSessionBridge {
    * Watches the SessionEventSource for the assistant response and turn completion.
    */
   public async waitForAssistantResponse(
-    ref: any,
+    ref: SessionBindingRef | undefined,
     initialCount: number,
     timeoutMs: number,
   ): Promise<string | null> {
@@ -312,8 +385,8 @@ export class ChannelSessionBridge {
 
       const inspectSnapshot = () => {
         if (resolved) return
-        const entries = eventSource?.getSnapshot?.()?.entries
-        if (!Array.isArray(entries)) return
+        const entries = eventSource?.getSnapshot?.().entries
+        if (!entries) return
 
         let turnCompleted = false
         for (let i = initialCount; i < entries.length; i++) {

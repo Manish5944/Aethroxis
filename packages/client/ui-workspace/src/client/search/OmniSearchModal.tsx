@@ -377,7 +377,7 @@ export function OmniSearchModal({
     if (!sessions?.byId) return []
     return Object.values(sessions.byId)
       .filter(s => !s.blank)
-      .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+      .sort((a, b) => b.updatedAt - a.updatedAt)
       .map(s => ({
         id: s.id,
         label: s.displayTitle || s.title || 'Untitled chat',
@@ -567,7 +567,7 @@ export function OmniSearchModal({
         {/* Chats Tab or All Tab */}
         {(activeTab === 'chats' || activeTab === 'all') && (
           <>
-            {(activeTab === 'chats' || activeTab === 'all') && filteredChats.length > 0 && (
+            {filteredChats.length > 0 && (
               <div className={css.sectionHeader}>Chats</div>
             )}
             {filteredChats.map((chat, idx) => {

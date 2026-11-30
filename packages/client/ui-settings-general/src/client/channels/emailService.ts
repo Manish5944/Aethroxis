@@ -67,6 +67,10 @@ class EmailChannelService {
     }
   }
 
+  private isRunning(): boolean {
+    return this.running
+  }
+
   private async pollLoop(credentials: Record<string, string>): Promise<void> {
     while (this.running) {
       if (!this.isPolling) {
@@ -80,7 +84,7 @@ class EmailChannelService {
         }
       }
 
-      if (!this.running) break
+      if (!this.isRunning()) break
       // Poll every 8 seconds
       await new Promise<void>((resolve) => {
         this.pollTimer = setTimeout(resolve, 8000)
@@ -88,9 +92,27 @@ class EmailChannelService {
     }
   }
 
+  private getEmailBridge(): {
+    poll?: (credentials: Record<string, string>, lastUid: number | null) => Promise<{ messages?: InboundEmailRecord[] } | null>
+    send?: (
+      credentials: Record<string, string>,
+      payload: { to: string; subject: string; body: string; inReplyTo?: string; references?: string },
+    ) => Promise<void>
+  } | undefined {
+    if (typeof window === 'undefined') return undefined
+    return (window as Window & {
+      __DSH_EMAIL__?: {
+        poll?: (credentials: Record<string, string>, lastUid: number | null) => Promise<{ messages?: InboundEmailRecord[] } | null>
+        send?: (
+          credentials: Record<string, string>,
+          payload: { to: string; subject: string; body: string; inReplyTo?: string; references?: string },
+        ) => Promise<void>
+      }
+    }).__DSH_EMAIL__
+  }
+
   private async checkMailbox(credentials: Record<string, string>): Promise<void> {
-    if (typeof window === 'undefined') return
-    const dshEmail = (window as any).__DSH_EMAIL__
+    const dshEmail = this.getEmailBridge()
     if (!dshEmail?.poll) {
       return
     }
@@ -100,8 +122,8 @@ class EmailChannelService {
       return
     }
 
-    for (const msg of result.messages as InboundEmailRecord[]) {
-      if (!this.running) break
+    for (const msg of result.messages) {
+      if (!this.isRunning()) break
       if (msg.uid) {
         this.saveLastUid(msg.uid)
       }
@@ -126,18 +148,18 @@ class EmailChannelService {
       senderName: fromName || fromEmail,
       text: prompt,
       sendReply: async (replyText: string) => {
-        if (typeof window !== 'undefined' && (window as any).__DSH_EMAIL__?.send) {
+        const send = this.getEmailBridge()?.send
+        if (send) {
           const replySubject = subject.toLowerCase().startsWith('re:')
             ? subject
             : `Re: ${subject}`
 
           try {
-            await (window as any).__DSH_EMAIL__.send(credentials, {
+            await send(credentials, {
               to: fromEmail,
               subject: replySubject,
               body: replyText,
-              inReplyTo: email.messageId,
-              references: email.messageId,
+              ...(email.messageId !== undefined ? { inReplyTo: email.messageId, references: email.messageId } : {}),
             })
           } catch (err) {
             console.error('[email-channel] failed to send SMTP reply:', err)

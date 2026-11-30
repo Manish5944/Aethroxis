@@ -439,9 +439,9 @@ export function SidebarRoot({
           >
             <span className={css.newSessionLabelMask}><span className={css.newSessionContent}>
               {<IconNewChatOutlineRegular size={20} />}
-              {wide && !isSettings && <span className={clsx(css.newSessionLabel, css.wide)}>{t('session.new')}</span>}
+              {wide && <span className={clsx(css.newSessionLabel, css.wide)}>{t('session.new')}</span>}
             </span></span>
-            {wide && !isSettings && newShortcut !== undefined && newShortcut.keys.length > 0 && <span className={css.newSessionShortcut} aria-hidden="true">
+            {wide && newShortcut !== undefined && newShortcut.keys.length > 0 && <span className={css.newSessionShortcut} aria-hidden="true">
               <ShortcutKeys keys={newShortcut.keys} />
             </span>}
           </button>
@@ -453,11 +453,11 @@ export function SidebarRoot({
           {renderSlot('sidebar.settings', {
             wide,
             inSettings: true,
-            onBack: () => { selectPanel(null as never) },
+            onBack: () => { selectPanel(null) },
             onOpenSettings: () => { selectPanel('settings' as never) },
             onOpenChannels: () => {
               if (isChannels) {
-                selectPanel(null as never)
+                selectPanel(null)
               } else {
                 selectPanel('channels' as never)
               }
@@ -515,7 +515,7 @@ export function SidebarRoot({
                 onOpenSettings: () => { selectPanel('settings' as never) },
                 onOpenChannels: () => {
                   if (isChannels) {
-                    selectPanel(null as never)
+                    selectPanel(null)
                   } else {
                     selectPanel('channels' as never)
                   }

@@ -9,7 +9,7 @@ import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
  * @param props - the sidebar's icon share: the requested edge and whether the panel is selected.
  * @returns the icon element.
  */
-export function PluginsPanelIcon({ size = 20 }: PropsRuntime<'sidebar.panellist'>): ReactNode {
+export function PluginsPanelIcon({ size }: PropsRuntime<'sidebar.panellist'>): ReactNode {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" fill="currentColor" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <path

@@ -126,7 +126,7 @@ function parseRecordTime(record?: ScheduleCatalogEntry): string {
 export function ScheduleTaskView(
   { onClose, onCreate, onDelete, workspaces, fetchModelCatalog, editingRecord, t: propT }: ScheduleTaskViewProps,
 ) {
-  const t: Translate = propT ?? (((key: string) => (en as Record<string, string>)[key] ?? key) as unknown as Translate)
+  const t: Translate = propT ?? ((key: string) => (en as Record<string, string>)[key] ?? key)
   const [taskTitle, setTaskTitle] = useState(() => editingRecord?.title ?? '')
   const [instructions, setInstructions] = useState(() => editingRecord?.prompt ?? '')
   const [repeatMode, setRepeatMode] = useState<RepeatMode>(() => {
@@ -177,7 +177,7 @@ export function ScheduleTaskView(
 
   useEffect(() => {
     if (editingRecord) {
-      setTaskTitle(editingRecord.title ?? '')
+      setTaskTitle(editingRecord.title)
       setInstructions(editingRecord.prompt)
       let mode: RepeatMode = 'daily'
       if (editingRecord.kind === 'every') mode = 'interval'
@@ -369,7 +369,7 @@ export function ScheduleTaskView(
 
   const modelGroups = useMemo(() => {
     const q = modelSearchQuery.trim().toLowerCase()
-    if (modelCatalog && modelCatalog.groups && modelCatalog.groups.length > 0) {
+    if (modelCatalog && modelCatalog.groups.length > 0) {
       const sorted = modelCatalog.groups.slice().sort((a, b) => {
         const aDs = a.id.toLowerCase().includes('deepseek') ? 0 : 1
         const bDs = b.id.toLowerCase().includes('deepseek') ? 0 : 1
@@ -429,7 +429,7 @@ export function ScheduleTaskView(
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
       const target = event.target as HTMLElement | null
-      if (target?.closest?.('[role="dialog"]') || target?.closest?.('[role="listbox"]')) {
+      if (target?.closest('[role="dialog"]') || target?.closest('[role="listbox"]')) {
         return
       }
       setRepeatDropdownOpen(false)
@@ -666,7 +666,7 @@ export function ScheduleTaskView(
             aria-label={t('detail.name')}
             placeholder={t('detail.name')}
             value={taskTitle}
-            onChange={e => setTaskTitle(e.target.value)}
+            onChange={(e) => { setTaskTitle(e.target.value) }}
           />
         </div>
 
@@ -677,7 +677,7 @@ export function ScheduleTaskView(
             aria-label={t('detail.instruction')}
             placeholder={t('detail.instruction')}
             value={instructions}
-            onChange={e => setInstructions(e.target.value)}
+            onChange={(e) => { setInstructions(e.target.value) }}
             rows={3}
           />
         </div>
@@ -706,7 +706,7 @@ export function ScheduleTaskView(
 
               {/* Repeat Dropdown Menu (Screenshot 5) */}
               {repeatDropdownOpen && (
-                <div className={css.menuDropdown} onClick={e => e.stopPropagation()}>
+                <div className={css.menuDropdown} onClick={(e) => { e.stopPropagation() }}>
                   {REPEAT_OPTIONS.map(opt => (
                     <button
                       key={opt.id}
@@ -751,7 +751,7 @@ export function ScheduleTaskView(
                   </svg>
                 </button>
                 {intervalDropdownOpen && (
-                  <div className={css.menuDropdown} onClick={e => e.stopPropagation()}>
+                  <div className={css.menuDropdown} onClick={(e) => { e.stopPropagation() }}>
                     {INTERVAL_OPTIONS.map(opt => (
                       <button
                         key={opt.seconds}
@@ -797,7 +797,7 @@ export function ScheduleTaskView(
                     </svg>
                   </button>
                   {customUnitDropdownOpen && (
-                    <div className={css.menuDropdown} onClick={e => e.stopPropagation()}>
+                    <div className={css.menuDropdown} onClick={(e) => { e.stopPropagation() }}>
                       {CUSTOM_UNIT_OPTIONS.map(opt => (
                         <button
                           key={opt.id}
@@ -947,7 +947,7 @@ export function ScheduleTaskView(
                       </svg>
                     </button>
                     {customDayDropdownOpen && (
-                      <div className={css.menuDropdown} onClick={e => e.stopPropagation()}>
+                      <div className={css.menuDropdown} onClick={(e) => { e.stopPropagation() }}>
                         {WEEKDAY_OPTIONS.map(opt => (
                           <button
                             key={opt.id}
@@ -1025,7 +1025,7 @@ export function ScheduleTaskView(
                         </svg>
                       </button>
                       {customYearMonthDropdownOpen && (
-                        <div className={css.menuDropdown} onClick={e => e.stopPropagation()} style={{ maxHeight: '200px', overflowY: 'auto' }}>
+                        <div className={css.menuDropdown} onClick={(e) => { e.stopPropagation() }} style={{ maxHeight: '200px', overflowY: 'auto' }}>
                           {MONTH_OPTIONS.map(opt => (
                             <button
                               key={opt.id}
@@ -1101,7 +1101,7 @@ export function ScheduleTaskView(
                   </svg>
                 </button>
                 {dayDropdownOpen && (
-                  <div className={css.menuDropdown} onClick={e => e.stopPropagation()}>
+                  <div className={css.menuDropdown} onClick={(e) => { e.stopPropagation() }}>
                     {WEEKDAY_OPTIONS.map(opt => (
                       <button
                         key={opt.id}
@@ -1171,7 +1171,7 @@ export function ScheduleTaskView(
           <button
             type="button"
             className={css.advancedToggle}
-            onClick={() => setAdvancedOpen(!advancedOpen)}
+            onClick={() => { setAdvancedOpen(!advancedOpen) }}
           >
             <span>Advanced</span>
             <svg
@@ -1205,7 +1205,7 @@ export function ScheduleTaskView(
                   </span>
                 </button>
                 {projectDropdownOpen && (
-                  <div className={css.popoverCard} onClick={e => e.stopPropagation()}>
+                  <div className={css.popoverCard} onClick={(e) => { e.stopPropagation() }}>
                     <div className={css.popoverTitle}>Project</div>
                     <div className={css.popoverList}>
                       {projectItems.map(project => (
@@ -1268,13 +1268,13 @@ export function ScheduleTaskView(
                 </button>
 
                 {modelMenuOpen && (
-                  <div className={css.modelMenuCard} onClick={e => e.stopPropagation()}>
+                  <div className={css.modelMenuCard} onClick={(e) => { e.stopPropagation() }}>
                     {modelMenuPane === 'root' && (
                       <div className={css.menuRootPane}>
                         <button
                           type="button"
                           className={css.menuCell}
-                          onClick={() => setModelMenuPane('model')}
+                          onClick={() => { setModelMenuPane('model') }}
                         >
                           <span className={css.menuCellLabel}>Model</span>
                           <span className={css.menuCellValue}>
@@ -1288,7 +1288,7 @@ export function ScheduleTaskView(
                         <button
                           type="button"
                           className={css.menuCell}
-                          onClick={() => setModelMenuPane('effort')}
+                          onClick={() => { setModelMenuPane('effort') }}
                         >
                           <span className={css.menuCellLabel}>Effort</span>
                           <span className={css.menuCellValue}>{selectedEffortLabel}</span>
@@ -1302,7 +1302,7 @@ export function ScheduleTaskView(
                         <button
                           type="button"
                           className={css.menuBackRow}
-                          onClick={() => setModelMenuPane('root')}
+                          onClick={() => { setModelMenuPane('root') }}
                         >
                           <IconChevronLeftOutlineRegular className={css.menuBackIcon} />
                           <span className={css.menuBackText}>Model</span>
@@ -1314,7 +1314,7 @@ export function ScheduleTaskView(
                             className={css.searchInput}
                             placeholder="Search models..."
                             value={modelSearchQuery}
-                            onChange={e => setModelSearchQuery(e.target.value)}
+                            onChange={(e) => { setModelSearchQuery(e.target.value) }}
                             autoFocus
                           />
                         </div>
@@ -1357,7 +1357,7 @@ export function ScheduleTaskView(
                         <button
                           type="button"
                           className={css.menuBackRow}
-                          onClick={() => setModelMenuPane('root')}
+                          onClick={() => { setModelMenuPane('root') }}
                         >
                           <IconChevronLeftOutlineRegular className={css.menuBackIcon} />
                           <span className={css.menuBackText}>Effort</span>
@@ -1406,7 +1406,7 @@ export function ScheduleTaskView(
             <button
               type="button"
               className={clsx(css.deleteButton, confirmDelete && css.deleteButtonConfirm)}
-              onClick={handleDelete}
+              onClick={() => { void handleDelete() }}
               disabled={submitting || deleting}
             >
               {deleting ? 'Deleting...' : (confirmDelete ? 'Confirm delete' : 'Delete')}
@@ -1419,7 +1419,7 @@ export function ScheduleTaskView(
             <button
               type="button"
               className={css.createButton}
-              onClick={handleCreate}
+              onClick={() => { void handleCreate() }}
               disabled={!instructions.trim() || submitting || deleting}
             >
               {submitting ? (editingRecord ? 'Saving...' : 'Creating...') : (editingRecord ? 'Save' : 'Create')}

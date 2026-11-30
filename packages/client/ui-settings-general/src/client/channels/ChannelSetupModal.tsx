@@ -33,7 +33,7 @@ export function ChannelSetupModal({ definition, onClose }: ChannelSetupModalProp
       if (e.key === 'Escape') onClose()
     }
     window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    return () => { window.removeEventListener('keydown', handleKeyDown) }
   }, [onClose])
 
   const handleFieldChange = (key: string, value: string) => {
@@ -88,7 +88,7 @@ export function ChannelSetupModal({ definition, onClose }: ChannelSetupModalProp
         </div>
 
         {/* Body */}
-        <form onSubmit={handleSubmit} className={css.body}>
+        <form onSubmit={(e) => { void handleSubmit(e) }} className={css.body}>
           {/* Help callout */}
           <div className={css.helpBox}>
             <div className={css.helpTitle}>How to connect</div>
@@ -114,7 +114,7 @@ export function ChannelSetupModal({ definition, onClose }: ChannelSetupModalProp
 
           {/* Form fields */}
           <div className={css.form}>
-            {definition.fields.map(field => {
+            {definition.fields.map((field) => {
               if (field.type === 'boolean') {
                 const checked = fieldValues[field.key] === 'true'
                 return (
@@ -123,7 +123,7 @@ export function ChannelSetupModal({ definition, onClose }: ChannelSetupModalProp
                       type="checkbox"
                       className={css.checkbox}
                       checked={checked}
-                      onChange={e => handleFieldChange(field.key, e.target.checked ? 'true' : 'false')}
+                      onChange={(e) => { handleFieldChange(field.key, e.target.checked ? 'true' : 'false') }}
                     />
                     <span className={css.checkboxLabel}>{field.label}</span>
                   </label>
@@ -145,13 +145,13 @@ export function ChannelSetupModal({ definition, onClose }: ChannelSetupModalProp
                       className={`${css.textInput} ${isSecret ? css.textInputWithToggle : ''}`}
                       placeholder={field.placeholder ?? ''}
                       value={fieldValues[field.key] ?? ''}
-                      onChange={e => handleFieldChange(field.key, e.target.value)}
+                      onChange={(e) => { handleFieldChange(field.key, e.target.value) }}
                     />
                     {isSecret && (
                       <button
                         type="button"
                         className={css.passwordToggle}
-                        onClick={() => togglePasswordVisibility(field.key)}
+                        onClick={() => { togglePasswordVisibility(field.key) }}
                         aria-label={reveal ? 'Hide value' : 'Show value'}
                       >
                         {reveal ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
@@ -193,7 +193,7 @@ export function ChannelSetupModal({ definition, onClose }: ChannelSetupModalProp
               type="button"
               className={css.btnPrimary}
               disabled={busy}
-              onClick={handleSubmit}
+              onClick={(e) => { void handleSubmit(e) }}
             >
               {busy && <div className={css.spinner} />}
               <span>{isConnected ? 'Update' : 'Connect'}</span>

@@ -30,7 +30,7 @@ type AttentionSnapshot = Parameters<Parameters<TimezoneRowComponentProps['useSes
 const noAttention: AttentionSnapshot = new Map()
 const useSessionStatus: TimezoneRowComponentProps['useSessionStatus'] = selector => selector(noAttention)
 
-function mount(timezone: string | undefined = undefined) {
+function mount(timezone?: string) {
   const store = createTimezoneRowStore().create()
   store.actions.sync(timezone, 0)
   const setTimezone = vi.fn()
@@ -45,7 +45,7 @@ function mount(timezone: string | undefined = undefined) {
     t: (key: string, params?: Record<string, unknown>) => {
       if (key === 'timezone.title') return 'Time zone'
       if (key === 'timezone.desc') return 'Your local time zone. By default it follows this device.'
-      if (key === 'timezone.device') return `Use device time zone (${String(params?.zone ?? 'UTC')})`
+      if (key === 'timezone.device') return `Use device time zone (${typeof params?.zone === 'string' ? params.zone : 'UTC'})`
       return key
     },
     setTimezone,

@@ -177,7 +177,7 @@ export function installDesktopDirectoryPicker(getWindow: () => BrowserWindow | u
     for (const dshDir of getTargetDshDirs()) {
       try {
         const data = await fs.readFile(path.join(dshDir, 'memories.json'), 'utf8')
-        const parsed = JSON.parse(data)
+        const parsed: unknown = JSON.parse(data)
         if (Array.isArray(parsed)) return parsed as string[]
       } catch {}
     }
@@ -189,7 +189,7 @@ export function installDesktopDirectoryPicker(getWindow: () => BrowserWindow | u
     for (const dshDir of getTargetDshDirs()) {
       try {
         const data = await fs.readFile(path.join(dshDir, 'memories_trash.json'), 'utf8')
-        const parsed = JSON.parse(data)
+        const parsed: unknown = JSON.parse(data)
         if (Array.isArray(parsed) && parsed.length > 0) return parsed as string[]
       } catch {}
     }

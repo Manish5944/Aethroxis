@@ -188,7 +188,7 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
             setEditingTask(null)
           }}
           onCreate={async (request) => {
-            if (editingTask && props.onDelete) {
+            if (editingTask) {
               await props.onDelete(editingTask.id)
             }
             if (props.onCreateTask) {
@@ -281,7 +281,7 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
             shared = true
             setToastNotice({ text: t('toast.copied'), tone: 'success' })
           } catch (err: unknown) {
-            if ((err as Error)?.name === 'AbortError') break
+            if (err instanceof Error && err.name === 'AbortError') break
           }
         }
         if (!shared) {
@@ -458,7 +458,7 @@ export function TaskManagerPage(props: TaskManagerPageProps) {
                             setEditingTask(record)
                             setSelectedId(null)
                           } else {
-                            rowRef.current = event.currentTarget as unknown as HTMLButtonElement
+                            rowRef.current = event.currentTarget
                             setSelectedId(record.id)
                             setTab('rule')
                           }

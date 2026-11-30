@@ -294,7 +294,7 @@ class UiWorkspaceService extends Service implements UiWorkspace {
       const bySession = wsSnapshot.items.find(w => w.sessionIds.includes(currentSessionId))
       if (bySession !== undefined) return bySession
 
-      const sessionSummary = this.sessions.list.getSnapshot().byId?.[currentSessionId]
+      const sessionSummary = this.sessions.list.getSnapshot().byId[currentSessionId]
       if (sessionSummary?.cwd !== undefined) {
         const scwd = sessionSummary.cwd.toLowerCase()
         const byCwd = wsSnapshot.items.find(w => w.path && (

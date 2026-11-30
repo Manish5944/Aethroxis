@@ -98,7 +98,7 @@ const DEFAULT_DELIVERY_HISTORY_RECORDS = 200
  * service is the plugin that registers that listener.
  */
 export class ScheduleService extends TypertRemoteService {
-  static inject = ['agents', 'sessions', 'storageDomain', 'sessionController', 'sessionPersistence', 'workspaceRegistry']
+  static inject = ['agents', 'sessions', 'storageDomain', 'sessionController', 'sessionPersistence']
 
   static Config: z<Config> = z.object({
     deliveryHistoryDays: z.number().step(1).min(1).max(3650).default(DEFAULT_DELIVERY_HISTORY_DAYS),
@@ -219,7 +219,10 @@ export class ScheduleService extends TypertRemoteService {
    * @returns Persisted ScheduleRecord.
    */
   @Remote('create')
-  async remoteCreate(request: ScheduleCreateRequest & { sessionId?: SessionId; workspaceId?: string; model?: string; provider?: string; effort?: string }, signal?: AbortSignal): Promise<ScheduleRecord> {
+  async remoteCreate(
+    request: ScheduleCreateRequest & { sessionId?: SessionId; workspaceId?: string; model?: string; provider?: string; effort?: string },
+    signal?: AbortSignal,
+  ): Promise<ScheduleRecord> {
     let targetSessionId = request.sessionId
     if (!targetSessionId) {
       let cwd = process.cwd()
@@ -231,7 +234,7 @@ export class ScheduleService extends TypertRemoteService {
         }
       } else {
         const workspaceRegistry = this.ctx.get('workspaceRegistry') as { list?: () => readonly { path?: string }[] } | undefined
-        const firstWs = workspaceRegistry?.list?.()?.[0]
+        const firstWs = workspaceRegistry?.list?.()[0]
         if (firstWs?.path) {
           cwd = firstWs.path
         }
@@ -265,7 +268,7 @@ export class ScheduleService extends TypertRemoteService {
             meta: { cwd },
           })
           targetSessionId = handle.agent.id
-          await this.ctx.sessions.flush(handle.agent.session as never)
+          await this.ctx.sessions.flush(handle.agent.session)
         } catch {
           const created = this.ctx.sessions.create(newId, { meta: { cwd } })
           targetSessionId = created.id
@@ -533,7 +536,9 @@ export class ScheduleService extends TypertRemoteService {
         const sessionController = this.ctx.get('sessionController') as {
           resolveAgent?: (id: SessionId) => Promise<{ agent?: { followup: (msg: unknown) => void; session: unknown } } | { error?: Error }>
           create?: (req: { cwd?: string; workspaceId?: string }) => Promise<{ sessionId: SessionId }>
-          createSession?: (req: { cwd: string }) => Promise<{ agent: { followup: (msg: unknown) => void; session: unknown; id: SessionId } }>
+          createSession?: (req: { cwd: string }) => Promise<{
+            agent: { followup: (msg: unknown) => void; session: unknown; id: SessionId }
+          }>
         } | undefined
         if (sessionController) {
           let resolved = sessionController.resolveAgent ? await sessionController.resolveAgent(current.sessionId) : { error: new Error('sessionController unavailable') }
@@ -555,7 +560,7 @@ export class ScheduleService extends TypertRemoteService {
               // fallback
             }
           }
-          if ('agent' in resolved && resolved.agent) {
+          if ('agent' in resolved) {
             const sessionTitle = this.ctx.get('sessionTitle') as {
               get?: (session: unknown) => { title?: string } | undefined
               rename?: (session: unknown, title: string) => unknown
@@ -589,7 +594,7 @@ export class ScheduleService extends TypertRemoteService {
             }
             return { ok: true }
           }
-          if ('error' in resolved && resolved.error) {
+          if ('error' in resolved) {
             return { ok: false, error: resolved.error.message }
           }
         }

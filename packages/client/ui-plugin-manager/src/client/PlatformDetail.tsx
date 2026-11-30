@@ -213,23 +213,11 @@ export function PlatformDetail(props: PlatformDetailProps): ReactNode {
 
   const handleCopyLink = (): void => {
     setMenuOpen(false)
-    const shareText = `${platform.name} (${platform.url})`
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    if (typeof navigator !== 'undefined') {
       void navigator.clipboard.writeText(platform.url).catch(() => undefined)
-    } else if (typeof document !== 'undefined') {
-      const textarea = document.createElement('textarea')
-      textarea.value = shareText
-      document.body.appendChild(textarea)
-      textarea.select()
-      try {
-        document.execCommand('copy')
-      } catch {
-        // Ignore clipboard fallback failures in sandboxed views
-      }
-      document.body.removeChild(textarea)
     }
     setCopiedLink(true)
-    window.setTimeout(() => setCopiedLink(false), 1800)
+    window.setTimeout(() => { setCopiedLink(false) }, 1800)
   }
 
   const toggleSkillPlaybook = (slug: string): void => {
@@ -297,7 +285,7 @@ export function PlatformDetail(props: PlatformDetailProps): ReactNode {
               className={css.platformActionMenuBtn}
               aria-label={t('platformOptionsAria', { name: platform.name })}
               aria-expanded={menuOpen}
-              onClick={() => setMenuOpen(open => !open)}
+              onClick={() => { setMenuOpen(open => !open) }}
             >
               <DotsIcon />
             </button>
@@ -318,7 +306,7 @@ export function PlatformDetail(props: PlatformDetailProps): ReactNode {
                     target="_blank"
                     rel="noreferrer noopener"
                     className={css.platformActionMenuItem}
-                    onClick={() => setMenuOpen(false)}
+                    onClick={() => { setMenuOpen(false) }}
                   >
                     <span>{t('platformDocsLabel')}</span>
                     <ExternalArrowIcon />
@@ -372,7 +360,7 @@ export function PlatformDetail(props: PlatformDetailProps): ReactNode {
               <button
                 type="button"
                 className={css.platformPrimaryBtn}
-                onClick={() => onTryNow()}
+                onClick={() => { onTryNow() }}
               >
                 <TryPlayIcon />
                 <span>{t('platformTryNowAction')}</span>
@@ -402,7 +390,7 @@ export function PlatformDetail(props: PlatformDetailProps): ReactNode {
               type="button"
               className={css.platformStarterCard}
               aria-label={t('platformStarterPromptAria', { prompt: displayPrompt })}
-              onClick={() => onTryNow(displayPrompt)}
+              onClick={() => { onTryNow(displayPrompt) }}
             >
               <span className={css.platformStarterCardLead}>
                 <img src={platform.iconUri} alt="" className={css.platformStarterCardIcon} />
@@ -476,10 +464,10 @@ export function PlatformDetail(props: PlatformDetailProps): ReactNode {
       </section>
 
       {/* Apps & Connectors Section */}
-      <section className={css.platformSection}>
-        <div className={css.platformSectionHeader}>
-          <h2 className={css.platformSectionHeading}>{t('platformAppsHeading')}</h2>
-          <span className={css.platformSectionCount}>{spec.apps.length}</span>
+      <section className={css.platformDetailSection}>
+        <div className={css.platformDetailSectionHeader}>
+          <h2 className={css.platformDetailSectionHeading}>{t('platformAppsHeading')}</h2>
+          <span className={css.platformDetailSectionCount}>{spec.apps.length}</span>
         </div>
 
         <div className={css.platformAppsList}>
@@ -534,10 +522,10 @@ export function PlatformDetail(props: PlatformDetailProps): ReactNode {
       </section>
 
       {/* Skills Section */}
-      <section className={css.platformSection}>
-        <div className={css.platformSectionHeader}>
-          <h2 className={css.platformSectionHeading}>{t('platformSkillsHeading')}</h2>
-          <span className={css.platformSectionCount}>{spec.skills.length}</span>
+      <section className={css.platformDetailSection}>
+        <div className={css.platformDetailSectionHeader}>
+          <h2 className={css.platformDetailSectionHeading}>{t('platformSkillsHeading')}</h2>
+          <span className={css.platformDetailSectionCount}>{spec.skills.length}</span>
         </div>
 
         <div className={css.platformSkillsList}>
@@ -569,7 +557,7 @@ export function PlatformDetail(props: PlatformDetailProps): ReactNode {
                   <button
                     type="button"
                     className={css.platformSkillPlaybookBtn}
-                    onClick={() => toggleSkillPlaybook(skill.slug)}
+                    onClick={() => { toggleSkillPlaybook(skill.slug) }}
                   >
                     {isExpanded ? t('platformSkillHidePlaybook') : t('platformSkillShowPlaybook')}
                   </button>
@@ -587,9 +575,9 @@ export function PlatformDetail(props: PlatformDetailProps): ReactNode {
       </section>
 
       {/* Information Metadata Table */}
-      <section className={css.platformSection}>
-        <div className={css.platformSectionHeader}>
-          <h2 className={css.platformSectionHeading}>{t('platformInfoHeading')}</h2>
+      <section className={css.platformDetailSection}>
+        <div className={css.platformDetailSectionHeader}>
+          <h2 className={css.platformDetailSectionHeading}>{t('platformInfoHeading')}</h2>
         </div>
 
         <dl className={css.platformInfoGrid}>

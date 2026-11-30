@@ -1,7 +1,7 @@
 Aethroxis
 Aethroxis
 Add an API key to get started
-Configure official DeepSeek models to start using Harness
+Configure official Aethroxis models to start using Harness
 Enter API key [password]
 Save and continue [disabled]
 Set up later

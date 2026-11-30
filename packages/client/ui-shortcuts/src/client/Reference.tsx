@@ -65,6 +65,37 @@ export function ShortcutsRow({ actions, t, useCatalog }: PropsRuntime<'settings.
   </div>
 }
 
+/** Shared persistence and reset handlers for both the reference overlay and settings section. */
+function createShortcutMutationHandlers(params: {
+  edit: ReferenceInjected['edit']
+  setBusy: (busy: boolean) => void
+  mounted: { current: boolean }
+  resetRevision: Parameters<ReferenceInjected['edit']>[1] | null
+  setResetRevision: (revision: Parameters<ReferenceInjected['edit']>[1] | null) => void
+  catalog: readonly ShortcutCatalogEntry[]
+  t: Locale['t']
+  runtime: ReferenceInjected['runtime']
+  notify: (text: string, error?: boolean) => void
+}) {
+  const persist: ReferenceInjected['edit'] = async (...args) => {
+    params.setBusy(true)
+    const result = await params.edit(...args)
+    if (params.mounted.current) params.setBusy(false)
+    return result
+  }
+  const resetAll = async (): Promise<void> => {
+    if (params.resetRevision === null) return
+    const result = await persist({ type: 'reset-all' }, params.resetRevision)
+    if (!params.mounted.current) return
+    if (result.status === 'saved' || result.status === 'stale') params.setResetRevision(null)
+    const notice = result.status === 'saved'
+      ? params.t('reset-saved')
+      : result.status === 'write-failed' ? params.t('reset-failed') : shortcutFailure(result, params.catalog, params.t, params.runtime)
+    params.notify(notice, result.status !== 'saved')
+  }
+  return { persist, resetAll }
+}
+
 /**
  * Render core actions in product order, then other commands by ID within each group. Search relevance takes precedence.
  * @param props - root store, effective catalog, and localized copy.
@@ -109,21 +140,9 @@ export function ShortcutReference({
     else actions.close()
   }
   useEffect(() => { if (!open) setResetRevision(null) }, [open])
-  const persist: typeof edit = async (...args) => {
-    setBusy(true)
-    const result = await edit(...args)
-    if (mounted.current) setBusy(false)
-    return result
-  }
-  const resetAll = async (): Promise<void> => {
-    /* v8 ignore next -- The reset control is accessible only while its confirmation is open. */
-    if (resetRevision === null) return
-    const result = await persist({ type: 'reset-all' }, resetRevision)
-    if (!mounted.current) return
-    if (result.status === 'saved' || result.status === 'stale') setResetRevision(null)
-    notify(result.status === 'saved' ? t('reset-saved')
-      : result.status === 'write-failed' ? t('reset-failed') : shortcutFailure(result, catalog, t, runtime), result.status !== 'saved')
-  }
+  const { persist, resetAll } = createShortcutMutationHandlers({
+    edit, setBusy, mounted, resetRevision, setResetRevision, catalog, t, runtime, notify,
+  })
   const editorProps = { useCatalog, useConfig, useFixedCatalog, platform, runtime, edit: persist, recording, describeBinding, t,
     onClose: closeEditor,
     onSaved: () => { notify(t('saved')); closeEditor() },
@@ -255,20 +274,9 @@ export function ShortcutsSection({
   const closeEditor = (): void => {
     setTarget(null)
   }
-  const persist: typeof edit = async (...args) => {
-    setBusy(true)
-    const result = await edit(...args)
-    if (mounted.current) setBusy(false)
-    return result
-  }
-  const resetAll = async (): Promise<void> => {
-    if (resetRevision === null) return
-    const result = await persist({ type: 'reset-all' }, resetRevision)
-    if (!mounted.current) return
-    if (result.status === 'saved' || result.status === 'stale') setResetRevision(null)
-    notify(result.status === 'saved' ? t('reset-saved')
-      : result.status === 'write-failed' ? t('reset-failed') : shortcutFailure(result, catalog, t, runtime), result.status !== 'saved')
-  }
+  const { persist, resetAll } = createShortcutMutationHandlers({
+    edit, setBusy, mounted, resetRevision, setResetRevision, catalog, t, runtime, notify,
+  })
   const editorProps = {
     useCatalog, useConfig, useFixedCatalog, platform, runtime, edit: persist, recording, describeBinding, t,
     onClose: closeEditor,

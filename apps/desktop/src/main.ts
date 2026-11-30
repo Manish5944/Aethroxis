@@ -718,12 +718,12 @@ async function main(): Promise<void> {
     void track('desktop_upgrade_click', {})
     updateJournal?.action('download-requested')
     const state = await updates.download(version)
-    if (state.phase !== 'ready' || quitting) return state
+    if (state.phase !== 'ready' || isQuitting()) return state
     // Only a completed user-driven download opens this prompt; cancelling installation does not reopen it.
     // A confirmation on a hidden window would go unseen, so it waits for the next show; the mandatory
     // flow keeps its own taskbar and Dock attention instead.
     if (!isMandatory()) await windowShown()
-    if (quitting) return state
+    if (isQuitting()) return state
     return updates.install(version)
   }
   const windowShown = (): Promise<void> => new Promise((resolve) => {
@@ -1255,7 +1255,7 @@ async function main(): Promise<void> {
                   label: currentDesktopLocale().messages.backMenu,
                   accelerator: 'Ctrl+[',
                   click: () => {
-                    if (window.webContents.canGoBack()) window.webContents.goBack()
+                    if (window.webContents.navigationHistory.canGoBack()) window.webContents.navigationHistory.goBack()
                     else shortcuts.sendMenuCommand('navigation.back', window)
                   },
                 },
@@ -1263,7 +1263,7 @@ async function main(): Promise<void> {
                   label: currentDesktopLocale().messages.forwardMenu,
                   accelerator: 'Ctrl+]',
                   click: () => {
-                    if (window.webContents.canGoForward()) window.webContents.goForward()
+                    if (window.webContents.navigationHistory.canGoForward()) window.webContents.navigationHistory.goForward()
                     else shortcuts.sendMenuCommand('navigation.forward', window)
                   },
                 },

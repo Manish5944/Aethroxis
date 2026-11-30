@@ -78,7 +78,7 @@ export function installDesktopShortcuts(
   }
   const persistence = desktopKeybindings(userData, platform, publish)
   const assertSender = (event: IpcMainInvokeEvent): BrowserWindow => {
-    const window = (typeof BrowserWindow.fromWebContents === 'function' ? BrowserWindow.fromWebContents(event.sender as WebContents) : undefined) ?? getWindow()
+    const window = (typeof BrowserWindow.fromWebContents === 'function' ? BrowserWindow.fromWebContents(event.sender) : undefined) ?? getWindow()
     if (window === undefined || window.isDestroyed() || event.sender !== window.webContents
       || event.senderFrame !== window.webContents.mainFrame) throw new Error('desktop shortcuts: rejected sender')
     assertDesktopSender(event, ['app'])

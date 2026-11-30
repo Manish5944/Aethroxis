@@ -30,6 +30,7 @@ import { tabLedgerSource } from './tab-ledger.ts'
 import { PluginManagerController } from './manager-store.ts'
 import { en, zh, type PluginManagerLocaleKey } from './locales.ts'
 import { createNavigationStore } from './navigation-store.ts'
+import { createPlatformIntegrationsFace, type PlatformIntegrationsFace } from './platform-integrations-bridge.ts'
 import type {} from './slot-contract.ts'
 
 declare module '@deepseek-ai/cordis' {
@@ -105,6 +106,13 @@ export function apply(ctx: ClientContext): void {
   // page declares here, so the page never names a configurable plugin.
   const configLedger = configLedgerSource(ctx)
   const face = controller.inject(configLedger, tabLedgerSource(ctx), text => ctx.locale.resolveText(text))
+  let platformIntegrationsFace: PlatformIntegrationsFace | undefined
+  ctx.inject(['remote.platformIntegrations'], (scopedCtx) => {
+    platformIntegrationsFace = createPlatformIntegrationsFace(scopedCtx.remote.platformIntegrations)
+    return () => {
+      platformIntegrationsFace = undefined
+    }
+  })
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'plugin-manager.refresh-toast', locale: NS,
     inject: (): PluginRefreshToastFace => ({
@@ -122,28 +130,7 @@ export function apply(ctx: ClientContext): void {
       store,
       inject: () => ({
         ...face,
-        platformIntegrations: (() => {
-          const r = ctx.remote.platformIntegrations
-          if (r === undefined || typeof r.getState !== 'function') return undefined
-          const unwrap = <T>(
-            res: { readonly ok: true; readonly value: T }
-              | { readonly ok: false; readonly error: { readonly message: string } },
-          ): T => {
-            if (!res.ok) throw new Error(res.error.message)
-            return res.value
-          }
-          return {
-            getState: async () => unwrap(await r.getState()),
-            syncPlatformState: async (input: import('../shared/platform-integrations-types.ts').SyncPlatformStateInput) =>
-              unwrap(await r.syncPlatformState(input)),
-            removePlatform: async (platformId: string) => unwrap(await r.removePlatform(platformId)),
-            saveCustomMcp: async (server: import('../shared/platform-integrations-types.ts').CustomMcpServerConfig) =>
-              unwrap(await r.saveCustomMcp(server)),
-            toggleCustomMcp: async (id: string, enabled: boolean) => unwrap(await r.toggleCustomMcp(id, enabled)),
-            deleteCustomMcp: async (id: string) => unwrap(await r.deleteCustomMcp(id)),
-            testPlatformConnection: async (platformId: string) => unwrap(await r.testPlatformConnection(platformId)),
-          }
-        })(),
+        platformIntegrations: platformIntegrationsFace,
         selectPanel: (id: MainPanelId | null) => { ctx.layout.selectPanel(id) },
         startSession: (options?: { prompt?: unknown; clearPreviousDraft?: boolean }) => {
           const uiWorkspace = ctx.get('uiWorkspace') as {
@@ -255,6 +242,7 @@ export function apply(ctx: ClientContext): void {
       store,
       inject: () => ({
         ...face,
+        platformIntegrations: platformIntegrationsFace,
         initialSettingsView: true,
         onBrowseDirectory: () => {
           ctx.layout.selectPanel(PANEL_ID)

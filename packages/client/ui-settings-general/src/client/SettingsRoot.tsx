@@ -330,7 +330,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
   const renderTriggerRow = () => (
     <div className={clsx(css.triggerRow, !wide && css.railRow)}>
       {renderSlot('settings.launcher', {
-        wide, settingsOpen: isSettingsOpen, openSettings: inSettings ? () => actions.select('account') : (onOpenSettings ?? actions.open),
+        wide, settingsOpen: isSettingsOpen, openSettings: inSettings ? () => { actions.select('account') } : (onOpenSettings ?? actions.open),
         ...(shortcut?.keys.length ? { settingsShortcut: { keys: shortcut.keys, aria: shortcut.aria } } : {}),
         openOnboarding: (id) => { close(); setRequestedOnboarding(id) },
       }, { fallback: <Tooltip disabled={isSettingsOpen} label={t('trigger')} shortcutKeys={shortcut?.keys}>

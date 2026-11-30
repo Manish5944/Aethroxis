@@ -113,15 +113,15 @@ export function CustomMcpModal({
       transport,
       ...(transport === 'stdio'
         ? {
-            command: command.trim(),
-            args: parsedArgs,
-            cwd: cwd.trim() === '' ? undefined : cwd.trim(),
-            env: Object.keys(envObj).length > 0 ? envObj : undefined,
-          }
+          command: command.trim(),
+          args: parsedArgs,
+          cwd: cwd.trim() === '' ? undefined : cwd.trim(),
+          env: Object.keys(envObj).length > 0 ? envObj : undefined,
+        }
         : {
-            url: url.trim(),
-            headers: Object.keys(headersObj).length > 0 ? headersObj : undefined,
-          }),
+          url: url.trim(),
+          headers: Object.keys(headersObj).length > 0 ? headersObj : undefined,
+        }),
       toolCallTimeoutMs: timeoutSec * 1000,
       failOnStartupError: failOnStartup,
       maxInstructionBytes: maxInstructions,
@@ -156,7 +156,7 @@ export function CustomMcpModal({
   const yamlSnippet = useMemo(() => formatMcpYaml(currentConfig), [currentConfig])
 
   const handleCopyYaml = (): void => {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+    if (typeof navigator !== 'undefined') {
       void navigator.clipboard.writeText(yamlSnippet)
       setCopied(true)
       setTimeout(() => { setCopied(false) }, 2000)
@@ -363,7 +363,7 @@ export function CustomMcpModal({
                   <span>{t('mcpAddPair')}</span>
                 </button>
               </div>
-              {envPairs.map((pair) => (
+              {envPairs.map(pair => (
                 <div key={pair.id} className={css.kvRow}>
                   <input
                     type="text"
@@ -431,7 +431,7 @@ export function CustomMcpModal({
                   <span>{t('mcpAddPair')}</span>
                 </button>
               </div>
-              {headersPairs.map((pair) => (
+              {headersPairs.map(pair => (
                 <div key={pair.id} className={css.kvRow}>
                   <input
                     type="text"

@@ -57,7 +57,7 @@ export const bottomPanelStore = {
       const tabs = state.tabs.length > 0 ? state.tabs : [
         { id: 'bottom-term-1', title: defaultTabTitle(1) },
       ]
-      const activeTabId = state.tabs.length > 0 && state.activeTabId ? state.activeTabId : tabs[0]!.id
+      const activeTabId = state.tabs.length > 0 && state.activeTabId ? state.activeTabId : (tabs[0]?.id ?? 'bottom-term-1')
       state = {
         ...state,
         isOpen: true,
@@ -125,7 +125,7 @@ export const bottomPanelStore = {
       }
     } else {
       const nextActive = state.activeTabId === id
-        ? (tabs[index] ?? tabs[tabs.length - 1])!.id
+        ? ((tabs[index] ?? tabs[tabs.length - 1])?.id ?? '')
         : state.activeTabId
       state = {
         ...state,

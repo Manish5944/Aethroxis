@@ -47,8 +47,8 @@ type FilterMode = 'all' | 'connected' | 'not_configured'
 
 export function ChannelsPage({ t }: ChannelsPageProps): ReactElement {
   const storeState = useSyncExternalStore(
-    channelStore.subscribe,
-    channelStore.getSnapshot,
+    cb => channelStore.subscribe(cb),
+    () => channelStore.getSnapshot(),
   )
 
   const [activeModalDef, setActiveModalDef] = useState<ChannelDefinition | null>(null)
@@ -59,7 +59,7 @@ export function ChannelsPage({ t }: ChannelsPageProps): ReactElement {
     const query = search.trim().toLowerCase()
     return CHANNEL_DEFINITIONS.filter((def) => {
       const conn = storeState.connections[def.id]
-      const isConnected = conn?.status === 'connected'
+      const isConnected = conn.status === 'connected'
       if (filter === 'connected' && !isConnected) return false
       if (filter === 'not_configured' && isConnected) return false
       if (!query) return true
@@ -105,14 +105,14 @@ export function ChannelsPage({ t }: ChannelsPageProps): ReactElement {
                 className={css.searchInput}
                 placeholder={searchPlaceholder}
                 value={search}
-                onChange={e => setSearch(e.target.value)}
+                onChange={(e) => { setSearch(e.target.value) }}
                 aria-label={searchPlaceholder}
               />
               {search !== '' && (
                 <button
                   type="button"
                   className={css.searchClear}
-                  onClick={() => setSearch('')}
+                  onClick={() => { setSearch('') }}
                   aria-label="Clear search"
                 >
                   <CloseIcon size={12} />
@@ -127,7 +127,7 @@ export function ChannelsPage({ t }: ChannelsPageProps): ReactElement {
                   type="button"
                   className={clsx(css.filterTab, filter === 'all' && css.filterTabActive)}
                   aria-pressed={filter === 'all'}
-                  onClick={() => setFilter('all')}
+                  onClick={() => { setFilter('all') }}
                 >
                   {filterAll}
                 </button>
@@ -135,7 +135,7 @@ export function ChannelsPage({ t }: ChannelsPageProps): ReactElement {
                   type="button"
                   className={clsx(css.filterTab, filter === 'connected' && css.filterTabActive)}
                   aria-pressed={filter === 'connected'}
-                  onClick={() => setFilter('connected')}
+                  onClick={() => { setFilter('connected') }}
                 >
                   {filterConnected}
                 </button>
@@ -143,7 +143,7 @@ export function ChannelsPage({ t }: ChannelsPageProps): ReactElement {
                   type="button"
                   className={clsx(css.filterTab, filter === 'not_configured' && css.filterTabActive)}
                   aria-pressed={filter === 'not_configured'}
-                  onClick={() => setFilter('not_configured')}
+                  onClick={() => { setFilter('not_configured') }}
                 >
                   {filterNotConfigured}
                 </button>
@@ -154,7 +154,7 @@ export function ChannelsPage({ t }: ChannelsPageProps): ReactElement {
             <div className={css.grid}>
               {filteredDefs.map((def) => {
                 const conn = storeState.connections[def.id]
-                const status = conn?.status ?? 'not_configured'
+                const status = conn.status
                 const isConnected = status === 'connected'
                 const isDefault = storeState.defaultChannel === def.id && isConnected
                 const badge = statusBadgeInfo(status)
@@ -168,7 +168,7 @@ export function ChannelsPage({ t }: ChannelsPageProps): ReactElement {
                     <button
                       type="button"
                       className={css.topButton}
-                      onClick={() => setActiveModalDef(def)}
+                      onClick={() => { setActiveModalDef(def) }}
                       title={`${def.displayName} — ${def.description}`}
                     >
                       <div className={channelIconWrapperClass(def.id)}>
@@ -199,7 +199,7 @@ export function ChannelsPage({ t }: ChannelsPageProps): ReactElement {
                             <button
                               type="button"
                               className={css.btnDefault}
-                              onClick={() => channelStore.setDefault(def.id)}
+                              onClick={() => { channelStore.setDefault(def.id) }}
                             >
                               Set as default
                             </button>
@@ -225,7 +225,7 @@ export function ChannelsPage({ t }: ChannelsPageProps): ReactElement {
       {activeModalDef && (
         <ChannelSetupModal
           definition={activeModalDef}
-          onClose={() => setActiveModalDef(null)}
+          onClose={() => { setActiveModalDef(null) }}
         />
       )}
     </section>

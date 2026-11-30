@@ -236,8 +236,8 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
     }
   }, [])
 
-  const initialTheme = getTheme ? getTheme() : theme?.getTheme?.()
-  const [currentMode, setCurrentMode] = useState<ThemePreference>(initialTheme?.preference ?? 'system')
+  const initialTheme = getTheme()
+  const [currentMode, setCurrentMode] = useState<ThemePreference>(initialTheme.preference)
 
   useEffect(() => {
     if (subscribe) {
@@ -254,7 +254,6 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
 
   // Apply theme changes safely: only override brand accent and font family, preserving native platform surfaces
   useEffect(() => {
-    if (!theme?.overrideTokens) return
     const { light, dark } = stored
 
     if (light.accent && dark.accent) {
@@ -263,8 +262,8 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
       })
     }
 
-    const snapshot = getTheme ? getTheme() : theme.getTheme?.()
-    const activeScheme = snapshot?.active?.colorScheme ?? (currentMode === 'dark' ? 'dark' : 'light')
+    const snapshot = getTheme()
+    const activeScheme = snapshot.active.colorScheme
     const activeFont = activeScheme === 'dark' ? dark.font : light.font
     if (typeof theme.setFontFamily === 'function') {
       theme.setFontFamily('text', activeFont === 'System' ? '' : activeFont)
@@ -293,7 +292,7 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
 
   const handleSelectMode = (mode: ThemePreference): void => {
     setCurrentMode(mode)
-    if (typeof theme?.setTheme === 'function') {
+    if (typeof theme.setTheme === 'function') {
       theme.setTheme(mode)
     }
   }
@@ -305,7 +304,7 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
       dark: stored.dark,
     }
     try {
-      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      if (typeof navigator !== 'undefined' && typeof navigator.clipboard.writeText === 'function') {
         await navigator.clipboard.writeText(JSON.stringify(exportData, null, 2))
         setCopied(true)
         setTimeout(() => { setCopied(false) }, 2000)

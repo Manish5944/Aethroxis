@@ -1884,9 +1884,10 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
 
   useEffect(() => {
     if (!hostIntegrations) return
-    let active = true
+    const controller = new AbortController()
+    const isAborted = (): boolean => controller.signal.aborted
     void hostIntegrations.getState().then(async (snap) => {
-      if (!active) return
+      if (isAborted()) return
       applyHostSnapshot(snap)
       const known = new Set(snap.platforms.map(p => p.platformId))
       for (const id of installedPlatformIds) {
@@ -1904,12 +1905,12 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
             },
           } : {}),
         }).catch(() => null)
-        if (active && nextSnap !== null) {
+        if (!isAborted() && nextSnap !== null) {
           applyHostSnapshot(nextSnap)
         }
       }
     }).catch(() => undefined)
-    return () => { active = false }
+    return () => { controller.abort() }
   }, [hostIntegrations])
 
   const installedPlatforms = installedPlatformIds

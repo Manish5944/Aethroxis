@@ -46,6 +46,10 @@ vi.mock('../src/crash-report.ts', async importOriginal => ({
   writeCrashReport: vi.fn(async () => undefined),
   pruneCrashReports: vi.fn(async () => {}),
 }))
+vi.mock('../src/welcome-api.ts', async importOriginal => ({
+  ...await importOriginal<typeof import('../src/welcome-api.ts')>(),
+  needsWelcome: (auth: { loggedIn: boolean; hasApiKey: boolean }) => !auth.loggedIn && !auth.hasApiKey,
+}))
 vi.mock('electron', () => ({
   clipboard: { writeText: state.copy },
   app: {

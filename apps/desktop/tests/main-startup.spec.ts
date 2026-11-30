@@ -82,6 +82,20 @@ const harness = await vi.hoisted(async () => {
       isDestroyed: () => this.destroyed,
       setIgnoreMenuShortcuts: vi.fn(),
       focus: vi.fn(),
+      undo: vi.fn(),
+      redo: vi.fn(),
+      cut: vi.fn(),
+      copy: vi.fn(),
+      paste: vi.fn(),
+      delete: vi.fn(),
+      selectAll: vi.fn(),
+      reload: vi.fn(),
+      navigationHistory: {
+        canGoBack: vi.fn(() => false),
+        goBack: vi.fn(),
+        canGoForward: vi.fn(() => false),
+        goForward: vi.fn(),
+      },
       sendInputEvent: vi.fn(),
       send: vi.fn((channel: string, state: { policy?: { blocking: boolean } }) => {
         if (channel === 'dsh-desktop:mandatory-state' && state.policy?.blocking) policyBlocked.resolve()

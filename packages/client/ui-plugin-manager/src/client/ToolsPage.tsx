@@ -83,7 +83,7 @@ function SlotEntryRenderer({
     type StoreWithSub = { subscribe: (fn: () => void) => () => void; getSnapshot: () => unknown }
     const hookEntries = Object.entries(injected.hooks as Record<string, StoreWithSub>)
     for (const [name, store] of hookEntries) {
-      if (store && typeof store.subscribe === 'function' && typeof store.getSnapshot === 'function') {
+      if (typeof store.subscribe === 'function' && typeof store.getSnapshot === 'function') {
         const hookName = `use${name.charAt(0).toUpperCase()}${name.slice(1)}`
         hookProps[hookName] = getStoreHook(store)
       }
@@ -133,12 +133,12 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
 
   const renderSlot: RenderConfig = (key, owner, filter): ReactNode => {
     if (props.renderSlot) {
-      const res = props.renderSlot(key, owner as never, filter as never)
+      const res = props.renderSlot(key, owner, filter)
       if (res !== null && res !== undefined) return res
     }
     if (!props.slots) return null
     const entries = props.slots.entries(key)
-    if (!entries || entries.length === 0) return null
+    if (entries.length === 0) return null
     let matching = entries
     if (filter && typeof filter === 'object') {
       const f = filter as { only?: string; entryKey?: string }

@@ -80,7 +80,8 @@ export function installWindowsMenu(): { update(): void; dispose(): void } {
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault()
         const delta = event.key === 'ArrowRight' ? 1 : -1
-        const next = buttons[(index + delta + buttons.length) % buttons.length]!
+        const next = buttons[(index + delta + buttons.length) % buttons.length]
+        if (next === undefined) return
         button.tabIndex = -1
         next.tabIndex = 0
         next.focus()
@@ -106,10 +107,11 @@ export function installWindowsMenu(): { update(): void; dispose(): void } {
   const update = (): void => {
     const { messages } = resolveDesktopLocale(document.documentElement.lang)
     bar.setAttribute('aria-label', messages.menuBar)
-    buttons[0]!.textContent = messages.fileMenu
-    buttons[1]!.textContent = messages.edit
-    buttons[2]!.textContent = messages.viewMenu
-    buttons[3]!.textContent = messages.helpMenu
+    const labels = [messages.fileMenu, messages.edit, messages.viewMenu, messages.helpMenu]
+    for (const [index, label] of labels.entries()) {
+      const button = buttons[index]
+      if (button !== undefined) button.textContent = label
+    }
   }
   update()
   return {

@@ -11,7 +11,7 @@ class LarkBotService {
   private currentAppId: string | null = null
   private tenantAccessToken: string | null = null
   private tokenExpiry = 0
-  private pollTimer: any = null
+  private pollTimer: ReturnType<typeof setTimeout> | null = null
 
   public start(appId: string, appSecret: string, useFeishu?: boolean, allowedUsers?: string): void {
     if (this.running && this.currentAppId === appId) {
@@ -110,7 +110,7 @@ class LarkBotService {
             msg_type: 'text',
             content: JSON.stringify({ text: replyText }),
           }),
-        }).catch(err => console.warn('[lark-bot] send error:', err))
+        }).catch((err: unknown) => { console.warn('[lark-bot] send error:', err) })
       },
     })
   }

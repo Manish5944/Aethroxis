@@ -3191,13 +3191,13 @@ label.registryOption {
   color: #fca5a5;
 }
 
-.platformSection {
+.platformDetailSection {
   display: flex;
   flex-direction: column;
   gap: 12px;
 }
 
-.platformSectionHeader {
+.platformDetailSectionHeader {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -3205,14 +3205,14 @@ label.registryOption {
   border-bottom: 1px solid var(--dsw-alias-border-subtle);
 }
 
-.platformSectionHeading {
+.platformDetailSectionHeading {
   margin: 0;
   font-size: 15px;
   font-weight: 600;
   color: var(--dsw-alias-ink-primary);
 }
 
-.platformSectionCount {
+.platformDetailSectionCount {
   font-size: 13px;
   font-weight: 500;
   color: var(--dsw-alias-ink-secondary);

@@ -38,7 +38,7 @@ function BottomTabChip({
 
   const liveTitle = useSyncExternalStore(
     cb => model?.state.subscribe(cb) ?? (() => {}),
-    () => model?.state.getSnapshot()?.info?.title ?? model?.state.getSnapshot()?.title,
+    () => model?.state.getSnapshot().info?.title ?? model?.state.getSnapshot().title,
   )
 
   const title = liveTitle ?? tab.title
@@ -136,10 +136,13 @@ export function BottomTerminalPanel({
   getTheme,
   subscribeTheme,
 }: BottomTerminalPanelProps): ReactNode {
-  const panelState = useSyncExternalStore(bottomPanelStore.subscribe, bottomPanelStore.getSnapshot)
+  const panelState = useSyncExternalStore(
+    cb => bottomPanelStore.subscribe(cb),
+    () => bottomPanelStore.getSnapshot(),
+  )
   const [theme, setTheme] = useState(getTheme)
 
-  useEffect(() => subscribeTheme(next => setTheme(next)), [subscribeTheme])
+  useEffect(() => subscribeTheme((next) => { setTheme(next) }), [subscribeTheme])
 
   const sessionId = getSessionId()
   const cwd = getCwd()

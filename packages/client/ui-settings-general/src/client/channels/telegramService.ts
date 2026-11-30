@@ -146,23 +146,23 @@ class TelegramBotService {
     return null
   }
 
-  private getService<T = Record<string, unknown>>(name: string): T | undefined {
+  private getService(name: string): unknown {
     const ctx = this.getContext()
     if (!ctx) return undefined
-    if (typeof ctx.get === 'function') {
-      const s = ctx.get(name) as T | undefined
-      if (s) return s
+    const getter = ctx as { get?: (key: string) => unknown }
+    if (typeof getter.get === 'function') {
+      const s = getter.get(name)
+      if (s !== undefined) return s
     }
     const record = ctx as unknown as Record<string, unknown>
-    if (record[name]) return record[name] as T | undefined
-    if (ctx.root) {
-      if (typeof ctx.root.get === 'function') {
-        const s = ctx.root.get(name) as T | undefined
-        if (s) return s
-      }
-      const rootRecord = ctx.root as unknown as Record<string, unknown>
-      if (rootRecord[name]) return rootRecord[name] as T | undefined
+    if (record[name]) return record[name]
+    const rootGetter = ctx.root as { get?: (key: string) => unknown }
+    if (typeof rootGetter.get === 'function') {
+      const s = rootGetter.get(name)
+      if (s !== undefined) return s
     }
+    const rootRecord = ctx.root as unknown as Record<string, unknown>
+    if (rootRecord[name]) return rootRecord[name]
     return undefined
   }
 
@@ -194,6 +194,7 @@ class TelegramBotService {
       .map(u => u.trim().toLowerCase().replace(/^@/, ''))
       .filter(Boolean)
 
+    const isAborted = (): boolean => signal.aborted
     while (this.running && !signal.aborted) {
       try {
         const url = `https://api.telegram.org/bot${encodeURIComponent(botToken)}/getUpdates?offset=${this.offset}&timeout=20`
@@ -213,7 +214,7 @@ class TelegramBotService {
           }
         }
       } catch {
-        if (signal.aborted) break
+        if (isAborted()) break
         await new Promise(r => setTimeout(r, 3000))
       }
     }
@@ -255,9 +256,9 @@ class TelegramBotService {
    * Resolves the currently active or selected workspace in the application.
    */
   private getActiveWorkspace(): { workspaceId?: string | undefined; cwd?: string | undefined; title?: string | undefined } | null {
-    const uiWorkspace = this.getService<ServiceUiWorkspace>('uiWorkspace')
-    const workspaces = this.getService<ServiceWorkspaces>('workspaces')
-    const sessions = this.getService<ServiceSessions>('sessions')
+    const uiWorkspace = this.getService('uiWorkspace') as ServiceUiWorkspace | undefined
+    const workspaces = this.getService('workspaces') as ServiceWorkspaces | undefined
+    const sessions = this.getService('sessions') as ServiceSessions | undefined
 
     // 1. Try uiWorkspace.getActiveWorkspace() directly
     if (uiWorkspace && typeof uiWorkspace.getActiveWorkspace === 'function') {
@@ -282,7 +283,7 @@ class TelegramBotService {
       try {
         const raw = localStorage.getItem('dsh.sessions.current')
         if (raw) {
-          const parsed = JSON.parse(raw) as { sessionId?: unknown }
+          const parsed = JSON.parse(raw) as { sessionId?: unknown } | null
           if (parsed && typeof parsed.sessionId === 'string') {
             currentSessionId = parsed.sessionId
           }
@@ -301,7 +302,7 @@ class TelegramBotService {
         }
 
         if (sessions?.list?.getSnapshot) {
-          const sessionSummary = sessions.list.getSnapshot()?.byId?.[currentSessionId]
+          const sessionSummary = sessions.list.getSnapshot().byId?.[currentSessionId]
           const scwd = sessionSummary?.cwd?.toLowerCase()
           if (scwd) {
             const byCwd = items.find((w: WorkspaceItemLike) => {
@@ -332,9 +333,9 @@ class TelegramBotService {
     chatId: number,
     _senderName?: string,
   ): Promise<{ sessionId: string; ref: SessionRefLike; isNew: boolean } | null> {
-    const sessions = this.getService<ServiceSessions>('sessions')
-    const workspaces = this.getService<ServiceWorkspaces>('workspaces')
-    const uiWorkspace = this.getService<ServiceUiWorkspace>('uiWorkspace')
+    const sessions = this.getService('sessions') as ServiceSessions | undefined
+    const workspaces = this.getService('workspaces') as ServiceWorkspaces | undefined
+    const uiWorkspace = this.getService('uiWorkspace') as ServiceUiWorkspace | undefined
 
     if (!sessions || typeof sessions.retain !== 'function') {
       console.warn('[telegram-bot] sessions service not found in context')
@@ -359,7 +360,7 @@ class TelegramBotService {
         }
       }
       if (targetCwd && sessions.list?.getSnapshot) {
-        const sessionSummary = sessions.list.getSnapshot()?.byId?.[sessionId]
+        const sessionSummary = sessions.list.getSnapshot().byId?.[sessionId]
         if (sessionSummary?.cwd) {
           const scwd = sessionSummary.cwd.toLowerCase()
           const tcwd = targetCwd.toLowerCase()
@@ -526,7 +527,9 @@ class TelegramBotService {
     try {
       // 1. Get or create the mapped session in Aethroxis
       const sessionInfo = await this.getOrCreateSession(chatId, senderName)
-      if (!sessionInfo?.ref?.binding?.session) {
+      const binding = sessionInfo?.ref.binding
+      const session = binding?.session
+      if (!sessionInfo || !binding || !session) {
         clearInterval(typingInterval)
         await this.sendMessage(
           botToken,
@@ -538,15 +541,10 @@ class TelegramBotService {
       }
 
       const { ref, sessionId } = sessionInfo
-      const session = ref.binding?.session
-      const eventSource = ref.binding?.eventSource
-      if (!session) {
-        clearInterval(typingInterval)
-        return
-      }
+      const eventSource = binding.eventSource
 
       // Count existing entries to detect new response events from this turn
-      const initialEntryCount = eventSource?.getSnapshot?.()?.entries?.length ?? 0
+      const initialEntryCount = eventSource?.getSnapshot?.().entries?.length ?? 0
 
       // Desktop notification
       this.notifyDesktop(
@@ -558,7 +556,7 @@ class TelegramBotService {
       await session.prompt([{ type: 'text', text }], 'queue')
 
       // Ensure the chat is focused in the UI
-      const uiWorkspace = this.getService<ServiceUiWorkspace>('uiWorkspace')
+      const uiWorkspace = this.getService('uiWorkspace') as ServiceUiWorkspace | undefined
       if (uiWorkspace && typeof uiWorkspace.openSession === 'function') {
         try {
           uiWorkspace.openSession(sessionId)
@@ -604,7 +602,7 @@ class TelegramBotService {
     timeoutMs: number,
   ): Promise<string | null> {
     const startTime = Date.now()
-    const eventSource = ref?.binding?.eventSource
+    const eventSource = ref.binding?.eventSource
 
     return new Promise<string | null>((resolve) => {
       let resolved = false
@@ -612,7 +610,7 @@ class TelegramBotService {
 
       const inspectSnapshot = () => {
         if (resolved) return
-        const entries = eventSource?.getSnapshot?.()?.entries
+        const entries = eventSource?.getSnapshot?.().entries
         if (!Array.isArray(entries)) return
 
         let turnCompleted = false

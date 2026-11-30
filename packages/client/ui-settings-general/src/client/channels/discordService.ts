@@ -19,12 +19,19 @@ interface DiscordMessage {
   content: string
 }
 
+interface DiscordGatewayPayload {
+  op: number
+  s?: number | null
+  t?: string | null
+  d?: unknown
+}
+
 class DiscordBotService {
   private ws: WebSocket | null = null
   private running = false
   private currentToken: string | null = null
-  private heartbeatTimer: any = null
-  private reconnectTimer: any = null
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null
+  private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private sequence: number | null = null
 
   public start(botToken: string, allowedUsers?: string, guildId?: string): void {
@@ -84,14 +91,15 @@ class DiscordBotService {
 
       this.ws.onmessage = (event) => {
         try {
-          const payload = JSON.parse(event.data as string)
-          if (payload.s) {
+          const payload = JSON.parse(event.data as string) as DiscordGatewayPayload
+          if (typeof payload.s === 'number') {
             this.sequence = payload.s
           }
 
           // Opcode 10: Hello -> start heartbeat
           if (payload.op === 10) {
-            const interval = payload.d?.heartbeat_interval || 41250
+            const helloData = payload.d as { heartbeat_interval?: number } | null | undefined
+            const interval = helloData?.heartbeat_interval || 41250
             if (this.heartbeatTimer) clearInterval(this.heartbeatTimer)
             this.heartbeatTimer = setInterval(() => {
               if (this.ws?.readyState === WebSocket.OPEN) {
@@ -110,7 +118,7 @@ class DiscordBotService {
           if (payload.op === 0 && payload.t === 'MESSAGE_CREATE') {
             const msg = payload.d as DiscordMessage
             // Skip bot messages
-            if (msg.author?.bot) return
+            if (msg.author.bot) return
             // Guild filter if configured
             if (targetGuildId && msg.guild_id && msg.guild_id !== targetGuildId) return
 
@@ -135,11 +143,9 @@ class DiscordBotService {
       }
     } catch (e) {
       console.warn('[discord-bot] failed to create WebSocket:', e)
-      if (this.running) {
-        this.reconnectTimer = setTimeout(() => {
-          this.connectGateway(botToken, allowedUsers, targetGuildId)
-        }, 8000)
-      }
+      this.reconnectTimer = setTimeout(() => {
+        this.connectGateway(botToken, allowedUsers, targetGuildId)
+      }, 8000)
     }
   }
 
@@ -148,7 +154,7 @@ class DiscordBotService {
     message: DiscordMessage,
     allowedUsers?: string,
   ): Promise<void> {
-    const text = message.content?.trim()
+    const text = message.content.trim()
     if (!text) return
 
     const authorName = message.author.username

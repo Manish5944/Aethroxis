@@ -394,9 +394,9 @@ export const InputBar = memo(function InputBar({
     window.dispatchEvent(new CustomEvent('aethroxis:session-status', {
       detail: {
         running,
-        promptError: promptError ? String(promptError) : null,
+        promptError: promptError ? (promptError.error.message || promptError.error.code) : null,
         lastAgentError,
-        openError: openError ? String(openError.message || openError.code || '') : null,
+        openError: openError ? (openError.message || openError.code) : null,
         noticeError: notice?.level === 'error' ? notice.text : null,
       },
     }))

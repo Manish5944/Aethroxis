@@ -76,7 +76,7 @@ class DingtalkBotService {
             msgtype: 'text',
             text: { content: replyText },
           }),
-        }).catch(err => console.warn('[dingtalk-bot] reply error:', err))
+        }).catch((err: unknown) => { console.warn('[dingtalk-bot] reply error:', err) })
       },
     })
   }

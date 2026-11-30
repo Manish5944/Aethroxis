@@ -53,7 +53,7 @@ export interface PlatformApiSpec {
   readonly authQueryParam?: string | undefined
   readonly testPath?: string | undefined
   readonly testMethod?: 'GET' | 'POST' | undefined
-  readonly testBody?: unknown | undefined
+  readonly testBody?: unknown
   readonly extraHeaders?: Readonly<Record<string, string>> | undefined
   readonly docsUrl: string
   readonly privacyUrl: string

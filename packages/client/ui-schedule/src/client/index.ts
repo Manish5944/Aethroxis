@@ -154,7 +154,7 @@ export function apply(ctx: ClientContext): void {
   )
   const getWorkspaces = () => {
     try {
-      return ctx.workspaces?.list?.getSnapshot()?.items ?? []
+      return ctx.workspaces.list.getSnapshot().items
     } catch {
       return []
     }
@@ -164,15 +164,24 @@ export function apply(ctx: ClientContext): void {
       const modelDirectories = ctx.get('modelDirectories') as { catalog?: { load: () => Promise<ModelCatalog> } } | undefined
       if (modelDirectories?.catalog?.load) {
         const cat = await modelDirectories.catalog.load()
-        if (cat && cat.groups && cat.groups.length > 0) return cat
+        if (cat.groups.length > 0) return cat
       }
-      const remoteSession = (ctx.remote as unknown as { session?: { modelCatalog?: () => Promise<{ ok: boolean; value: ModelCatalog }> } })?.session
+      const remoteObj: {
+        session?: { modelCatalog?: () => Promise<{ ok: boolean; value?: ModelCatalog }> }
+      } = ctx.remote
+      const remoteSession = remoteObj.session
       if (remoteSession?.modelCatalog) {
         const res = await remoteSession.modelCatalog()
         if (res.ok && res.value) return res.value
       }
       const connection = ctx.get('connection') as {
-        rpc?: { call: (channel: string, endpoint: string, payload: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }> }
+        rpc?: {
+          call: (
+            channel: string,
+            endpoint: string,
+            payload: unknown,
+          ) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }>
+        }
       } | undefined
       if (connection?.rpc?.call) {
         const res = await connection.rpc.call('/api', 'session/modelCatalog', { args: {} }) as { ok: boolean; value?: ModelCatalog }
@@ -183,13 +192,18 @@ export function apply(ctx: ClientContext): void {
     }
     return null
   }
-  const createTask = async (request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string }) => {
+  const createTask = async (
+    request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string },
+  ) => {
     try {
-      const scheduleRemote = (ctx.remote as unknown as {
+      const scheduleObj: {
         schedule?: {
-          create?: (req: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }>
+          create?: (
+            req: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string },
+          ) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }>
         }
-      })?.schedule
+      } = ctx.remote
+      const scheduleRemote = scheduleObj.schedule
       if (scheduleRemote?.create) {
         const response = await scheduleRemote.create(request)
         if (!response.ok) {
@@ -197,7 +211,13 @@ export function apply(ctx: ClientContext): void {
         }
       } else {
         const connection = ctx.get('connection') as {
-          rpc?: { call: (channel: string, endpoint: string, payload: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }> }
+          rpc?: {
+            call: (
+              channel: string,
+              endpoint: string,
+              payload: unknown,
+            ) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }>
+          }
         } | undefined
         if (connection?.rpc?.call) {
           const res = await connection.rpc.call('/api', 'schedule/create', { args: { request } })
@@ -248,16 +268,25 @@ export function apply(ctx: ClientContext): void {
       onCreateTask: createTask,
       onRunTask: async (record: ScheduleCatalogEntry) => {
         try {
-          const scheduleRemote = (ctx.remote as unknown as {
+          const scheduleObj: {
             schedule?: {
-              run?: (req: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }>
+              run?: (
+                req: { id: ScheduleId; sessionId: SessionId },
+              ) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }>
             }
-          })?.schedule
+          } = ctx.remote
+          const scheduleRemote = scheduleObj.schedule
           if (scheduleRemote?.run) {
             await scheduleRemote.run({ id: record.id, sessionId: record.sessionId })
           } else {
             const connection = ctx.get('connection') as {
-              rpc?: { call: (channel: string, endpoint: string, payload: unknown) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }> }
+              rpc?: {
+                call: (
+                  channel: string,
+                  endpoint: string,
+                  payload: unknown,
+                ) => Promise<{ ok: boolean; value?: unknown; error?: { message?: string } }>
+              }
             } | undefined
             if (connection?.rpc?.call) {
               await connection.rpc.call('/api', 'schedule/run', { args: { request: { id: record.id, sessionId: record.sessionId } } })

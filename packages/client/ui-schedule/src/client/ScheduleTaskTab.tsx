@@ -45,7 +45,9 @@ export interface ScheduleTaskBindingInjected {
 export interface ScheduleTaskTabInjected extends TaskDetailInjected, ScheduleTaskCatalogInjected, ScheduleTaskBindingInjected {
   readonly getWorkspaces?: (() => readonly { workspaceId: string; title: string; path?: string }[]) | undefined
   readonly fetchModelCatalog?: (() => Promise<ModelCatalog | null>) | undefined
-  readonly onCreateTask?: ((request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string }) => Promise<{ ok: boolean; error?: string }>) | undefined
+  readonly onCreateTask?: ((
+    request: ScheduleCreateRequest & { workspaceId?: string; model?: string; provider?: string; effort?: string },
+  ) => Promise<{ ok: boolean; error?: string }>) | undefined
 }
 
 /** Props of the task tab's body: the tab it draws, localized copy, and its catalog face. */
@@ -131,11 +133,7 @@ export function ScheduleTaskTab(props: ScheduleTaskTabProps): ReactNode {
     </div>
   }
 
-  const editingEntry: ScheduleCatalogEntry = (catalogRecord ?? {
-    ...task,
-    sessionId: (task as ScheduleCatalogEntry).sessionId ?? sessionId,
-    status: (task as ScheduleCatalogEntry).status ?? 'active',
-  }) as ScheduleCatalogEntry
+  const editingEntry: ScheduleCatalogEntry = catalogRecord ?? task
 
   return (
     <aside className={css.tabBody} role="complementary" aria-label={t('detail.label')}>
@@ -147,57 +145,53 @@ export function ScheduleTaskTab(props: ScheduleTaskTabProps): ReactNode {
         onClose={() => {
           tab.actions.close()
         }}
-        onDelete={props.onDelete ? async (id) => {
+        onDelete={async (id) => {
           await props.onDelete(id)
           await onRetry()
-        } : undefined}
+        }}
         onCreate={async (request) => {
-          if (props.onUpdateTiming && task) {
-            let change: ScheduleTimingChange | undefined
-            if (request.daily) {
-              change = { kind: 'daily', daily: request.daily }
-            } else if (request.weekly) {
-              change = { kind: 'weekly', weekly: request.weekly }
-            } else if (request.cron) {
-              change = { kind: 'cron', cron: request.cron }
-            } else if (request.every_seconds !== undefined) {
-              change = { kind: 'every', every_seconds: request.every_seconds }
-            } else if (request.at) {
-              change = { kind: 'at', at: request.at }
-            }
-
-            const res = await props.onUpdateTiming({
-              id: task.id,
-              sessionId: editingEntry.sessionId ?? sessionId,
-              expected: task,
-              title: request.title,
-              prompt: request.prompt,
-              ...(change !== undefined ? { change } : {}),
-            })
-
-            if (res.ok && ('record' in res.value && res.value.updated || !('code' in res.value))) {
-              await onRetry()
-              tab.actions.close()
-              return { ok: true }
-            }
-            if (!res.ok) {
-              return { ok: false, error: res.error?.message ?? 'Failed to update task' }
-            }
-            if ('code' in res.value && res.value.code) {
-              return { ok: false, error: res.value.code }
-            }
+          let change: ScheduleTimingChange | undefined
+          if (request.daily) {
+            change = { kind: 'daily', daily: request.daily }
+          } else if (request.weekly) {
+            change = { kind: 'weekly', weekly: request.weekly }
+          } else if (request.cron) {
+            change = { kind: 'cron', cron: request.cron }
+          } else if (request.every_seconds !== undefined) {
+            change = { kind: 'every', every_seconds: request.every_seconds }
+          } else if (request.at) {
+            change = { kind: 'at', at: request.at }
           }
 
-          if (task && props.onDelete) {
-            await props.onDelete(task.id)
+          const res = await props.onUpdateTiming({
+            id: task.id,
+            sessionId: editingEntry.sessionId,
+            expected: task,
+            title: request.title,
+            prompt: request.prompt,
+            ...(change !== undefined ? { change } : {}),
+          })
+
+          if (res.ok && ('record' in res.value && res.value.updated || !('code' in res.value))) {
+            await onRetry()
+            tab.actions.close()
+            return { ok: true }
           }
+          if (!res.ok) {
+            return { ok: false, error: res.error.message }
+          }
+          if ('code' in res.value) {
+            return { ok: false, error: res.value.code }
+          }
+
+          await props.onDelete(task.id)
           if (props.onCreateTask) {
-            const res = await props.onCreateTask(request)
-            if (res.ok) {
+            const createRes = await props.onCreateTask(request)
+            if (createRes.ok) {
               await onRetry()
               tab.actions.close()
             }
-            return res
+            return createRes
           }
 
           return { ok: false, error: 'Task update service is not available' }

@@ -8,7 +8,7 @@ const STORAGE_KEY = 'aethroxis.disabled_models'
  * Load the set of model IDs that the user has explicitly disabled.
  */
 export function loadDisabledModelIds(): Set<string> {
-  if (typeof window === 'undefined' || !window.localStorage) {
+  if (typeof window === 'undefined') {
     return new Set<string>()
   }
   try {
@@ -28,7 +28,7 @@ export function loadDisabledModelIds(): Set<string> {
  * Save the set of model IDs that the user has explicitly disabled.
  */
 export function saveDisabledModelIds(disabled: Set<string>): void {
-  if (typeof window === 'undefined' || !window.localStorage) return
+  if (typeof window === 'undefined') return
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...disabled]))
   } catch {
