@@ -308,6 +308,7 @@
   box-sizing: border-box;
   border: 1px solid transparent;
   border-radius: 9999px;
+  corner-shape: round;
   background: var(--dsw-alias-button-neutral-fill);
   color: var(--dsw-alias-label-primary);
   font-size: 13px;
@@ -326,7 +327,7 @@
   background: var(--dsw-alias-bg-panel, #ffffff);
   border-color: var(--dsw-alias-border-l4);
   color: var(--dsw-alias-label-primary);
-  box-shadow: 0 0 0 1px var(--dsw-alias-border-l4);
+  box-shadow: 0 0 0 1px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 
 .searchIcon {
@@ -365,6 +366,7 @@
   height: 18px;
   border: none;
   border-radius: 9999px;
+  corner-shape: round;
   padding: 0;
   background: transparent;
   cursor: pointer;
@@ -450,7 +452,7 @@
   border: none;
   outline: none;
   box-shadow: none;
-  border-radius: var(--dsw-radius-md, 8px);
+  border-radius: var(--dsw-radius-sm);
   background: transparent;
   color: var(--dsw-alias-label-secondary, #4b5563);
   cursor: pointer;

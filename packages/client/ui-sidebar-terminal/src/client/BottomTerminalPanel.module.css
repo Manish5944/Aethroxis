@@ -58,7 +58,7 @@
   font-size: var(--dsh-content-font-size-secondary, 13px);
   line-height: 1;
   white-space: nowrap;
-  border-radius: var(--dsw-radius-sm, 6px);
+  border-radius: var(--dsw-radius-sm);
   cursor: pointer;
   touch-action: none;
   user-select: none;
@@ -133,7 +133,7 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: var(--dsw-radius-sm, 6px);
+  border-radius: var(--dsw-radius-sm);
   border: none;
   background: transparent;
   color: var(--dsw-alias-label-secondary);

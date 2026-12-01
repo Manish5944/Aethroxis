@@ -1625,8 +1625,6 @@ export const it: Record<string, Record<string, string>> = {
     'presetCordisName': 'ModalitÃ  Creatore',
     'presetMinimalDescription': 'L\'agente utilizza una lettura da terminale e da immagine, con compattazione del contesto. Utile per testare e confrontare le sue prestazioni di base.',
     'presetMinimalName': 'ModalitÃ  minima',
-    'presetOperatorDescription': 'Gestisci le applicazioni desktop, il sistema operativo e i browser Web utilizzando azioni dell\'interfaccia utente autonome.',
-    'presetOperatorName': 'ModalitÃ  operatore',
     'presetPtcDescription': 'Include tutte le funzionalitÃ  della modalitÃ  Standard. PiÃ¹ adatto alle attivitÃ  che richiamano gli strumenti in batch e quindi filtrano, organizzano, deduplicano, contano o riepilogano i risultati.',
     'presetPtcName': 'ModalitÃ  PTC',
     'presetStandardDescription': 'Lavora con codice, file e informazioni. Adatto per la maggior parte delle attivitÃ , con ricerca, modifica, comandi del terminale e altri strumenti disponibili secondo necessitÃ .',

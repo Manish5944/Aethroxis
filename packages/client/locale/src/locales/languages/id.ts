@@ -1625,8 +1625,6 @@ export const id: Record<string, Record<string, string>> = {
     'presetCordisName': 'Mode pencipta',
     'presetMinimalDescription': 'Agen menggunakan terminal dan pembacaan gambar, dengan pemadatan konteks. Berguna untuk menguji dan membandingkan kinerja dasarnya.',
     'presetMinimalName': 'Modus minimal',
-    'presetOperatorDescription': 'Operasikan aplikasi desktop, sistem operasi, dan browser web menggunakan tindakan UI otonom.',
-    'presetOperatorName': 'Modus operator',
     'presetPtcDescription': 'Mencakup semua kemampuan mode Standar. Lebih cocok untuk tugas yang memanggil alat dalam batch dan kemudian memfilter, mengatur, menghapus duplikat, menghitung, atau meringkas hasilnya.',
     'presetPtcName': 'Modus PTC',
     'presetStandardDescription': 'Bekerja dengan kode, file, dan informasi. Cocok untuk sebagian besar tugas, dengan pencarian, pengeditan, perintah terminal, dan alat lain tersedia sesuai kebutuhan.',

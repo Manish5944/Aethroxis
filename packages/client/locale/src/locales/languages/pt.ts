@@ -1625,8 +1625,6 @@ export const pt: Record<string, Record<string, string>> = {
     'presetCordisName': 'Modo criador',
     'presetMinimalDescription': 'O agente utiliza terminal e leitura de imagens, com compactaÃ§Ã£o de contexto. Ãtil para testar e comparar seu desempenho bÃ¡sico.',
     'presetMinimalName': 'Modo mÃ­nimo',
-    'presetOperatorDescription': 'Opere aplicativos de desktop, o sistema operacional e navegadores da Web usando aÃ§Ãµes de UI autÃ´nomas.',
-    'presetOperatorName': 'Modo operador',
     'presetPtcDescription': 'Inclui todos os recursos do modo PadrÃ£o. Mais adequado para tarefas que chamam ferramentas em lotes e depois filtram, organizam, desduplicam, contam ou resumem os resultados.',
     'presetPtcName': 'Modo PTC',
     'presetStandardDescription': 'Trabalhe com cÃ³digo, arquivos e informaÃ§Ãµes. Adequado para a maioria das tarefas, com pesquisa, ediÃ§Ã£o, comandos de terminal e outras ferramentas disponÃ­veis conforme necessÃ¡rio.',

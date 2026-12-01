@@ -1625,8 +1625,6 @@ export const tr: Record<string, Record<string, string>> = {
     'presetCordisName': 'YaratÄ±cÄ± modu',
     'presetMinimalDescription': 'AracÄ±, baÄlam sÄ±kÄ±ÅtÄ±rmalÄ± bir terminal ve gÃ¶rÃ¼ntÃ¼ okuma kullanÄ±r. Temel performansÄ±nÄ± test etmek ve karÅÄ±laÅtÄ±rmak iÃ§in kullanÄ±ÅlÄ±dÄ±r.',
     'presetMinimalName': 'Minimal mod',
-    'presetOperatorDescription': 'BaÄÄ±msÄ±z kullanÄ±cÄ± arayÃ¼zÃ¼ eylemlerini kullanarak masaÃ¼stÃ¼ uygulamalarÄ±nÄ±, iÅletim sistemini ve web tarayÄ±cÄ±larÄ±nÄ± Ã§alÄ±ÅtÄ±rÄ±n.',
-    'presetOperatorName': 'OperatÃ¶r modu',
     'presetPtcDescription': 'TÃ¼m Standart mod yeteneklerini iÃ§erir. AraÃ§larÄ± toplu olarak Ã§aÄÄ±ran ve ardÄ±ndan sonuÃ§larÄ± filtreleyen, organize eden, tekilleÅtiren, sayan veya Ã¶zetleyen gÃ¶revlere daha uygundur.',
     'presetPtcName': 'PTC modu',
     'presetStandardDescription': 'Kod, dosya ve bilgilerle Ã§alÄ±ÅÄ±n. GerektiÄinde kullanÄ±labilen arama, dÃ¼zenleme, terminal komutlarÄ± ve diÄer araÃ§larla Ã§oÄu gÃ¶reve uygundur.',

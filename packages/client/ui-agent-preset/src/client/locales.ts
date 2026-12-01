@@ -21,8 +21,6 @@ export type AgentPresetSettingsKey =
   | 'presetMinimalDescription'
   | 'presetCordisName'
   | 'presetCordisDescription'
-  | 'presetOperatorName'
-  | 'presetOperatorDescription'
   | 'inUse'
   | 'noDescription'
   | 'brokenBadge'
@@ -61,9 +59,6 @@ export const en: Record<AgentPresetSettingsKey, string> = {
   presetCordisName: 'Plugin Creator',
   presetCordisDescription:
     'Customize DSH through conversation. Let the agent write plugins that add features or UI, or combine tools and prompts to create your own mode.',
-  presetOperatorName: 'Operator mode',
-  presetOperatorDescription:
-    'Operate desktop applications, the operating system, and web browsers using autonomous UI actions.',
 
   inUse: 'New task default',
 
@@ -105,8 +100,6 @@ export const zh: Record<AgentPresetSettingsKey, string> = {
   presetMinimalDescription: 'Agent 使用终端和图片读取工具，并支持上下文压缩，适合测试和对比其基础表现。',
   presetCordisName: 'Plugin Creator',
   presetCordisDescription: '用对话定制 DSH：让 Agent 编写插件，添加新功能或界面；也能组合工具和提示词，创建自己的模式。',
-  presetOperatorName: '操作模式',
-  presetOperatorDescription: '通过自动化 UI 操作操控桌面应用程序、操作系统和网页浏览器。',
 
   inUse: '新任务默认',
 

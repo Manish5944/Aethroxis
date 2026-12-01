@@ -1626,8 +1626,6 @@ Target version: {version}`,
     'presetCordisName': 'Tryb twÃ³rcy',
     'presetMinimalDescription': 'Agent korzysta z terminala i odczytu obrazu z zagÄszczeniem kontekstu. Przydatne do testowania i porÃ³wnywania jego podstawowej wydajnoÅci.',
     'presetMinimalName': 'Tryb minimalny',
-    'presetOperatorDescription': 'ObsÅuguj aplikacje komputerowe, system operacyjny i przeglÄdarki internetowe, korzystajÄc z autonomicznych dziaÅaÅ interfejsu uÅ¼ytkownika.',
-    'presetOperatorName': 'Tryb operatora',
     'presetPtcDescription': 'Zawiera wszystkie moÅ¼liwoÅci trybu standardowego. Lepiej nadaje siÄ do zadaÅ, ktÃ³re wywoÅujÄ narzÄdzia partiami, a nastÄpnie filtrujÄ, organizujÄ, deduplikujÄ, liczÄ lub podsumowujÄ wyniki.',
     'presetPtcName': 'Tryb PTC',
     'presetStandardDescription': 'Pracuj z kodem, plikami i informacjami. Nadaje siÄ do wiÄkszoÅci zadaÅ, z wyszukiwaniem, edycjÄ, poleceniami terminala i innymi narzÄdziami dostÄpnymi w razie potrzeby.',

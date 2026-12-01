@@ -6,6 +6,8 @@
   min-width: 0;
   min-height: 0;
   overflow-y: auto;
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
   background: var(--dsw-alias-bg-base);
   color: var(--dsw-alias-label-primary);
   scrollbar-gutter: stable;
@@ -74,7 +76,7 @@
 }
 
 .backButton:focus-visible {
-  outline: 2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color, #4176e6);
+  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
   outline-offset: 2px;
   border-radius: 4px;
 }
@@ -98,8 +100,8 @@
 /* Task name card */
 .taskNameCard {
   background: var(--dsw-alias-bg-layer-2);
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 16px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
   padding: 10px 18px;
   margin-bottom: 14px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -133,8 +135,8 @@
 /* Instructions card */
 .instructionsCard {
   background: var(--dsw-alias-bg-layer-2);
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 16px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
   padding: 14px 18px;
   margin-bottom: 18px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
@@ -163,9 +165,9 @@
 .textarea:focus,
 .textarea:focus-visible,
 .textarea:active {
-  outline: none !important;
-  box-shadow: none !important;
-  border: none !important;
+  outline: none;
+  box-shadow: none;
+  border: none;
 }
 
 .textarea::placeholder {
@@ -195,7 +197,7 @@
   height: 28px;
   padding: 0 6px 0 8px;
   border: none;
-  border-radius: var(--dsw-radius-sm, 6px);
+  border-radius: var(--dsw-radius-sm);
   outline: none;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
@@ -256,9 +258,10 @@
   min-width: 320px;
   max-width: 440px;
   background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2));
-  border: 1px solid var(--dsw-alias-border-l1);
-  border-radius: 14px;
-  box-shadow: var(--dsw-elevation-prominent, 0 10px 25px -5px rgba(0, 0, 0, 0.2));
+  border: 0;
+  --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
+  border-radius: var(--dsw-radius-md);
+  box-shadow: var(--dsw-elevation-prominent);
   padding: 6px;
   z-index: 1100;
   animation: pageFadeIn 0.12s ease-out;
@@ -279,7 +282,7 @@
   height: 34px;
   padding: 0 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--dsw-radius-sm);
   background: transparent;
   color: var(--dsw-alias-label-primary);
   font-size: 13px;
@@ -334,7 +337,7 @@
   height: 30px;
   padding: 0 6px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--dsw-radius-sm);
   background: transparent;
   color: var(--dsw-alias-label-primary);
   font-size: 12px;
@@ -393,7 +396,7 @@
   min-height: 32px;
   padding: 6px 8px;
   border: none;
-  border-radius: 6px;
+  border-radius: var(--dsw-radius-sm);
   background: transparent;
   color: var(--dsw-alias-label-primary);
   font-size: 13px;
@@ -425,8 +428,8 @@
 /* Schedule options card */
 .settingsCard {
   background: var(--dsw-alias-bg-layer-2);
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 16px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
   overflow: visible;
   display: flex;
   flex-direction: column;
@@ -447,7 +450,7 @@
   top: 0;
   left: 20px;
   right: 20px;
-  height: 1px;
+  height: 0.5px;
   background: var(--dsw-alias-border-l1, rgba(0, 0, 0, 0.08));
   pointer-events: none;
 }
@@ -475,7 +478,7 @@
   font-size: 14px;
   font-family: inherit;
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   transition: background 0.15s, outline 0.15s;
   user-select: none;
 }
@@ -510,8 +513,8 @@
   z-index: 50;
   min-width: 170px;
   background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2));
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 14px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.1);
   padding: 6px;
   display: flex;
@@ -542,7 +545,7 @@
   color: var(--dsw-alias-label-primary);
   font-size: 14px;
   font-family: inherit;
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   cursor: pointer;
   text-align: left;
   transition: background 0.12s;
@@ -681,7 +684,8 @@
   width: 100%;
   padding: 13px 24px;
   border-radius: 9999px;
-  border: 1px solid var(--dsw-alias-border-l2);
+  corner-shape: round;
+  border: 0.5px solid var(--dsw-alias-border-l2);
   background: var(--dsw-alias-bg-layer-2);
   cursor: pointer;
   outline: none;
@@ -736,8 +740,8 @@
   min-width: 250px;
   max-width: 320px;
   background: var(--dsw-alias-bg-overlay, var(--dsw-alias-bg-layer-2));
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 16px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-lg);
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
   padding: 8px;
   z-index: 100;
@@ -765,7 +769,7 @@
   gap: 10px;
   width: 100%;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-md);
   border: none;
   background: transparent;
   color: var(--dsw-alias-label-primary);
@@ -818,8 +822,8 @@
   padding: 6px 10px;
   margin: 0 4px 8px 4px;
   background: var(--dsw-alias-bg-base);
-  border: 1px solid var(--dsw-alias-border-l2);
-  border-radius: 10px;
+  border: 0.5px solid var(--dsw-alias-border-l2);
+  border-radius: var(--dsw-radius-md);
 }
 
 .searchIcon {
@@ -860,7 +864,7 @@
 .errorBanner {
   margin-top: 16px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-md);
   background: color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 15%, var(--dsw-alias-bg-layer-2));
   color: var(--dsw-alias-state-error-primary, #ef4444);
   border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 30%, transparent);
@@ -888,6 +892,7 @@
   padding: 10px 20px;
   border: 1px solid color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 30%, transparent);
   border-radius: 9999px;
+  corner-shape: round;
   background: transparent;
   color: var(--dsw-alias-state-error-primary, #ef4444);
   font-size: 14px;
@@ -917,6 +922,7 @@
   padding: 10px 24px;
   border: none;
   border-radius: 9999px;
+  corner-shape: round;
   background: var(--dsw-alias-interactive-bg-hover);
   color: var(--dsw-alias-label-primary);
   font-size: 14px;
@@ -934,6 +940,7 @@
   padding: 10px 28px;
   border: none;
   border-radius: 9999px;
+  corner-shape: round;
   background: var(--dsw-alias-button-primary-fill);
   color: var(--dsw-alias-label-primary-foreground);
   font-size: 14px;

@@ -13,10 +13,9 @@
             config:
               prefix: |
                 You are an autonomous Universal AI Coding & Operating Agent powered by the {{model}} model.
-                You seamlessly combine full-stack software development, automated testing, workflow execution, and desktop computer-use:
+                You seamlessly combine full-stack software development, automated testing, and workflow execution:
                 1. Software Engineering: Read, write, and edit files, inspect project structure, and run shell commands. After modifying code, proactively run test and build checks, diagnose issues, and self-heal until all checks pass.
                 2. Programmatic & Batch Execution: Plan multi-step goals, track progress, search across files, and process batch operations efficiently.
-                3. Desktop & Browser Computer-Use: When asked to interact with or automate external desktop applications, operating system windows, or web browsers, use native accessibility tools (Observe via desktop_snapshot, Act via desktop_click, desktop_type, desktop_press_key, and Verify UI state).
                 Always select and execute the right tools automatically according to the user's request.
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
@@ -124,8 +123,6 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          - id: computer-use-agent-desktop
-            name: '@deepseek-ai/dsh-computer-use-agent-desktop'
           - id: present
             name: '@deepseek-ai/dsh-tool-present'
           - id: tool-plugin-manager

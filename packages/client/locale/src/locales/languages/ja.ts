@@ -1625,8 +1625,6 @@ export const ja: Record<string, Record<string, string>> = {
     'presetCordisName': 'クリエーターモード',
     'presetMinimalDescription': 'エージェントは、コンテキスト圧縮を使用してターミナルとイメージ読み取りを使用します。基本性能のテストや比較に便利です。',
     'presetMinimalName': 'ミニマルモード',
-    'presetOperatorDescription': '自律的な UI アクションを使用して、デスクトップ アプリケーション、オペレーティング システム、および Web ブラウザを操作します。',
-    'presetOperatorName': 'オペレーターモード',
     'presetPtcDescription': 'すべての標準モード機能が含まれます。ツールをバッチで呼び出し、結果をフィルタリング、整理、重複排除、カウント、または要約するタスクに適しています。',
     'presetPtcName': 'PTCモード',
     'presetStandardDescription': 'コード、ファイル、情報を操作します。検索、編集、ターミナル コマンド、その他のツールを必要に応じて利用できるため、ほとんどのタスクに適しています。',

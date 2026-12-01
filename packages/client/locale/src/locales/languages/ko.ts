@@ -1625,8 +1625,6 @@ export const ko: Record<string, Record<string, string>> = {
     'presetCordisName': '크리에이터 모드',
     'presetMinimalDescription': '에이전트는 컨텍스트 압축과 함께 터미널 및 이미지 읽기를 사용합니다. 기본 성능을 테스트하고 비교하는 데 유용합니다.',
     'presetMinimalName': '최소 모드',
-    'presetOperatorDescription': '자율적인 UI 작업을 사용하여 데스크톱 애플리케이션, 운영 체제 및 웹 브라우저를 작동합니다.',
-    'presetOperatorName': '운영자 모드',
     'presetPtcDescription': '모든 표준 모드 기능을 포함합니다. 일괄적으로 도구를 호출한 다음 결과를 필터링, 구성, 중복 제거, 계산 또는 요약하는 작업에 더 적합합니다.',
     'presetPtcName': 'PTC 모드',
     'presetStandardDescription': '코드, 파일, 정보로 작업하세요. 필요에 따라 검색, 편집, 터미널 명령 및 기타 도구를 사용할 수 있어 대부분의 작업에 적합합니다.',

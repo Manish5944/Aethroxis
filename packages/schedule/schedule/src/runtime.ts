@@ -214,13 +214,9 @@ export class ScheduleRuntime {
         const target = Date.parse(task.record.scheduledAt)
         return at === undefined ? target : Math.min(at, target)
       }, undefined)
-    const retryDelay = failed.size > 0 ? 15_000 : undefined
-    const effectiveNext = next !== undefined && retryDelay !== undefined
-      ? Math.min(next, Date.now() + retryDelay)
-      : (next ?? (retryDelay !== undefined ? Date.now() + retryDelay : undefined))
-    if (effectiveNext !== undefined) {
+    if (next !== undefined) {
       this.timer = setTimeout(() => { this.timer = undefined; this.requestDrive() },
-        Math.max(0, Math.min(effectiveNext - Date.now(), MAX_TIMER_DELAY_MS)))
+        Math.max(0, Math.min(next - Date.now(), MAX_TIMER_DELAY_MS)))
       this.timer.unref()
     }
   }

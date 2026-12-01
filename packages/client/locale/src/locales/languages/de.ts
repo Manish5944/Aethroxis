@@ -1625,8 +1625,6 @@ export const de: Record<string, Record<string, string>> = {
     'presetCordisName': 'Erstellermodus',
     'presetMinimalDescription': 'Der Agent verwendet ein Terminal und das Lesen von Bildern mit Kontextkomprimierung. NÃ¼tzlich zum Testen und Vergleichen der Grundleistung.',
     'presetMinimalName': 'Minimalmodus',
-    'presetOperatorDescription': 'Bedienen Sie Desktop-Anwendungen, das Betriebssystem und Webbrowser mithilfe autonomer UI-Aktionen.',
-    'presetOperatorName': 'Operator-Modus',
     'presetPtcDescription': 'Beinhaltet alle Funktionen des Standardmodus. Besser geeignet fÃ¼r Aufgaben, bei denen Tools stapelweise aufgerufen und die Ergebnisse dann gefiltert, organisiert, dedupliziert, gezÃ¤hlt oder zusammengefasst werden.',
     'presetPtcName': 'PTC-Modus',
     'presetStandardDescription': 'Arbeiten Sie mit Code, Dateien und Informationen. Geeignet fÃ¼r die meisten Aufgaben, da bei Bedarf Suche, Bearbeitung, Terminalbefehle und andere Tools verfÃ¼gbar sind.',

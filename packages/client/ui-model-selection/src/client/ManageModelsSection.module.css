@@ -41,7 +41,7 @@
   font-size: 12px;
   font-weight: 500;
   padding: 3px 8px;
-  border-radius: var(--dsw-radius-md, 6px);
+  border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-field-fill, rgba(0, 0, 0, 0.04));
   color: var(--dsw-alias-label-secondary);
 }
@@ -69,6 +69,7 @@
   padding: 0 38px 0 42px;
   font-size: 14px;
   border-radius: 9999px;
+  corner-shape: round;
   border: 1.5px solid var(--dsw-alias-field-stroke, rgba(0, 0, 0, 0.14));
   background: var(--dsw-alias-field-fill, rgba(0, 0, 0, 0.02));
   color: var(--dsw-alias-label-primary);
@@ -92,6 +93,7 @@
   cursor: pointer;
   padding: 4px;
   border-radius: 50%;
+  corner-shape: round;
 }
 
 .searchClear:hover {
@@ -113,7 +115,7 @@
   padding: 12px 16px;
   border: 0.5px solid var(--dsw-alias-settings-card-stroke, rgba(0, 0, 0, 0.08));
   background: var(--dsw-alias-settings-card-fill, #ffffff);
-  border-radius: var(--dsw-radius-xl, 10px);
+  border-radius: var(--dsw-radius-md);
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 

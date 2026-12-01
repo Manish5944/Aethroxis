@@ -24,8 +24,10 @@
   max-width: 580px;
   max-height: 90vh;
   overflow-y: auto;
+  --dsh-scrollbar-thumb: var(--dsw-alias-scrollbar-bg-l2);
+  --dsh-scrollbar-thumb-hover: var(--dsw-alias-scrollbar-hover-l2);
   background: var(--dsw-alias-bg-layer-2, #ffffff);
-  border-radius: 20px;
+  border-radius: var(--dsw-radius-xl);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15), 0 1px 3px rgba(0, 0, 0, 0.08);
   padding: 24px 28px 28px;
   color: var(--dsw-alias-label-primary, #2d2a32);
@@ -69,7 +71,7 @@
   border: none;
   background: transparent;
   color: var(--dsw-alias-label-tertiary, #8f8b96);
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   cursor: pointer;
   transition: background 0.15s, color 0.15s;
 }
@@ -82,8 +84,8 @@
 /* Instructions container */
 .instructionsCard {
   background: var(--dsw-alias-bg-base, #f7f7fa);
-  border: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
-  border-radius: 16px;
+  border: 0.5px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  border-radius: var(--dsw-radius-lg);
   padding: 16px 18px;
   margin-bottom: 18px;
   transition: border-color 0.15s;
@@ -114,8 +116,8 @@
 /* Schedule options card */
 .settingsCard {
   background: var(--dsw-alias-bg-base, #f7f7fa);
-  border: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
-  border-radius: 16px;
+  border: 0.5px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  border-radius: var(--dsw-radius-lg);
   overflow: visible;
   display: flex;
   flex-direction: column;
@@ -127,7 +129,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 13px 20px;
-  border-bottom: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  border-bottom: 0.5px solid var(--dsw-alias-border-subtle, #ebe9f0);
 }
 
 .settingRow:last-child {
@@ -157,7 +159,7 @@
   font-size: 14px;
   font-family: inherit;
   cursor: pointer;
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   transition: background 0.15s, outline 0.15s;
   user-select: none;
 }
@@ -192,8 +194,8 @@
   z-index: 100;
   min-width: 170px;
   background: var(--dsw-alias-bg-layer-2, #ffffff);
-  border: 1px solid var(--dsw-alias-border-subtle, #e8e6ed);
-  border-radius: 14px;
+  border: 0.5px solid var(--dsw-alias-border-subtle, #e8e6ed);
+  border-radius: var(--dsw-radius-md);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
   padding: 6px;
   display: flex;
@@ -224,7 +226,7 @@
   color: var(--dsw-alias-label-primary, #2d2a32);
   font-size: 14px;
   font-family: inherit;
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   cursor: pointer;
   text-align: left;
   transition: background 0.12s;
@@ -253,8 +255,8 @@
   width: 44px;
   padding: 4px 6px;
   text-align: center;
-  border: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
-  border-radius: 6px;
+  border: 0.5px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-layer-2, #ffffff);
   font-size: 14px;
   font-family: inherit;
@@ -274,8 +276,8 @@
   z-index: 100;
   min-width: 240px;
   background: var(--dsw-alias-bg-layer-2, #ffffff);
-  border: 1px solid var(--dsw-alias-border-subtle, #e8e6ed);
-  border-radius: 14px;
+  border: 0.5px solid var(--dsw-alias-border-subtle, #e8e6ed);
+  border-radius: var(--dsw-radius-md);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.05);
   padding: 16px;
   display: flex;
@@ -294,8 +296,8 @@
 .timeInput {
   width: 50px;
   padding: 6px;
-  border: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
-  border-radius: 8px;
+  border: 0.5px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  border-radius: var(--dsw-radius-sm);
   background: var(--dsw-alias-bg-base, #f7f7fa);
   font-size: 15px;
   font-weight: 500;
@@ -318,9 +320,9 @@
 
 .periodToggle {
   display: flex;
-  border-radius: 8px;
+  border-radius: var(--dsw-radius-sm);
   overflow: hidden;
-  border: 1px solid var(--dsw-alias-border-subtle, #ebe9f0);
+  border: 0.5px solid var(--dsw-alias-border-subtle, #ebe9f0);
   background: var(--dsw-alias-bg-base, #f7f7fa);
 }
 
@@ -390,8 +392,9 @@
   width: 100%;
   padding: 13px 24px;
   background: var(--dsw-alias-bg-layer-2, #ffffff);
-  border: 1px solid var(--dsw-alias-border-subtle, #e5e7eb);
+  border: 0.5px solid var(--dsw-alias-border-subtle, #e5e7eb);
   border-radius: 9999px;
+  corner-shape: round;
   cursor: pointer;
   font-family: inherit;
   font-size: 14px;
@@ -445,8 +448,8 @@
   min-width: 250px;
   max-width: 320px;
   background: var(--dsw-alias-bg-layer-2, #ffffff);
-  border: 1px solid var(--dsw-alias-border-subtle, #e5e7eb);
-  border-radius: 16px;
+  border: 0.5px solid var(--dsw-alias-border-subtle, #e5e7eb);
+  border-radius: var(--dsw-radius-lg);
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
   padding: 8px;
   z-index: 100;
@@ -476,7 +479,7 @@
   padding: 8px 12px;
   border: none;
   background: transparent;
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-md);
   font-family: inherit;
   font-size: 14px;
   color: var(--dsw-alias-label-primary, #374151);
@@ -527,8 +530,8 @@
   padding: 6px 10px;
   margin: 0 4px 8px 4px;
   background: var(--dsw-alias-bg-base, #f9fafb);
-  border: 1px solid var(--dsw-alias-border-subtle, #e5e7eb);
-  border-radius: 10px;
+  border: 0.5px solid var(--dsw-alias-border-subtle, #e5e7eb);
+  border-radius: var(--dsw-radius-sm);
 }
 
 .searchIcon {
@@ -569,7 +572,7 @@
 .errorBanner {
   margin-top: 14px;
   padding: 10px 14px;
-  border-radius: 10px;
+  border-radius: var(--dsw-radius-sm);
   background: #fee2e2;
   color: #b91c1c;
   font-size: 13px;
@@ -589,6 +592,7 @@
   padding: 9px 24px;
   border: none;
   border-radius: 9999px;
+  corner-shape: round;
   background: var(--dsw-alias-bg-hover, #efedf3);
   color: var(--dsw-alias-label-primary, #33303c);
   font-size: 14px;
@@ -606,6 +610,7 @@
   padding: 9px 26px;
   border: none;
   border-radius: 9999px;
+  corner-shape: round;
   background: #000000;
   color: #ffffff;
   font-size: 14px;

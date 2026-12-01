@@ -29,10 +29,8 @@
     ".leading: border-radius: 10px"
   ],
   "ui-schedule/src/client/TaskManagerPage.module.css": [
-    ".newButton: border-radius: 16px",
     ".filterTab: border-radius: 14px",
     ".row: border-radius: 12px",
-    ".notice: border-radius: 10px",
     ".retentionRule: border-radius: 8px",
     ".ruleRows: border-radius: 16px",
     ".ruleValueFace: border-radius: 18px",
