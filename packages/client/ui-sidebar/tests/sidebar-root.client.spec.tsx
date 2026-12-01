@@ -260,6 +260,18 @@ describe('Windows caption tooltips', () => {
     expect(screen.queryByRole('button', { name: en['session.new.label'] })).toBeNull()
   })
 
+  it('orders the sidebar toggle before the back and forward navigation buttons', () => {
+    document.documentElement.setAttribute('data-windows-titlebar', '')
+    mountShell({ collapsed: false, width: 300 })
+    const buttons = screen.getAllByRole('button')
+    const toggleIndex = buttons.indexOf(screen.getByRole('button', { name: en['toggle.collapse'] }))
+    const backIndex = buttons.indexOf(screen.getByRole('button', { name: en['nav.back'] }))
+    const forwardIndex = buttons.indexOf(screen.getByRole('button', { name: en['nav.forward'] }))
+    expect(toggleIndex).toBeGreaterThanOrEqual(0)
+    expect(toggleIndex).toBeLessThan(backIndex)
+    expect(backIndex).toBeLessThan(forwardIndex)
+  })
+
   it('keeps the ordinary Web bubble beside its anchor', () => {
     vi.useFakeTimers()
     mountShell({ collapsed: true, width: 0 })

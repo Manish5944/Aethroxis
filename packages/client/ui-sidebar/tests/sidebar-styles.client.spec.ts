@@ -72,4 +72,14 @@ describe('SidebarRoot.module.css', () => {
     expect(declarations('.fallbackBrandName')?.get('font-size')).toBe('17px')
     expect(declarations('.fallbackBrandName')?.get('white-space')).toBe('nowrap')
   })
+
+  it('places the Windows caption toggle before the back/forward history group', () => {
+    const vars = declarations(':global([data-windows-titlebar])')
+    expect(vars?.get('--dsh-windows-toggle-left')).toBe('8px')
+    expect(vars?.get('--dsh-windows-menu-start')).toBe('112px')
+    expect(declarations(':global([data-windows-titlebar]) .toggle')?.get('left')).toBe(
+      'var(--dsh-windows-toggle-left, 8px)',
+    )
+    expect(declarations(':global([data-windows-titlebar]) .navHistoryGroup')?.get('left')).toBe('40px')
+  })
 })

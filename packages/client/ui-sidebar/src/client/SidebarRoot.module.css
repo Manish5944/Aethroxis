@@ -46,14 +46,14 @@
 }
 
 :global([data-windows-titlebar]) {
-  --dsh-windows-toggle-left: 72px;
+  --dsh-windows-toggle-left: 8px;
   --dsh-windows-menu-start: 112px;
 }
 
 :global([data-windows-titlebar]) .toggle {
   position: fixed;
   top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
-  left: var(--dsh-windows-toggle-left, 72px);
+  left: var(--dsh-windows-toggle-left, 8px);
   z-index: 1150;
   -webkit-app-region: no-drag;
 }
@@ -67,7 +67,7 @@
 :global([data-windows-titlebar]) .navHistoryGroup {
   position: fixed;
   top: calc((var(--dsh-windows-titlebar-height) - 28px) / 2);
-  left: 8px;
+  left: 40px;
   display: flex;
   align-items: center;
   gap: 4px;
