@@ -117,6 +117,13 @@ async function main(): Promise<void> {
   installPlatformSessionPublisher(ctx, (session) => {
     if (process.connected) process.send?.({ type: 'platform-session', session })
   })
+  const hasService = (key: string): boolean => {
+    const value: unknown = Reflect.get(ctx, key)
+    return typeof value === 'object' && value !== null
+  }
+  if (!hasService('connection') || !hasService('webServer')) {
+    throw new Error('aethroxis desktop host: profile booted without connection or webServer services; verify profile bundles include @aethroxis/base and @aethroxis/web-app')
+  }
   const url = ctx.connection.authenticatedUrl(`${ctx.webServer.protocol}//127.0.0.1:${String(ctx.webServer.port)}`)
   if (process.connected) process.send?.({ type: 'ready', url, injections: ctx.webServer.collectIndexInjections() }, (error) => { if (error !== null) console.error(error) })
 }

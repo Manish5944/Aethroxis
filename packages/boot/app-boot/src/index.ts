@@ -25,7 +25,7 @@ export {
   setProfileVersionExemption, type ProfileCompatibility,
 } from './profile-compatibility.ts'
 import { prepareProfilePatches } from './compatibility-preflight.ts'
-import { ProfileRuntimeResolution, type RuntimeResolution } from './profile.ts'
+import { ProfileRuntimeResolution, rewriteLegacyDshPackageName, type RuntimeResolution } from './profile.ts'
 import { ResolutionRestartRequired } from './profile-resolution/resolver.ts'
 export { prepareProfileEntries, prepareProfilePatches } from './compatibility-preflight.ts'
 export { readPluginMeta, resolvePluginResource } from './package-meta.ts'
@@ -74,6 +74,7 @@ export {
   reportSkippedBundles,
   resolveBundleDir,
   resolveProfileDir,
+  rewriteLegacyDshPackageName,
   writeProfileManifest,
   type Profile,
   type ProfileLayer,
@@ -547,16 +548,26 @@ export function loadOverlayPatches(binName: string, file: string): PatchOptions[
   return parsePatchList(binName, file, content, 'overlay')
 }
 
-/** Convert inserted filesystem paths to file URLs, anchoring relative paths beside the patch; keep assertion names literal. */
+/** Convert inserted filesystem paths to file URLs, anchoring relative paths beside the patch; normalize pre-rebrand package names. */
 function anchorInsertedPluginNames(patches: PatchOptions[], file: string): PatchOptions[] {
   const base = dirname(resolve(file))
-  const visit = (entry: EntryOptions): void => {
-    if (typeof entry.name === 'string' && (isAbsolute(entry.name) || entry.name.startsWith('./') || entry.name.startsWith('../'))) {
-      entry.name = pathToFileURL(resolve(base, entry.name)).href
+  const normalizeName = (name: unknown): string | undefined => {
+    if (typeof name !== 'string') return undefined
+    if (isAbsolute(name) || name.startsWith('./') || name.startsWith('../')) {
+      return pathToFileURL(resolve(base, name)).href
     }
+    return rewriteLegacyDshPackageName(name)
+  }
+  const visit = (entry: EntryOptions): void => {
+    const normalized = normalizeName(entry.name)
+    if (normalized !== undefined) entry.name = normalized
     if (entry.group && Array.isArray(entry.config)) entry.config.forEach(visit)
   }
-  for (const patch of patches) patch.insert?.forEach(visit)
+  for (const patch of patches) {
+    const normalized = normalizeName(patch.name)
+    if (normalized !== undefined) patch.name = normalized
+    patch.insert?.forEach(visit)
+  }
   return patches
 }
 /**

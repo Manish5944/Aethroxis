@@ -854,7 +854,7 @@ export class ClientModuleRegistry extends Service {
     }
     const { packageName, path: pkgPath } = located
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>
-    const dsh = pkg.aethroxis
+    const dsh = pkg.aethroxis ?? pkg.dsh
     const decl = parseDshClient(
       packageName,
       dsh !== null && typeof dsh === 'object' ? (dsh as Record<string, unknown>).client : undefined,
@@ -867,10 +867,15 @@ export class ClientModuleRegistry extends Service {
     if (clientRel === undefined) {
       throw new Error(`client-modules: ${packageName} declares dsh.client but exports no "./client" bundle`)
     }
+    const normalizeLegacyClientPkg = (name: string): string => {
+      if (pkg.aethroxis !== undefined) return name
+      if (name === '@deepseek-ai/dsh') return '@aethroxis/cli'
+      return name.startsWith('@deepseek-ai/dsh-') ? `@aethroxis/${name.slice('@deepseek-ai/dsh-'.length)}` : name
+    }
     const meta: PkgMeta = {
       clientPath: join(dirname(pkgPath), clientRel),
-      ...(decl.inject !== undefined ? { inject: decl.inject } : {}),
-      external: decl.external ?? [],
+      ...(decl.inject !== undefined ? { inject: decl.inject.map(normalizeLegacyClientPkg) } : {}),
+      external: (decl.external ?? []).map(normalizeLegacyClientPkg),
       immediately: decl.immediately === true,
     }
     const resolved = { packageName, meta }

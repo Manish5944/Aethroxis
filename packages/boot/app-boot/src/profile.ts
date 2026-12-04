@@ -36,6 +36,18 @@ import { realModuleDirectory } from './profile-resolution/legacy-links.ts'
 /** Directory under the Harness home holding every profile. */
 export const PROFILES_DIR = 'profiles'
 
+/**
+ * Rewrite pre-rebrand `@deepseek-ai/dsh*` package names to `@aethroxis/*`.
+ * Unrelated third-party package names are returned unchanged.
+ * @param name - Package specifier from a profile manifest or patch entry.
+ * @returns Migrated `@aethroxis/*` package name, or the original name.
+ */
+export function rewriteLegacyDshPackageName(name: string): string {
+  if (name === '@deepseek-ai/dsh') return '@aethroxis/cli'
+  if (name.startsWith('@deepseek-ai/dsh-')) return `@aethroxis/${name.slice('@deepseek-ai/dsh-'.length)}`
+  return name
+}
+
 /** The user patch layer inside a profile directory (hot-reloaded on long-lived surfaces). */
 export const PROFILE_PATCH_FILENAME = 'cordis.patch.yml'
 
@@ -668,6 +680,48 @@ function normalizeShippedProfile(name: string, dir: string, manifest: ProfileMan
   return normalized
 }
 
+/** Read a legacy `dsh` manifest object when present on pre-rebrand profiles or third-party plugins. */
+function readLegacyDshSection(manifest: ProfileManifest): ProfileManifest['aethroxis'] {
+  if (!('dsh' in manifest)) return undefined
+  const candidate = (manifest as { readonly dsh?: unknown }).dsh
+  if (typeof candidate !== 'object' || candidate === null || Array.isArray(candidate)) return undefined
+  return candidate
+}
+
+/**
+ * Migrate pre-rebrand `dsh.profile` manifests and `@deepseek-ai/dsh*` bundle names
+ * to `aethroxis.profile` and `@aethroxis/*`, writing back only when changes are needed.
+ */
+function migrateLegacyProfileManifest(dir: string, manifest: ProfileManifest): ProfileManifest {
+  const legacyDsh = readLegacyDshSection(manifest)
+  const sourceSection = manifest.aethroxis ?? legacyDsh
+  const rawBundles = sourceSection?.profile?.bundles
+  const migratedBundles = Array.isArray(rawBundles)
+    ? rawBundles.map(bundle => typeof bundle === 'string' ? rewriteLegacyDshPackageName(bundle) : bundle)
+    : undefined
+  const bundlesChanged = rawBundles !== undefined && migratedBundles !== undefined
+    && !sameBundles(rawBundles, migratedBundles)
+  const needsSectionMove = manifest.aethroxis === undefined && legacyDsh !== undefined
+  if (!needsSectionMove && !bundlesChanged) return manifest
+  const nextSection = {
+    ...sourceSection,
+    ...(migratedBundles === undefined ? {} : {
+      profile: {
+        ...sourceSection?.profile,
+        bundles: migratedBundles,
+      },
+    }),
+  }
+  const rest = { ...manifest } as ProfileManifest & { dsh?: unknown }
+  delete rest.dsh
+  const migrated: ProfileManifest = {
+    ...rest,
+    aethroxis: nextSection,
+  }
+  writeProfileManifest(dir, migrated)
+  return migrated
+}
+
 /**
  * Remove {@link RETIRED_BUNDLES} from a profile's bundle list, writing the
  * manifest back only when it listed one.
@@ -743,7 +797,7 @@ export function loadProfileDirectory(
   installAnchor: string,
   options: { userLayer?: boolean } = {},
 ): Profile {
-  const manifest = dropRetiredBundles(dir, readProfileManifest(binName, dir))
+  const manifest = dropRetiredBundles(dir, migrateLegacyProfileManifest(dir, readProfileManifest(binName, dir)))
   const bundles = manifest.aethroxis?.profile?.bundles ?? []
   const layers: ProfileLayer[] = []
   const skippedBundles: SkippedBundle[] = []
@@ -752,7 +806,7 @@ export function loadProfileDirectory(
     try {
       const packageDir = resolveBundleDir(binName, packageName, installAnchor, dir)
       const bundleManifest = readProfileManifest(binName, packageDir)
-      const bundle = bundleManifest.aethroxis?.bundle
+      const bundle = bundleManifest.aethroxis?.bundle ?? readLegacyDshSection(bundleManifest)?.bundle
       if (bundle === undefined) {
         throw new Error(`${binName}: profile bundle ${JSON.stringify(packageName)} declares no dsh.bundle in its package.json`)
       }
@@ -801,7 +855,7 @@ export function loadProfile(
     initProfile(dir, template.bundles)
   }
   removeLinkProjections(dir)
-  normalizeShippedProfile(name, dir, readProfileManifest(binName, dir))
+  normalizeShippedProfile(name, dir, migrateLegacyProfileManifest(dir, readProfileManifest(binName, dir)))
   return loadProfileDirectory(binName, dir, installAnchor, options)
 }
 

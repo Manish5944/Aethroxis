@@ -403,6 +403,48 @@ describe('loadProfile', () => {
     })
   })
 
+  it('migrates legacy dsh profile manifests, patch rows, and external dsh bundles cleanly', () => {
+    const anchor = stageInstallation({
+      '@aethroxis/base': { patch: '- insert: [{ id: ui-chat, name: "@aethroxis/client-ui-chat" }]\n' },
+      '@aethroxis/web-app': { patch: '[]\n' },
+    })
+    const dir = join(tmp(), 'legacy-profile')
+    mkdirSync(join(dir, 'node_modules', 'third-party-plugin'), { recursive: true })
+    writeFileSync(join(dir, 'node_modules', 'third-party-plugin', 'package.json'), JSON.stringify({
+      name: 'third-party-plugin',
+      version: '1.0.0',
+      dsh: { bundle: { patch: './cordis.patch.yml' } },
+    }))
+    writeFileSync(join(dir, 'node_modules', 'third-party-plugin', 'cordis.patch.yml'), '- insert: [{ id: ext, name: third-party-plugin }]\n')
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({
+      name: 'dsh-profile-desktop',
+      private: true,
+      dependencies: { 'third-party-plugin': '1.0.0' },
+      dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', 'third-party-plugin'] } },
+    }))
+    writeFileSync(
+      join(dir, PROFILE_PATCH_FILENAME),
+      '- id: ui-chat\n  name: "@deepseek-ai/dsh-client-ui-chat"\n  config: { transcriptView: detailed }\n- id: cli-row\n  name: "@deepseek-ai/dsh"\n',
+    )
+
+    const profile = loadProfileDirectory('t', dir, anchor)
+    expect(profile.skippedBundles).toEqual([])
+    expect(profile.layers.map(layer => layer.packageName)).toEqual([
+      '@aethroxis/base',
+      '@aethroxis/web-app',
+      'third-party-plugin',
+    ])
+    expect(profile.patches).toEqual([
+      { id: 'ui-chat', name: '@aethroxis/client-ui-chat', config: { transcriptView: 'detailed' } },
+      { id: 'cli-row', name: '@aethroxis/cli' },
+    ])
+    const saved = readProfileManifest('t', dir) as Record<string, unknown>
+    expect(saved.dsh).toBeUndefined()
+    expect(saved.aethroxis).toEqual({
+      profile: { bundles: ['@aethroxis/base', '@aethroxis/web-app', 'third-party-plugin'] },
+    })
+  })
+
   it.each(['missing package', 'invalid manifest', 'not a bundle', 'missing patch', 'invalid patch'])(
     'skips a bundle with %s, retains selections, and retries it on reread', async (failure) => {
       const anchor = stageInstallation({
