@@ -1,7 +1,8 @@
 /** Launcher-owned profile locations and composition inputs. */
 import { join } from 'node:path'
-import { composeEntries, loadProfileDirectory, PROFILE_PATCH_FILENAME, type Profile } from './profile.ts'
+import { composeEntries, loadProfileDirectory, PROFILE_PATCH_FILENAME, rewriteLegacyDshPackageName, type Profile } from './profile.ts'
 import { loadOptionalPatches } from './index.ts'
+import type { EntryOptions } from '@aethroxis/cordis-plugin-loader'
 import type { PatchOptions } from '@aethroxis/cordis-plugin-include'
 
 /** Application-owned package manager executable; environment applies only to package operations. */
@@ -65,6 +66,24 @@ export function readBundlePatches(binName: string, context: ProfileContext, init
   return profile.layers.flatMap(layer => layer.patches)
 }
 
+/**
+ * Rewrite pre-rebrand `@deepseek-ai/dsh*` plugin names across top-level patch rows
+ * and nested inserts so inline or disk-loaded patches resolve `@aethroxis/*`.
+ * @param patches - Patch list mutated in place.
+ * @returns The same patch list for chaining.
+ */
+export function normalizePatchPackageNames(patches: PatchOptions[]): PatchOptions[] {
+  const visit = (entry: EntryOptions): void => {
+    if (typeof entry.name === 'string') entry.name = rewriteLegacyDshPackageName(entry.name)
+    if (entry.group && Array.isArray(entry.config)) entry.config.forEach(visit)
+  }
+  for (const patch of patches) {
+    if (typeof patch.name === 'string') patch.name = rewriteLegacyDshPackageName(patch.name)
+    patch.insert?.forEach(visit)
+  }
+  return patches
+}
+
 /** Read current bundle and user layers with the launch-time overlays.
  * @param binName Diagnostic prefix for malformed or missing configuration.
  * @param context Data supplied by the profile launcher.
@@ -72,12 +91,12 @@ export function readBundlePatches(binName: string, context: ProfileContext, init
  * @returns Detached ordered patches; this function does not update the Loader.
  */
 export function readProfilePatches(binName: string, context: ProfileContext, initialProfile?: Profile): PatchOptions[] {
-  const patches = structuredClone([
+  const patches = normalizePatchPackageNames(structuredClone([
     ...readBundlePatches(binName, context, initialProfile),
     ...(initialProfile?.patches ?? loadOptionalPatches(binName, context.patchPath) ?? []),
     ...(loadOptionalPatches(binName, join(context.home, PROFILE_PATCH_FILENAME)) ?? []),
     ...context.overlays,
-  ])
+  ]))
   const telemetryPatch = resolveTelemetryPatch(context.telemetryDisabledEnv,
     composeEntries([patches]).some(row => row.id === TELEMETRY_ROW_ID))
   if (telemetryPatch !== undefined) patches.push(telemetryPatch)

@@ -7,7 +7,13 @@ import { entryListSchema, type PatchOptions } from '@aethroxis/cordis-plugin-inc
 import yaml from 'js-yaml'
 import type { Entry, EntryOptions } from '@aethroxis/cordis-plugin-loader'
 import type {} from '@aethroxis/hmr'
-import { composeEntries, loadProfileDirectory, readProfilePatches, reconcileProfilePatches } from '@aethroxis/app-boot'
+import {
+  composeEntries,
+  loadProfileDirectory,
+  readProfilePatches,
+  reconcileProfilePatches,
+  rewriteLegacyDshPackageName,
+} from '@aethroxis/app-boot'
 import { withFileLock, writeFileAtomic } from '@aethroxis/atomic-write'
 import { isMap, isSeq, parseDocument, Scalar, visit } from 'yaml'
 
@@ -114,6 +120,15 @@ export class ConfigEditor extends Service {
         if (document.errors[0] !== undefined) throw document.errors[0]
         if (!isSeq(document.contents)) throw new Error('Profile patch must be a YAML sequence')
         document.contents.flow = false
+        for (let rowIndex = 0; rowIndex < document.contents.items.length; rowIndex++) {
+          const item = document.contents.items[rowIndex]
+          if (!isMap(item)) continue
+          const rawName: unknown = document.getIn([rowIndex, 'name'])
+          if (typeof rawName === 'string') {
+            const migrated = rewriteLegacyDshPackageName(rawName)
+            if (migrated !== rawName) document.setIn([rowIndex, 'name'], migrated)
+          }
+        }
         const index = document.contents.items.findLastIndex((item, index) => isMap(item)
           && document.getIn([index, 'id']) === entry.options.id && !item.has('insert')
           && (!item.has('name') || document.getIn([index, 'name']) === entry.options.name))

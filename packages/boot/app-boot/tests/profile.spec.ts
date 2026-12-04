@@ -445,6 +445,39 @@ describe('loadProfile', () => {
     })
   })
 
+  it('normalizes legacy patch names passed directly via initialProfile in readProfilePatches', () => {
+    const anchor = stageInstallation({
+      '@aethroxis/base': { patch: '- insert: [{ id: ui-settings-account, name: "@aethroxis/client-ui-settings-account" }]\n' },
+    })
+    const home = tmp()
+    const dir = resolveProfileDir('legacy-inline', home)
+    initProfile(dir, ['@aethroxis/base'])
+    const loaded = loadProfileDirectory('t', dir, anchor)
+    const composed = readProfilePatches('t', {
+      name: 'legacy-inline',
+      dir,
+      patchPath: join(dir, PROFILE_PATCH_FILENAME),
+      installAnchor: anchor,
+      cwd: home,
+      home,
+      startedBundles: ['@aethroxis/base'],
+      overlays: [],
+      telemetryDisabledEnv: undefined,
+    }, {
+      ...loaded,
+      patches: [{
+        id: 'ui-settings-account',
+        name: '@deepseek-ai/dsh-client-ui-settings-account',
+        config: { step: 'done' },
+      }],
+    })
+    expect(composed).toContainEqual({
+      id: 'ui-settings-account',
+      name: '@aethroxis/client-ui-settings-account',
+      config: { step: 'done' },
+    })
+  })
+
   it.each(['missing package', 'invalid manifest', 'not a bundle', 'missing patch', 'invalid patch'])(
     'skips a bundle with %s, retains selections, and retries it on reread', async (failure) => {
       const anchor = stageInstallation({

@@ -17,7 +17,7 @@ import Include, { applyEntryPatches, entryListSchema, type PatchOptions } from '
 import Group from '@aethroxis/cordis-plugin-group'
 import { dshHomePath, resolveDshHome } from '@aethroxis/home-paths'
 import { createLaunchEnvironmentSnapshot, type LaunchEnvironmentSnapshot } from '@aethroxis/launch-environment'
-export { readBundlePatches, readProfilePatches, resolveTelemetryPatch, type ProfileContext, type ProfilePnpmInvocation } from './profile-context.ts'
+export { normalizePatchPackageNames, readBundlePatches, readProfilePatches, resolveTelemetryPatch, type ProfileContext, type ProfilePnpmInvocation } from './profile-context.ts'
 export { sanitizeProfile } from './profile-sanitize.ts'
 export { getDshRuntimeVersion, evaluatePluginCompatibility, pluginCompatibilityWarning, type PluginCompatibility } from './plugin-compatibility.ts'
 export {
@@ -25,7 +25,8 @@ export {
   setProfileVersionExemption, type ProfileCompatibility,
 } from './profile-compatibility.ts'
 import { prepareProfilePatches } from './compatibility-preflight.ts'
-import { ProfileRuntimeResolution, rewriteLegacyDshPackageName, type RuntimeResolution } from './profile.ts'
+import { normalizePatchPackageNames } from './profile-context.ts'
+import { ProfileRuntimeResolution, type RuntimeResolution } from './profile.ts'
 import { ResolutionRestartRequired } from './profile-resolution/resolver.ts'
 export { prepareProfileEntries, prepareProfilePatches } from './compatibility-preflight.ts'
 export { readPluginMeta, resolvePluginResource } from './package-meta.ts'
@@ -551,24 +552,14 @@ export function loadOverlayPatches(binName: string, file: string): PatchOptions[
 /** Convert inserted filesystem paths to file URLs, anchoring relative paths beside the patch; normalize pre-rebrand package names. */
 function anchorInsertedPluginNames(patches: PatchOptions[], file: string): PatchOptions[] {
   const base = dirname(resolve(file))
-  const normalizeName = (name: unknown): string | undefined => {
-    if (typeof name !== 'string') return undefined
-    if (isAbsolute(name) || name.startsWith('./') || name.startsWith('../')) {
-      return pathToFileURL(resolve(base, name)).href
-    }
-    return rewriteLegacyDshPackageName(name)
-  }
   const visit = (entry: EntryOptions): void => {
-    const normalized = normalizeName(entry.name)
-    if (normalized !== undefined) entry.name = normalized
+    if (typeof entry.name === 'string' && (isAbsolute(entry.name) || entry.name.startsWith('./') || entry.name.startsWith('../'))) {
+      entry.name = pathToFileURL(resolve(base, entry.name)).href
+    }
     if (entry.group && Array.isArray(entry.config)) entry.config.forEach(visit)
   }
-  for (const patch of patches) {
-    const normalized = normalizeName(patch.name)
-    if (normalized !== undefined) patch.name = normalized
-    patch.insert?.forEach(visit)
-  }
-  return patches
+  for (const patch of patches) patch.insert?.forEach(visit)
+  return normalizePatchPackageNames(patches)
 }
 /**
  * Parse one loader patch list: a top-level YAML array of
