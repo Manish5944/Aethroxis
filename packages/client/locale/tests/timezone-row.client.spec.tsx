@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-import type { GlobalStandardProps } from '@deepseek-ai/dsh-client-ui-slots'
+import type { GlobalStandardProps } from '@aethroxis/client-ui-slots'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { allowAllAccess, bindSnapshotSelector } from '@deepseek-ai/dsh-client-test-runtime'
+import type { SessionListState } from '@aethroxis/api-session-controller/client'
+import type { WorkspaceSnapshot } from '@aethroxis/api-workspace-controller/client'
+import { createSnapshotStore } from '@aethroxis/client-store'
+import { allowAllAccess, bindSnapshotSelector } from '@aethroxis/client-test-runtime'
 import { TimezoneRow, type TimezoneRowComponentProps } from '../src/client/TimezoneRow.tsx'
 import { createTimezoneRowStore } from '../src/client/timezone-store.ts'
 

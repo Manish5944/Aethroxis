@@ -10,24 +10,25 @@ import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ipcMain } from 'electron'
 import { toDataURL } from 'qrcode'
-import {
+import type {
+  AuthenticationState,
   BufferJSON,
-  DisconnectReason,
-  fetchLatestWaWebVersion,
-  generateMessageIDV2,
-  initAuthCreds,
-  jidNormalizedUser,
-  makeWASocket,
-  normalizeMessageContent,
+  SignalDataSet,
+  SignalDataTypeMap,
+  SocketConfig,
+  WASocket,
+  WAMessage,
   proto,
-  type AuthenticationState,
-  type SignalDataSet,
-  type SignalDataTypeMap,
-  type SocketConfig,
-  type WASocket,
-  type WAMessage,
 } from '@whiskeysockets/baileys'
 import { DESKTOP_IPC, assertDesktopSender } from './ipc.ts'
+
+type BaileysModule = typeof import('@whiskeysockets/baileys')
+let baileysLoader: Promise<BaileysModule> | undefined
+
+function loadBaileys(): Promise<BaileysModule> {
+  baileysLoader ??= import('@whiskeysockets/baileys')
+  return baileysLoader
+}
 
 const QR_LIFETIME_MS = 60_000
 const SETUP_EXPIRY_MS = 5 * 60_000
@@ -92,13 +93,13 @@ const silentLogger: SocketConfig['logger'] = {
   error() {},
 }
 
-function numberOf(jid: string | null | undefined): string | undefined {
-  const normalized = jid ? jidNormalizedUser(jid) : ''
+function numberOf(baileys: BaileysModule, jid: string | null | undefined): string | undefined {
+  const normalized = jid ? baileys.jidNormalizedUser(jid) : ''
   return /^\d{7,15}@s\.whatsapp\.net$/.test(normalized) ? normalized.split('@')[0] : undefined
 }
 
-function extractTextFromWAMessage(message: WAMessage): string {
-  const content = normalizeMessageContent(message.message)
+function extractTextFromWAMessage(baileys: BaileysModule, message: WAMessage): string {
+  const content = baileys.normalizeMessageContent(message.message)
   if (!content) return ''
   return (
     content.conversation
@@ -160,6 +161,12 @@ class WhatsAppLinkedManager {
   private halted = false
   private available = false
   private qrSequence = 0
+  private baileysModule?: BaileysModule
+
+  private async baileys(): Promise<BaileysModule> {
+    this.baileysModule ??= await loadBaileys()
+    return this.baileysModule
+  }
 
   public constructor(userDataPath: string) {
     this.authDir = join(userDataPath, 'whatsapp-channel')
@@ -283,11 +290,12 @@ class WhatsAppLinkedManager {
     const parts = splitWhatsAppText(text)
     if (parts.length === 0) return { success: true, ids: [] }
 
+    const baileys = await this.baileys()
     const sent: string[] = []
     for (let i = 0; i < parts.length; i += 1) {
       const part = parts[i]
       if (!part) continue
-      const messageId = generateMessageIDV2(this.auth.creds.me?.id)
+      const messageId = baileys.generateMessageIDV2(this.auth.creds.me?.id)
       this.trackSentId(messageId)
       const current = this.activeSendSocket()
       if (!current) {
@@ -416,21 +424,29 @@ class WhatsAppLinkedManager {
   }
 
   private ownNumber(): string | undefined {
-    return numberOf(this.auth?.creds.me?.id ?? this.socket?.user?.id)
+    const baileys = this.baileysModule
+    if (!baileys) return undefined
+    return numberOf(baileys, this.auth?.creds.me?.id ?? this.socket?.user?.id)
   }
 
   private ownLid(): string {
-    return jidNormalizedUser(this.auth?.creds.me?.lid ?? this.socket?.user?.lid ?? '')
+    const baileys = this.baileysModule
+    if (!baileys) return ''
+    return baileys.jidNormalizedUser(this.auth?.creds.me?.lid ?? this.socket?.user?.lid ?? '')
   }
 
   private isSelfChat(jid: string): boolean {
-    const normalized = jidNormalizedUser(jid)
+    const baileys = this.baileysModule
+    if (!baileys) return false
+    const normalized = baileys.jidNormalizedUser(jid)
     const own = this.ownNumber()
     return (own !== undefined && normalized === `${own}@s.whatsapp.net`) || normalized === this.ownLid()
   }
 
   private isAllowedTargetJid(jid: string): boolean {
-    return /^\d+@(s\.whatsapp\.net|lid)$/.test(jidNormalizedUser(jid))
+    const baileys = this.baileysModule
+    if (!baileys) return false
+    return /^\d+@(s\.whatsapp\.net|lid)$/.test(baileys.jidNormalizedUser(jid))
   }
 
   private refreshIdentity(): boolean {
@@ -453,6 +469,7 @@ class WhatsAppLinkedManager {
       return
     }
     this.starting = (async () => {
+      const baileys = await this.baileys()
       this.persisted = await this.loadStore()
       if (this.closed) return
       this.linkedAt = this.persisted.intakeStart ?? 0
@@ -469,11 +486,11 @@ class WhatsAppLinkedManager {
         text: string,
       ): SignalDataTypeMap[T] => (
         JSON.parse as (raw: string, reviver: typeof BufferJSON.reviver) => SignalDataTypeMap[T]
-      )(text, BufferJSON.reviver)
+      )(text, baileys.BufferJSON.reviver)
 
       const creds = this.persisted.creds
-        ? parseCreds(this.persisted.creds, BufferJSON.reviver)
-        : initAuthCreds()
+        ? parseCreds(this.persisted.creds, baileys.BufferJSON.reviver)
+        : baileys.initAuthCreds()
 
       const keyMap = new Map<string, string>(Object.entries(this.persisted.keys))
       const auth: AuthenticationState = {
@@ -487,7 +504,7 @@ class WhatsAppLinkedManager {
                 const decoded = parseSignal(type, saved)
                 if (type === 'app-state-sync-key' && decoded) {
                   Object.defineProperty(values, id, {
-                    value: proto.Message.AppStateSyncKeyData.fromObject(
+                    value: baileys.proto.Message.AppStateSyncKeyData.fromObject(
                       decoded as proto.Message.IAppStateSyncKeyData,
                     ),
                     enumerable: true,
@@ -508,7 +525,7 @@ class WhatsAppLinkedManager {
                 if (value == null) {
                   keyMap.delete(storageKey)
                 } else {
-                  keyMap.set(storageKey, JSON.stringify(value, BufferJSON.replacer))
+                  keyMap.set(storageKey, JSON.stringify(value, baileys.BufferJSON.replacer))
                 }
               }
             }
@@ -520,7 +537,7 @@ class WhatsAppLinkedManager {
 
       this.auth = auth
       if (!this.persisted.creds) {
-        this.persisted.creds = JSON.stringify(auth.creds, BufferJSON.replacer)
+        this.persisted.creds = JSON.stringify(auth.creds, baileys.BufferJSON.replacer)
         await this.scheduleSave()
       }
 
@@ -578,7 +595,8 @@ class WhatsAppLinkedManager {
     if (!jid || message.key.participant || !/^\d+(?::\d+)?@(s\.whatsapp\.net|lid)$/.test(jid)) {
       return null
     }
-    const normalizedJid = jidNormalizedUser(jid)
+    const baileys = await this.baileys()
+    const normalizedJid = baileys.jidNormalizedUser(jid)
     const own = this.ownNumber()
     if (message.key.fromMe) {
       if (own && (normalizedJid === `${own}@s.whatsapp.net` || normalizedJid === this.ownLid())) {
@@ -591,9 +609,10 @@ class WhatsAppLinkedManager {
       return { senderId: normalizedJid, threadId: normalizedJid, ownerOrAllowed: false }
     }
 
-    let phone = numberOf(jid) ?? numberOf(message.key.remoteJidAlt)
+    let phone = numberOf(baileys, jid) ?? numberOf(baileys, message.key.remoteJidAlt)
     if (!phone && jid.endsWith('@lid')) {
       phone = numberOf(
+        baileys,
         await current.signalRepository.lidMapping.getPNForLID(jid).catch(() => null),
       )
     }
@@ -616,10 +635,11 @@ class WhatsAppLinkedManager {
 
   private async handleIncomingMessage(message: WAMessage, current: WASocket): Promise<void> {
     if (this.closed || this.halted || this.socket !== current) return
+    const baileys = await this.baileys()
     const id = message.key.id
     if (!id || this.sentIds.has(id)) return
 
-    const text = extractTextFromWAMessage(message)
+    const text = extractTextFromWAMessage(baileys, message)
     if (!text) return
 
     const source = await this.resolveSender(message, current)
@@ -636,7 +656,7 @@ class WhatsAppLinkedManager {
     }
 
     const sentAt = Number(message.messageTimestamp) * 1000 || Date.now()
-    const content = normalizeMessageContent(message.message)
+    const content = baileys.normalizeMessageContent(message.message)
     const context = content?.extendedTextMessage?.contextInfo
       ?? content?.imageMessage?.contextInfo
       ?? content?.videoMessage?.contextInfo
@@ -667,15 +687,16 @@ class WhatsAppLinkedManager {
       error: undefined,
     }
 
+    const baileys = await this.baileys()
     let version: [number, number, number] | undefined
     try {
-      const latest = await fetchLatestWaWebVersion({ signal: AbortSignal.timeout(10_000) })
+      const latest = await baileys.fetchLatestWaWebVersion({ signal: AbortSignal.timeout(10_000) })
       version = latest.version
     } catch {
       version = undefined
     }
 
-    const current = makeWASocket({
+    const current = baileys.makeWASocket({
       auth: this.auth,
       logger: silentLogger,
       browser: ['Aethroxis', 'Chrome', '1.0'],
@@ -703,9 +724,9 @@ class WhatsAppLinkedManager {
 
     current.ev.on('lid-mapping.update', ({ lid, pn }) => {
       if (this.closed || this.halted || this.socket !== current || !/^\d+(?::\d+)?@lid$/.test(lid)) return
-      const phone = numberOf(pn)
+      const phone = numberOf(baileys, pn)
       if (!phone) return
-      const normalized = jidNormalizedUser(lid)
+      const normalized = baileys.jidNormalizedUser(lid)
       if (this.allowedNumbers.has(phone) || this.pairedNumbers.has(phone)) {
         this.revokedLids.delete(normalized)
         this.learnedLid = normalized
@@ -715,7 +736,7 @@ class WhatsAppLinkedManager {
     current.ev.on('creds.update', (update) => {
       if (this.closed || this.halted || this.socket !== current || !this.auth) return
       Object.assign(this.auth.creds, update)
-      this.persisted.creds = JSON.stringify(this.auth.creds, BufferJSON.replacer)
+      this.persisted.creds = JSON.stringify(this.auth.creds, baileys.BufferJSON.replacer)
       void this.scheduleSave()
     })
 
@@ -798,20 +819,20 @@ class WhatsAppLinkedManager {
       if (update.connection === 'close') {
         this.available = false
         const code = disconnectStatusCode(update.lastDisconnect?.error)
-        if (code === DisconnectReason.loggedOut) {
+        if (code === baileys.DisconnectReason.loggedOut) {
           this.stopFatal('logged_out', `WhatsApp signed out this device (${String(code)}). Start again to link it.`)
           void this.clearPersisted()
         } else if (
-          code === DisconnectReason.connectionReplaced
-          || code === DisconnectReason.badSession
-          || code === DisconnectReason.forbidden
-          || code === DisconnectReason.multideviceMismatch
+          code === baileys.DisconnectReason.connectionReplaced
+          || code === baileys.DisconnectReason.badSession
+          || code === baileys.DisconnectReason.forbidden
+          || code === baileys.DisconnectReason.multideviceMismatch
         ) {
-          const reason = code === DisconnectReason.connectionReplaced
+          const reason = code === baileys.DisconnectReason.connectionReplaced
             ? 'WhatsApp replaced this connection with another session'
-            : code === DisconnectReason.badSession
+            : code === baileys.DisconnectReason.badSession
               ? 'WhatsApp rejected the saved device session'
-              : code === DisconnectReason.forbidden
+              : code === baileys.DisconnectReason.forbidden
                 ? 'WhatsApp refused this device'
                 : 'WhatsApp rejected the device version'
           this.stopFatal('failed', `${reason} (${String(code)}). Select Start again to reconnect.`)

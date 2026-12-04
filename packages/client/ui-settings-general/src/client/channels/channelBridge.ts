@@ -119,7 +119,8 @@ export class ChannelSessionBridge {
   public getContext(): ClientContextLike | null {
     if (this.clientContext) return this.clientContext
     if (typeof globalThis !== 'undefined') {
-      const globalCtx = (globalThis as typeof globalThis & { __DSH_CLIENT_CONTEXT__?: ClientContextLike }).__DSH_CLIENT_CONTEXT__
+      const hostGlobal = globalThis as typeof globalThis & { __AETHROXIS_CLIENT_CONTEXT__?: ClientContextLike }
+      const globalCtx = hostGlobal.__AETHROXIS_CLIENT_CONTEXT__
       if (globalCtx) return globalCtx
     }
     return null

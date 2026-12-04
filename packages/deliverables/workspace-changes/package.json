@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-workspace-changes",
+  "name": "@aethroxis/workspace-changes",
   "description": "Per-turn workspace file changes recorded from git working-tree snapshots and whole-file captures, with per-file comparisons, for the Aethroxis",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -34,33 +34,33 @@
     "lib/types/**/*.d.ts"
   ],
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~",
+    "@aethroxis/schemastery": "workspace:~",
     "diff": "^9.0.0"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-subprocess": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/dsh-fs": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/subprocess": "workspace:*",
+    "@aethroxis/tools": "workspace:*",
+    "@aethroxis/fs": "workspace:*"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/cordis-plugin-include": "workspace:~",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-subprocess": "workspace:*",
-    "@deepseek-ai/dsh-subprocess-local": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-fs": "workspace:*",
-    "@deepseek-ai/dsh-fs-local": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop": "workspace:*",
-    "@deepseek-ai/dsh-working-directory": "workspace:*",
-    "@deepseek-ai/dsh-tool-fs": "workspace:*",
-    "@deepseek-ai/dsh-tool-str-replace-editor": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/cordis-plugin-include": "workspace:~",
+    "@aethroxis/cordis-plugin-loader": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/subprocess": "workspace:*",
+    "@aethroxis/subprocess-local": "workspace:*",
+    "@aethroxis/tools": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/fs": "workspace:*",
+    "@aethroxis/fs-local": "workspace:*",
+    "@aethroxis/agent-loop-testkit": "workspace:*",
+    "@aethroxis/agent-loop": "workspace:*",
+    "@aethroxis/working-directory": "workspace:*",
+    "@aethroxis/tool-fs": "workspace:*",
+    "@aethroxis/tool-str-replace-editor": "workspace:*"
   }
 }

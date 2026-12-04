@@ -13,7 +13,7 @@ import type { Config } from '../src/index.ts'
 // child only TMPDIR, so a bare `python3` inside a wrapper would resolve against
 // /bin/sh's default PATH rather than the caller's selected interpreter.
 const PYABS = resolvePythonBin('python3') ?? 'python3'
-import type { PtcBindingFunction, PtcJsonValue, PtcRunResult } from '@deepseek-ai/dsh-ptc-runtime'
+import type { PtcBindingFunction, PtcJsonValue, PtcRunResult } from '@aethroxis/ptc-runtime'
 
 const { failNextReadOf, tempDirs, tempFiles } = vi.hoisted(() => ({
   failNextReadOf: { value: undefined as string | undefined },
@@ -182,7 +182,7 @@ describe('PythonPtcRuntime — seam descriptors and misuse', () => {
     // budget is rejected at load even though the address-space gate alone
     // would admit it (50 MiB * 12 = 600 MiB < 1 GiB - 64 MiB).
     const script = [
-      "import { Context } from '@deepseek-ai/cordis'",
+      "import { Context } from '@aethroxis/cordis'",
       "import { PythonPtcRuntime } from './packages/experimental/ptc-runtime-python/src/index.ts'",
       'const ctx = new Context()',
       "await ctx.plugin((await import('./packages/session/session-projection/src/index.ts')).default)",
@@ -400,7 +400,7 @@ describe('PythonPtcRuntime — seam descriptors and misuse', () => {
   it('resolves pythonBin once so a later PATH change cannot switch interpreters', async () => {
     const firstDir = await mkdtemp(join(tmpdir(), 'dsh-python-first-'))
     const secondDir = await mkdtemp(join(tmpdir(), 'dsh-python-second-'))
-    const wrapper = (marker: string): string => `#!/bin/sh\nDSH_TEST_PYTHON=${marker}\nexport DSH_TEST_PYTHON\nexec "${PYABS}" "$@"\n`
+    const wrapper = (marker: string): string => `#!/bin/sh\nAETHROXIS_TEST_PYTHON=${marker}\nexport AETHROXIS_TEST_PYTHON\nexec "${PYABS}" "$@"\n`
     await writeFile(join(firstDir, 'python3'), wrapper('first'), { mode: 0o755 })
     await writeFile(join(secondDir, 'python3'), wrapper('second'), { mode: 0o755 })
     vi.stubEnv('PATH', firstDir)
@@ -410,7 +410,7 @@ describe('PythonPtcRuntime — seam descriptors and misuse', () => {
       fiber = mounted.fiber
       vi.stubEnv('PATH', secondDir)
       const result = await mounted.runtime.run(mounted.runtime.resolve({
-        program: 'import os\nreturn os.environ.get("DSH_TEST_PYTHON")',
+        program: 'import os\nreturn os.environ.get("AETHROXIS_TEST_PYTHON")',
         bindings: [],
       }))
       expect(result.error).toBeUndefined()

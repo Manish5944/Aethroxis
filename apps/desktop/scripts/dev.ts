@@ -110,26 +110,26 @@ async function launchElectron(): Promise<void> {
   const require = createRequire(import.meta.url)
   const electron: unknown = require('electron')
   if (typeof electron !== 'string') throw new Error('desktop development: electron executable is unavailable')
-  const mainPort = debugPort('DSH_DESKTOP_MAIN_INSPECT_PORT', 9229)
-  const rendererPort = debugPort('DSH_DESKTOP_RENDERER_DEBUG_PORT', 9222)
-  const hostPort = debugPort('DSH_DESKTOP_HOST_INSPECT_PORT', 9230)
-  const home = resolve(process.env.DSH_HOME ?? join(DEVELOPMENT_ROOT, 'home'))
-  const userData = resolve(process.env.DSH_DESKTOP_USER_DATA_DIR ?? join(DEVELOPMENT_ROOT, 'electron-user-data'))
+  const mainPort = debugPort('AETHROXIS_DESKTOP_MAIN_INSPECT_PORT', 9229)
+  const rendererPort = debugPort('AETHROXIS_DESKTOP_RENDERER_DEBUG_PORT', 9222)
+  const hostPort = debugPort('AETHROXIS_DESKTOP_HOST_INSPECT_PORT', 9230)
+  const home = resolve(process.env.AETHROXIS_HOME ?? join(DEVELOPMENT_ROOT, 'home'))
+  const userData = resolve(process.env.AETHROXIS_DESKTOP_USER_DATA_DIR ?? join(DEVELOPMENT_ROOT, 'electron-user-data'))
   const environment: NodeJS.ProcessEnv = {
     ...process.env,
-    DSH_HOME: home,
-    DSH_DESKTOP_PRIMARY_RUNTIME_DIR: process.env.DSH_DESKTOP_PRIMARY_RUNTIME_DIR ?? developmentRuntimeDirectory(),
-    DSH_DESKTOP_HOST_INSPECT_PORT: String(hostPort),
-    DSH_DESKTOP_OPEN_DEVTOOLS: process.env.DSH_DESKTOP_OPEN_DEVTOOLS ?? '1',
+    AETHROXIS_HOME: home,
+    AETHROXIS_DESKTOP_PRIMARY_RUNTIME_DIR: process.env.AETHROXIS_DESKTOP_PRIMARY_RUNTIME_DIR ?? developmentRuntimeDirectory(),
+    AETHROXIS_DESKTOP_HOST_INSPECT_PORT: String(hostPort),
+    AETHROXIS_DESKTOP_OPEN_DEVTOOLS: process.env.AETHROXIS_DESKTOP_OPEN_DEVTOOLS ?? '1',
     ELECTRON_ENABLE_LOGGING: process.env.ELECTRON_ENABLE_LOGGING ?? '1',
   }
   delete environment.ELECTRON_RUN_AS_NODE
-  console.log(`desktop development: DSH_HOME=${home}`)
+  console.log(`desktop development: AETHROXIS_HOME=${home}`)
   console.log(`desktop development: userData=${userData}`)
   console.log(`desktop development: inspectors main=${String(mainPort)}, renderer=${String(rendererPort)}, host=${String(hostPort)}`)
   if (process.platform === 'darwin') {
     const executable = prepareDevelopmentApp({ electron, appRoot: APP_ROOT, directory: DEVELOPMENT_ROOT, home, userData,
-      mainPort, rendererPort, hostPort, openDevtools: environment.DSH_DESKTOP_OPEN_DEVTOOLS! })
+      mainPort, rendererPort, hostPort, openDevtools: environment.AETHROXIS_DESKTOP_OPEN_DEVTOOLS! })
     await run(executable, [], APP_ROOT, environment)
     return
   }

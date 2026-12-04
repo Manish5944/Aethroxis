@@ -269,7 +269,7 @@ export function WhatsAppSetupPanel({ definition, onClose }: WhatsAppSetupPanelPr
 
                   {!bridgeAvailable && (
                     <div className={css.errorBanner}>
-                      Desktop Baileys bridge (<code>__DSH_WHATSAPP__</code>) is only active in the Aethroxis
+                      Desktop Baileys bridge (<code>__AETHROXIS_WHATSAPP__</code>) is only active in the Aethroxis
                       Desktop app. Switch to Meta Cloud API below if running in web-only mode.
                     </div>
                   )}

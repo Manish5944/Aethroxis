@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-subagent",
+  "name": "@aethroxis/subagent",
   "description": "Abstract subagent seam (ctx.subagents): named-provider registry for delegating to child agents",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -50,90 +50,90 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@deepseek-ai/dsh-brand": "workspace:*",
-    "@deepseek-ai/dsh-chunked-list": "workspace:*",
-    "@deepseek-ai/dsh-util-values": "workspace:*",
-    "@deepseek-ai/schemastery": "workspace:~",
+    "@aethroxis/brand": "workspace:*",
+    "@aethroxis/chunked-list": "workspace:*",
+    "@aethroxis/util-values": "workspace:*",
+    "@aethroxis/schemastery": "workspace:~",
     "zod": "4.4.3"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-agent-preset-registry": "workspace:*",
-    "@deepseek-ai/dsh-attachment": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-sandbox": "workspace:*",
-    "@deepseek-ai/dsh-sandbox-policy": "workspace:*",
-    "@deepseek-ai/dsh-scope": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-persistence": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-session-query": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/dsh-typert-protocol": "workspace:*",
-    "@deepseek-ai/dsh-user-approval": "workspace:*",
-    "@deepseek-ai/dsh-util-time": "workspace:*",
-    "@deepseek-ai/dsh-permission-presets": "workspace:*",
-    "@deepseek-ai/dsh-workspace": "workspace:*",
-    "@deepseek-ai/dsh-working-directory": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/agent-preset-registry": "workspace:*",
+    "@aethroxis/attachment": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/sandbox": "workspace:*",
+    "@aethroxis/sandbox-policy": "workspace:*",
+    "@aethroxis/scope": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-persistence": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/session-query": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*",
+    "@aethroxis/tools": "workspace:*",
+    "@aethroxis/typert-protocol": "workspace:*",
+    "@aethroxis/user-approval": "workspace:*",
+    "@aethroxis/util-time": "workspace:*",
+    "@aethroxis/permission-presets": "workspace:*",
+    "@aethroxis/workspace": "workspace:*",
+    "@aethroxis/working-directory": "workspace:*"
   },
   "peerDependenciesMeta": {
-    "@deepseek-ai/dsh-agent-preset-registry": {
+    "@aethroxis/agent-preset-registry": {
       "optional": true
     },
-    "@deepseek-ai/dsh-permission-presets": {
+    "@aethroxis/permission-presets": {
       "optional": true
     },
-    "@deepseek-ai/dsh-sandbox": {
+    "@aethroxis/sandbox": {
       "optional": true
     },
-    "@deepseek-ai/dsh-sandbox-policy": {
+    "@aethroxis/sandbox-policy": {
       "optional": true
     },
-    "@deepseek-ai/dsh-session-persistence": {
+    "@aethroxis/session-persistence": {
       "optional": true
     },
-    "@deepseek-ai/dsh-session-projection": {
+    "@aethroxis/session-projection": {
       "optional": true
     },
-    "@deepseek-ai/dsh-session-query": {
+    "@aethroxis/session-query": {
       "optional": true
     },
-    "@deepseek-ai/dsh-workspace": {
+    "@aethroxis/workspace": {
       "optional": true
     },
-    "@deepseek-ai/dsh-user-approval": {
+    "@aethroxis/user-approval": {
       "optional": true
     }
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-agent-preset-registry": "workspace:*",
-    "@deepseek-ai/dsh-attachment": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-sandbox": "workspace:*",
-    "@deepseek-ai/dsh-sandbox-policy": "workspace:*",
-    "@deepseek-ai/dsh-scope": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-persistence": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-session-query": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/dsh-typert-protocol": "workspace:*",
-    "@deepseek-ai/dsh-user-approval": "workspace:*",
-    "@deepseek-ai/dsh-util-time": "workspace:*",
-    "@deepseek-ai/dsh-permission-presets": "workspace:*",
-    "@deepseek-ai/dsh-workspace": "workspace:*",
-    "@deepseek-ai/cordis-plugin-include": "workspace:~",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
-    "@deepseek-ai/dsh-agent-loop": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
-    "@deepseek-ai/dsh-fs-sandbox": "workspace:*",
-    "@deepseek-ai/dsh-tool-fs": "workspace:*",
-    "@deepseek-ai/dsh-session-persistence-jsonl": "workspace:*",
-    "@deepseek-ai/dsh-working-directory": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/agent-preset-registry": "workspace:*",
+    "@aethroxis/attachment": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/sandbox": "workspace:*",
+    "@aethroxis/sandbox-policy": "workspace:*",
+    "@aethroxis/scope": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-persistence": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/session-query": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*",
+    "@aethroxis/tools": "workspace:*",
+    "@aethroxis/typert-protocol": "workspace:*",
+    "@aethroxis/user-approval": "workspace:*",
+    "@aethroxis/util-time": "workspace:*",
+    "@aethroxis/permission-presets": "workspace:*",
+    "@aethroxis/workspace": "workspace:*",
+    "@aethroxis/cordis-plugin-include": "workspace:~",
+    "@aethroxis/cordis-plugin-loader": "workspace:~",
+    "@aethroxis/agent-loop": "workspace:*",
+    "@aethroxis/agent-loop-testkit": "workspace:*",
+    "@aethroxis/fs-sandbox": "workspace:*",
+    "@aethroxis/tool-fs": "workspace:*",
+    "@aethroxis/session-persistence-jsonl": "workspace:*",
+    "@aethroxis/working-directory": "workspace:*"
   }
 }

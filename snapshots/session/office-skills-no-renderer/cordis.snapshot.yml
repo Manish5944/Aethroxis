@@ -3,7 +3,7 @@
 
 - insert:
     - id: llm-replay
-      name: '@deepseek-ai/dsh-llm-replay'
+      name: '@aethroxis/llm-replay'
       config:
         providers:
           - id: deepseek-official
@@ -17,7 +17,7 @@
 
 - insert:
     - id: skill-office
-      name: '@deepseek-ai/dsh-skill-office'
+      name: '@aethroxis/skill-office'
       disabled: false
       config:
         assetRoot: !!js process.cwd() + '/office-skills'

@@ -1,18 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import AgentRegistry from '@deepseek-ai/dsh-agent'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { Session } from '@deepseek-ai/dsh-session'
-import WebRuntime from '@deepseek-ai/dsh-web'
-import type { DeepSeekAccount } from '@deepseek-ai/dsh-deepseek-account'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
+import { Context } from '@aethroxis/cordis'
+import AgentRegistry from '@aethroxis/agent'
+import type { Agent } from '@aethroxis/agent'
+import type { Session } from '@aethroxis/session'
+import WebRuntime from '@aethroxis/web'
+import type { DeepSeekAccount } from '@aethroxis/deepseek-account'
+import SessionStore, { SessionId } from '@aethroxis/session'
 import {
   DeepSeekSearchApiProvider,
   DEEPSEEK_WEB_API_BASE_URL,
   mapSearchResponse,
   type DeepSeekSearchApiOptions,
-} from '@deepseek-ai/dsh-web-deepseek-api'
-import * as webApiPlugin from '@deepseek-ai/dsh-web-deepseek-api'
+} from '@aethroxis/web-deepseek-api'
+import * as webApiPlugin from '@aethroxis/web-deepseek-api'
 
 /** Construct the provider over a fixed options value; production passes a live thunk. */
 const searchProvider = (options: DeepSeekSearchApiOptions): DeepSeekSearchApiProvider =>

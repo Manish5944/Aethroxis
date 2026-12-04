@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-subprocess",
+  "name": "@aethroxis/subprocess",
   "description": "Subprocess seam (ctx.subprocess) for the Aethroxis \u2014 managed process groups, bounded spill-backed output, and escalated kills behind one abstract service",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -32,12 +32,12 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-http-proxy": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/http-proxy": "workspace:*"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-http-proxy": "workspace:*",
-    "@deepseek-ai/dsh-launch-environment": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/http-proxy": "workspace:*",
+    "@aethroxis/launch-environment": "workspace:*"
   }
 }

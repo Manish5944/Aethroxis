@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
-import type { ScheduleCatalogEntry, ScheduleCreateRequest, ScheduleId } from '@deepseek-ai/dsh-schedule/client'
-import type { ModelCatalog } from '@deepseek-ai/dsh-api-remotes/client'
+import type { ScheduleCatalogEntry, ScheduleCreateRequest, ScheduleId } from '@aethroxis/schedule/client'
+import type { ModelCatalog } from '@aethroxis/api-remotes/client'
 import {
   IconCheckOutlineRegular,
   IconChevronDownOutlineRegular,
@@ -12,8 +12,8 @@ import {
   IconNewChatOutlineRegular,
   IconSearchOutlineRegular,
   Tag,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@aethroxis/client-ui-primitives'
+import type { PropsLocale } from '@aethroxis/client-ui-slots'
 import { ClockPicker } from './ClockPicker.tsx'
 import { resolveClientTimeZone, secondPrecision } from './task-timing.ts'
 import { en } from './task-manager-locales.ts'

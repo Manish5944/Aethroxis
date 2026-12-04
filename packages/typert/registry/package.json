@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-typert-registry",
+  "name": "@aethroxis/typert-registry",
   "description": "Runtime registry for generated package reflection and Zod schemas",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -32,7 +32,7 @@
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
-  "dsh": {
+  "aethroxis": {
     "client": {
       "inject": [],
       "platform": "web",
@@ -56,10 +56,10 @@
     "zod": "4.4.3"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-typert-protocol": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/typert-protocol": "workspace:*"
   }
 }

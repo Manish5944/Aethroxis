@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-web-deepseek-api",
+  "name": "@aethroxis/web-deepseek-api",
   "description": "DeepSeek Search and Fetch API providers for the Aethroxis web capability seam (ctx.web)",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -29,30 +29,30 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-credentials": "workspace:*",
-    "@deepseek-ai/dsh-deepseek-account": "workspace:*",
-    "@deepseek-ai/dsh-launch-environment": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-web": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/credentials": "workspace:*",
+    "@aethroxis/deepseek-account": "workspace:*",
+    "@aethroxis/launch-environment": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/web": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@aethroxis/schemastery": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-credentials": "workspace:*",
-    "@deepseek-ai/dsh-credentials-local": "workspace:*",
-    "@deepseek-ai/dsh-deepseek-account": "workspace:*",
-    "@deepseek-ai/dsh-launch-environment": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-web": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-http-proxy": "workspace:*"
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/credentials": "workspace:*",
+    "@aethroxis/credentials-local": "workspace:*",
+    "@aethroxis/deepseek-account": "workspace:*",
+    "@aethroxis/launch-environment": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/web": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/http-proxy": "workspace:*"
   },
   "peerDependenciesMeta": {
-    "@deepseek-ai/dsh-deepseek-account": {
+    "@aethroxis/deepseek-account": {
       "optional": true
     }
   }

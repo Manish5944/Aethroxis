@@ -1,27 +1,27 @@
 - id: agent-default-model
-  name: '@deepseek-ai/dsh-agent-default-model'
+  name: '@aethroxis/agent-default-model'
   config:
     provider: deepseek-official
     model: deepseek-v4-pro
 
 - id: session-persistence-jsonl
-  name: '@deepseek-ai/dsh-session-persistence-jsonl'
+  name: '@aethroxis/session-persistence-jsonl'
   config:
     root: !!js dshHomePath('sessions')
-    compression: !!js 'process.env.DSH_SNAPSHOT === undefined ? ''zstd'' : ''none'''
+    compression: !!js 'process.env.AETHROXIS_SNAPSHOT === undefined ? ''zstd'' : ''none'''
 
 - id: agent-instructions
-  name: '@deepseek-ai/dsh-agent-instructions'
+  name: '@aethroxis/agent-instructions'
   config:
     maxBytes: 65536
 
 - id: tools
-  name: '@deepseek-ai/dsh-tools'
+  name: '@aethroxis/tools'
   config:
     mode: native
 
 - id: system-prompt
-  name: '@deepseek-ai/dsh-system-prompt'
+  name: '@aethroxis/system-prompt'
   config:
     personaPrefix: |
       You are a coding assistant powered by the {{model}} model.
@@ -30,12 +30,12 @@
 
 - insert:
     - id: cordis-host-runner
-      name: '@deepseek-ai/dsh-cordis-host-runner'
+      name: '@aethroxis/cordis-host-runner'
       config:
         clientInspectTimeoutMs: 100
     - id: cordis-inspect-providers
-      name: '@deepseek-ai/dsh-tool-cordis/host'
+      name: '@aethroxis/tool-cordis/host'
     - id: tool-cordis
-      name: '@deepseek-ai/dsh-tool-cordis'
+      name: '@aethroxis/tool-cordis'
     - id: client-inspect-liveness-fixture
       name: ./client-fixture.mjs

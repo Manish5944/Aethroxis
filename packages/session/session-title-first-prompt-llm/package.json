@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-session-title-first-prompt-llm",
+  "name": "@aethroxis/session-title-first-prompt-llm",
   "description": "First-message LLM provider plugin for Aethroxis session titles",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -28,28 +28,28 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-title": "workspace:*",
-    "@deepseek-ai/dsh-session-title-llm": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-title": "workspace:*",
+    "@aethroxis/session-title-llm": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-util-values": "workspace:*",
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@aethroxis/util-values": "workspace:*",
+    "@aethroxis/schemastery": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis-plugin-include": "workspace:~",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-llm-deepseek": "workspace:*",
-    "@deepseek-ai/dsh-llm-deepseek-api-key": "workspace:*",
-    "@deepseek-ai/dsh-llm-pi-ai": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-title": "workspace:*",
-    "@deepseek-ai/dsh-session-title-llm": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop": "workspace:*"
+    "@aethroxis/cordis-plugin-include": "workspace:~",
+    "@aethroxis/cordis-plugin-loader": "workspace:~",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/llm-deepseek": "workspace:*",
+    "@aethroxis/llm-deepseek-api-key": "workspace:*",
+    "@aethroxis/llm-pi-ai": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-title": "workspace:*",
+    "@aethroxis/session-title-llm": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/agent-loop": "workspace:*"
   }
 }

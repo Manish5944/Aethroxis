@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 const REPOSITORY_ROOT = resolve(import.meta.dirname, '..')
 const DEV_HOME = join(REPOSITORY_ROOT, 'apps', 'desktop', '.desktop-build', 'development', 'home')
 const DEV_USER_DATA = join(REPOSITORY_ROOT, 'apps', 'desktop', '.desktop-build', 'development', 'electron-user-data')
-const USER_DSH = join(homedir(), '.dsh')
+const USER_DSH = join(homedir(), '.aethroxis')
 
 function safeRemove(path: string): void {
   if (existsSync(path)) {

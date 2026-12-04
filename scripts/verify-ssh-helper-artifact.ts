@@ -83,15 +83,15 @@ export async function runArtifactDriver(config: string, report: string, sandbox:
  */
 export function artifactComposition(connection: { id: string; name: string; config: object }, workspace: string): string {
   const rows = [
-    { id: 'projections', name: '@deepseek-ai/dsh-session-projection' },
-    { id: 'policy', name: '@deepseek-ai/dsh-sandbox-policy', config: { mode: 'workspace-write', workspaceRoot: workspace } },
+    { id: 'projections', name: '@aethroxis/session-projection' },
+    { id: 'policy', name: '@aethroxis/sandbox-policy', config: { mode: 'workspace-write', workspaceRoot: workspace } },
     connection,
-    { id: 'fs', name: '@deepseek-ai/dsh-fs-ssh' },
-    { id: 'subprocess', name: '@deepseek-ai/dsh-subprocess-ssh' },
-    { id: 'sandbox', name: '@deepseek-ai/dsh-sandbox-ssh' },
+    { id: 'fs', name: '@aethroxis/fs-ssh' },
+    { id: 'subprocess', name: '@aethroxis/subprocess-ssh' },
+    { id: 'sandbox', name: '@aethroxis/sandbox-ssh' },
   ]
   return rows.map(row => `- ${JSON.stringify(row)}`).join('\n')
-    + '\n- id: ptc\n  name: "@deepseek-ai/dsh-ptc-runtime-node"\n  inject: [ssh]\n  config:\n    launch: !!js ctx.ssh.ptcLaunch\n'
+    + '\n- id: ptc\n  name: "@aethroxis/ptc-runtime-node"\n  inject: [ssh]\n  config:\n    launch: !!js ctx.ssh.ptcLaunch\n'
 }
 
 /**
@@ -132,9 +132,9 @@ export async function verifySshHelper(argv: string[]): Promise<void> {
     const executable = join(installed, 'dsh-ssh-helper')
     const helperHash = await fileDigest(executable)
     const environment = {
-      HOME: home, PATH: process.env.PATH, DSH_HOME: join(home, 'dsh'),
-      TSX_TSCONFIG_PATH: join(root, 'tsconfig.base.json'), DSH_TELEMETRY_DISABLED: '1',
-      ...(values.backend === undefined ? {} : { DSH_EXPECT_SANDBOX_RUNNER: values.backend }),
+      HOME: home, PATH: process.env.PATH, AETHROXIS_HOME: join(home, 'dsh'),
+      TSX_TSCONFIG_PATH: join(root, 'tsconfig.base.json'), AETHROXIS_TELEMETRY_DISABLED: '1',
+      ...(values.backend === undefined ? {} : { AETHROXIS_EXPECT_SANDBOX_RUNNER: values.backend }),
     }
     const runs = await Promise.allSettled([0, 1].map(async (index) => {
       const cwd = join(workspace, String(index))

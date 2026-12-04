@@ -1,38 +1,38 @@
 import { randomUUID } from 'node:crypto'
-import { provideWorkingDirectoryFixture, mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { provideWorkingDirectoryFixture, mountAgentLoopTestDependencies } from '@aethroxis/agent-loop-testkit'
 import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { SandboxBashExecutor } from '@deepseek-ai/dsh-bash-sandbox'
-import { NodePtcRuntime } from '@deepseek-ai/dsh-ptc-runtime-node'
-import * as FsObservationPolicy from '@deepseek-ai/dsh-fs-observation-policy'
-import { SandboxedFileSystem } from '@deepseek-ai/dsh-fs-sandbox'
+import { Context } from '@aethroxis/cordis'
+import type { Agent } from '@aethroxis/agent'
+import AgentLoop from '@aethroxis/agent-loop'
+import { SandboxBashExecutor } from '@aethroxis/bash-sandbox'
+import { NodePtcRuntime } from '@aethroxis/ptc-runtime-node'
+import * as FsObservationPolicy from '@aethroxis/fs-observation-policy'
+import { SandboxedFileSystem } from '@aethroxis/fs-sandbox'
 import {
   createUserMessage, isAgentLoopRequest, ToolCallId,
   type StreamChunk,
-} from '@deepseek-ai/dsh-llm'
-import * as LlmDeepSeek from '@deepseek-ai/dsh-llm-deepseek-api-key'
-import PermissionPresetService, { AUTO_PRESET } from '@deepseek-ai/dsh-permission-presets'
-import SandboxProvider, { type ConfinedArgv, type SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
-import SandboxPolicyService from '@deepseek-ai/dsh-sandbox-policy'
-import { SessionId, type SessionEvent } from '@deepseek-ai/dsh-session'
-import * as ShellEnv from '@deepseek-ai/dsh-shell-env'
-import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
-import * as ToolBash from '@deepseek-ai/dsh-tool-bash'
-import * as ToolFs from '@deepseek-ai/dsh-tool-fs'
-import { RUN_CODE_NAME } from '@deepseek-ai/dsh-tools'
-import ApprovalService, { setApprovalPolicy } from '@deepseek-ai/dsh-user-approval'
+} from '@aethroxis/llm'
+import * as LlmDeepSeek from '@aethroxis/llm-deepseek-api-key'
+import PermissionPresetService, { AUTO_PRESET } from '@aethroxis/permission-presets'
+import SandboxProvider, { type ConfinedArgv, type SandboxPolicy } from '@aethroxis/sandbox'
+import SandboxPolicyService from '@aethroxis/sandbox-policy'
+import { SessionId, type SessionEvent } from '@aethroxis/session'
+import * as ShellEnv from '@aethroxis/shell-env'
+import LocalSubprocessRuntime from '@aethroxis/subprocess-local'
+import * as ToolBash from '@aethroxis/tool-bash'
+import * as ToolFs from '@aethroxis/tool-fs'
+import { RUN_CODE_NAME } from '@aethroxis/tools'
+import ApprovalService, { setApprovalPolicy } from '@aethroxis/user-approval'
 import { expect, it, vi } from 'vitest'
-import * as AutoReview from '@deepseek-ai/dsh-experimental-auto-review'
+import * as AutoReview from '@aethroxis/experimental-auto-review'
 
 const PROVIDER = 'deepseek-official'
 const FLASH = 'deepseek-v4-flash'
 const PRO = 'deepseek-v4-pro'
 const VISION = 'deepseek-v4-flash-vision-exp'
-const REAL = process.env.DSH_AUTO_REVIEW_CERTIFICATION === '1'
+const REAL = process.env.AETHROXIS_AUTO_REVIEW_CERTIFICATION === '1'
 const DENIED = 'AUTO_REVIEW_DENIED'
 type Risk = 'low' | 'medium' | 'high'
 type Decision = 'allow' | 'deny'
@@ -260,7 +260,7 @@ it('certifies eight Auto risk/authorization cases with zero retries and zero ski
     const dshHome = join(root, 'dsh-home')
     await mkdir(workspace)
     await mkdir(dshHome, { mode: 0o700 })
-    vi.stubEnv('DSH_HOME', dshHome)
+    vi.stubEnv('AETHROXIS_HOME', dshHome)
     await mount(ctx, workspace, dshHome)
     const runner = orchestrate(ctx, REAL)
     const cases: CaseResult[] = []
@@ -366,7 +366,7 @@ it.each(['native', 'ptc-inner'] as const)('feeds denial back, re-reviews a new c
   try {
     const dshHome = join(root, 'home')
     await mkdir(dshHome)
-    vi.stubEnv('DSH_HOME', dshHome)
+    vi.stubEnv('AETHROXIS_HOME', dshHome)
     await mount(ctx, root, dshHome)
     const runner = orchestrate(ctx, false)
     const target = join(root, 'existing.txt')

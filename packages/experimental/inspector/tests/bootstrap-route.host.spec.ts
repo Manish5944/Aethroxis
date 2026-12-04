@@ -1,10 +1,10 @@
 /** Host bootstrap route availability while the Inspector Worker is still starting. */
 
-import { Context, FiberState } from '@deepseek-ai/cordis'
-import type { Message } from '@deepseek-ai/cordis'
-import type { IndexInjection, WebServer } from '@deepseek-ai/dsh-host-webserver'
-import { HostConnectionService } from '@deepseek-ai/dsh-client-connection'
-import type { BrowserAuth } from '@deepseek-ai/dsh-client-connection/src/browser-auth.ts'
+import { Context, FiberState } from '@aethroxis/cordis'
+import type { Message } from '@aethroxis/cordis'
+import type { IndexInjection, WebServer } from '@aethroxis/host-webserver'
+import { HostConnectionService } from '@aethroxis/client-connection'
+import type { BrowserAuth } from '@aethroxis/client-connection/src/browser-auth.ts'
 import open from 'open'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { apply, Config, inject, name } from '../src/index.ts'
@@ -75,7 +75,7 @@ describe('experimental Inspector Host bootstrap route', () => {
     const injected = () => {
       const rows: IndexInjection[] = []
       context!.emit('webserver/index-inject', rows)
-      return rows.find(row => row.kind === 'global' && row.name === '__DSH_INSPECTOR__')
+      return rows.find(row => row.kind === 'global' && row.name === '__AETHROXIS_INSPECTOR__')
     }
     return { fiber, bootstrap, injected, register, registerUpgrade, messages, log }
   }
@@ -97,7 +97,7 @@ describe('experimental Inspector Host bootstrap route', () => {
     expect(response.status).toBe(200)
     expect(response.headers.get('cache-control')).toBe('no-store')
     const value = injected()
-    expect(value).toMatchObject({ kind: 'global', name: '__DSH_INSPECTOR__' })
+    expect(value).toMatchObject({ kind: 'global', name: '__AETHROXIS_INSPECTOR__' })
     expect(await response.json()).toEqual(value?.kind === 'global' ? value.value : undefined)
     expect(register).toHaveBeenCalledWith(expect.objectContaining({ path: '/inspector/devtools' }))
     expect(registerUpgrade).toHaveBeenCalledWith(expect.objectContaining({ path: '/inspector/devtools/cdp' }))

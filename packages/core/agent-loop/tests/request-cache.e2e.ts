@@ -1,15 +1,15 @@
-import { createUserMessage } from '@deepseek-ai/dsh-llm'
+import { createUserMessage } from '@aethroxis/llm'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import LlmRuntime from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
-import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime, { defineContentToolFixture } from '@deepseek-ai/dsh-tools'
-import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
+import { Context } from '@aethroxis/cordis'
+import LlmRuntime from '@aethroxis/llm'
+import SessionStore, { SessionId } from '@aethroxis/session'
+import SystemPrompt from '@aethroxis/system-prompt'
+import ToolRuntime, { defineContentToolFixture } from '@aethroxis/tools'
+import AgentRegistry, { type Agent } from '@aethroxis/agent'
 
-import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import * as LlmDeepSeek from '@deepseek-ai/dsh-llm-deepseek-api-key'
+import AgentLoop from '@aethroxis/agent-loop'
+import SessionProjectionRegistry from '@aethroxis/session-projection'
+import * as LlmDeepSeek from '@aethroxis/llm-deepseek-api-key'
 
 /**
  * With-key proof that log-derived requests translate into real provider cache hits: a

@@ -2,23 +2,23 @@
  * Shared service mounting, real AgentLoop drivers, and structural Inbox stubs
  * for agent-loop tests. Callers retain ownership of their contexts, adapters,
  * optional plugins, agents, and teardown.
- * @module @deepseek-ai/dsh-agent-loop-testkit
+ * @module @aethroxis/agent-loop-testkit
  */
 
-import type { Context } from '@deepseek-ai/cordis'
-import AgentRegistry from '@deepseek-ai/dsh-agent'
-import type { Agent, AgentOptions, Inbox, InboxTarget } from '@deepseek-ai/dsh-agent'
-import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import LlmRuntime from '@deepseek-ai/dsh-llm'
-import SessionStore from '@deepseek-ai/dsh-session'
-import type { SessionHeader, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
-import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import type { Config as SystemPromptConfig } from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime from '@deepseek-ai/dsh-tools'
-import type { Config as ToolRuntimeConfig } from '@deepseek-ai/dsh-tools'
-import FsLocal from '@deepseek-ai/dsh-fs-local'
-import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
+import type { Context } from '@aethroxis/cordis'
+import AgentRegistry from '@aethroxis/agent'
+import type { Agent, AgentOptions, Inbox, InboxTarget } from '@aethroxis/agent'
+import AgentLoop from '@aethroxis/agent-loop'
+import LlmRuntime from '@aethroxis/llm'
+import SessionStore from '@aethroxis/session'
+import type { SessionHeader, SessionId, UserMessage } from '@aethroxis/session'
+import SessionProjectionRegistry from '@aethroxis/session-projection'
+import SystemPrompt from '@aethroxis/system-prompt'
+import type { Config as SystemPromptConfig } from '@aethroxis/system-prompt'
+import ToolRuntime from '@aethroxis/tools'
+import type { Config as ToolRuntimeConfig } from '@aethroxis/tools'
+import FsLocal from '@aethroxis/fs-local'
+import WorkingDirectory from '@aethroxis/working-directory'
 
 export { createInboxStub, unsupportedInbox } from './inbox.ts'
 export { provideWorkingDirectoryFixture } from './working-directory-fixture.ts'

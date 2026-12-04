@@ -3,7 +3,7 @@
  * Degrades cleanly when running in an isolated viewer harness without a mounted Host bridge.
  */
 
-import type { RemoteResult } from '@deepseek-ai/dsh-typert-protocol'
+import type { RemoteResult } from '@aethroxis/typert-protocol'
 import type {
   CustomMcpServerConfig,
   PlatformConnectionTestResult,

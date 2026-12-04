@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-tool-terminal",
+  "name": "@aethroxis/tool-terminal",
   "description": "Six model-facing persistent PTY tools with owner isolation and generic background-job integration",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -27,39 +27,39 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@aethroxis/schemastery": "workspace:~"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-terminal": "workspace:*",
-    "@deepseek-ai/dsh-output-retention": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-jobs": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-working-directory": "workspace:*"
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/terminal": "workspace:*",
+    "@aethroxis/output-retention": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*",
+    "@aethroxis/jobs": "workspace:*",
+    "@aethroxis/tools": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/working-directory": "workspace:*"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis-plugin-include": "workspace:~",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-terminal": "workspace:*",
-    "@deepseek-ai/dsh-terminal-bash": "workspace:*",
-    "@deepseek-ai/dsh-output-retention": "workspace:*",
-    "@deepseek-ai/dsh-sandbox": "workspace:*",
-    "@deepseek-ai/dsh-sandbox-policy": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-subprocess-local": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-jobs": "workspace:*",
-    "@deepseek-ai/dsh-jobs-local": "workspace:*",
-    "@deepseek-ai/dsh-tool-jobs": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-working-directory": "workspace:*"
+    "@aethroxis/cordis-plugin-include": "workspace:~",
+    "@aethroxis/cordis-plugin-loader": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/agent-loop-testkit": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/terminal": "workspace:*",
+    "@aethroxis/terminal-bash": "workspace:*",
+    "@aethroxis/output-retention": "workspace:*",
+    "@aethroxis/sandbox": "workspace:*",
+    "@aethroxis/sandbox-policy": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/subprocess-local": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*",
+    "@aethroxis/jobs": "workspace:*",
+    "@aethroxis/jobs-local": "workspace:*",
+    "@aethroxis/tool-jobs": "workspace:*",
+    "@aethroxis/tools": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/working-directory": "workspace:*"
   }
 }

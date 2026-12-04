@@ -2,12 +2,12 @@
  * Anonymous public HTTP(S) `WebFetchProvider` plugin. It contributes to the
  * `ctx.web` registry without owning the service.
  *
- * @module @deepseek-ai/dsh-web-fetch-http
+ * @module @aethroxis/web-fetch-http
  */
 
-import type { Context } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
-import type { } from '@deepseek-ai/dsh-web'
+import type { Context } from '@aethroxis/cordis'
+import z from '@aethroxis/schemastery'
+import type { } from '@aethroxis/web'
 import { HttpFetchProvider } from './provider.ts'
 import type { HttpFetchLimits } from './provider.ts'
 

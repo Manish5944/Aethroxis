@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-harness-dev-context",
+  "name": "@aethroxis/harness-dev-context",
   "description": "Model context naming the Aethroxis checkout and Web GUI URL without letting either change the system prompt",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -30,20 +30,20 @@
     "zod": "4.4.3"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-web-app": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/agent-loop-testkit": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*",
+    "@aethroxis/web-app": "workspace:*"
   }
 }

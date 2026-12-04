@@ -6,21 +6,21 @@ import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { Context } from '@deepseek-ai/cordis'
-import type { Plugin } from '@deepseek-ai/cordis'
-import Loader from '@deepseek-ai/cordis-plugin-loader'
-import Include from '@deepseek-ai/cordis-plugin-include'
-import BrowserUse from '@deepseek-ai/dsh-browser-use'
-import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import Tools from '@deepseek-ai/dsh-tools'
-import Llm from '@deepseek-ai/dsh-llm'
-import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import Sessions, { SessionId } from '@deepseek-ai/dsh-session'
-import Agents from '@deepseek-ai/dsh-agent'
-import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import Projections from '@deepseek-ai/dsh-session-projection'
-import LocalFileSystem from '@deepseek-ai/dsh-fs-local'
-import WorkingDirectory from '@deepseek-ai/dsh-working-directory'
+import { Context } from '@aethroxis/cordis'
+import type { Plugin } from '@aethroxis/cordis'
+import Loader from '@aethroxis/cordis-plugin-loader'
+import Include from '@aethroxis/cordis-plugin-include'
+import BrowserUse from '@aethroxis/browser-use'
+import SystemPrompt from '@aethroxis/system-prompt'
+import Tools from '@aethroxis/tools'
+import Llm from '@aethroxis/llm'
+import { ToolCallId } from '@aethroxis/llm'
+import Sessions, { SessionId } from '@aethroxis/session'
+import Agents from '@aethroxis/agent'
+import AgentLoop from '@aethroxis/agent-loop'
+import Projections from '@aethroxis/session-projection'
+import LocalFileSystem from '@aethroxis/fs-local'
+import WorkingDirectory from '@aethroxis/working-directory'
 import { expect, vi } from 'vitest'
 import type { BrowserMcpConfig } from '../src/mcp.ts'
 
@@ -30,7 +30,7 @@ export async function verifyMcpBrowser(
   navigate: { name: string; arguments(url: string): Record<string, unknown> },
   mode: 'launch' | 'attach',
 ): Promise<void> {
-  const executable = process.env.DSH_BROWSER_EXECUTABLE!
+  const executable = process.env.AETHROXIS_BROWSER_EXECUTABLE!
   const root = await mkdtemp(join(tmpdir(), 'dsh-browser-upstream-'))
   const observed = new Set<string>()
   const server = createServer((request, response) => {

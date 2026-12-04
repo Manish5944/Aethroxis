@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-working-directory",
+  "name": "@aethroxis/working-directory",
   "description": "Session working directories with durable changes and model context",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -27,31 +27,31 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-fs": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/fs": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-sandbox-policy": "workspace:*",
-    "@deepseek-ai/dsh-user-approval": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-fs": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
-    "@deepseek-ai/dsh-fs-local": "workspace:*",
-    "@deepseek-ai/dsh-tool-working-directory": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*"
+    "@aethroxis/sandbox-policy": "workspace:*",
+    "@aethroxis/user-approval": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/fs": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*",
+    "@aethroxis/agent-loop-testkit": "workspace:*",
+    "@aethroxis/fs-local": "workspace:*",
+    "@aethroxis/tool-working-directory": "workspace:*",
+    "@aethroxis/tools": "workspace:*"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~",
+    "@aethroxis/schemastery": "workspace:~",
     "zod": "^4.4.3"
   }
 }

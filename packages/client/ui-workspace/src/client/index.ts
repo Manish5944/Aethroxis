@@ -15,29 +15,29 @@
  * its relative time and its trailing status line. Export discipline:
  * packages/client/AGENTS.md.
  */
-import type {} from '@deepseek-ai/dsh-client-product-analytics/client'
-import type { Context } from '@deepseek-ai/cordis'
-import type { RemoteHostFacts } from '@deepseek-ai/dsh-api-remotes/client'
-import type { ISessions, SessionForkError } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { DirectoryListing } from '@deepseek-ai/dsh-host-directory-picker/types'
+import type {} from '@aethroxis/client-product-analytics/client'
+import type { Context } from '@aethroxis/cordis'
+import type { RemoteHostFacts } from '@aethroxis/api-remotes/client'
+import type { ISessions, SessionForkError } from '@aethroxis/api-session-controller/client'
+import type { DirectoryListing } from '@aethroxis/host-directory-picker/types'
 import type {
   IWorkspaces, SessionActivity, WorkspaceArchiveError, WorkspaceId, WorkspaceSnapshot,
-} from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { RemoteEndpoint } from '@deepseek-ai/dsh-api-remote-access/client'
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import { writeClipboard } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { HostObservable, SnapshotSelectorHook } from '@deepseek-ai/dsh-client-ui-slots'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+} from '@aethroxis/api-workspace-controller/client'
+import type { RemoteEndpoint } from '@aethroxis/api-remote-access/client'
+import { createSnapshotStore } from '@aethroxis/client-store'
+import { writeClipboard } from '@aethroxis/client-ui-primitives'
+import type { HostObservable, SnapshotSelectorHook } from '@aethroxis/client-ui-slots'
+import type { SessionId } from '@aethroxis/session/types'
 // Type-only: pulls the Controller service merges.
-import type {} from '@deepseek-ai/dsh-api-session-controller/client'
-import type {} from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type {} from '@aethroxis/api-session-controller/client'
+import type {} from '@aethroxis/api-workspace-controller/client'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
-import type {} from '@deepseek-ai/dsh-client-locale/client'
+import type {} from '@aethroxis/client-locale/client'
 // Type-only: pulls the SlotRegistry service merge (ctx.slots).
-import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
-import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
+import type {} from '@aethroxis/client-ui-renderer/client'
+import type {} from '@aethroxis/client-ui-layout/client'
 // Type-only: pulls the Session root standard-hook merge.
-import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type {} from '@aethroxis/client-ui-session/client'
 import {
   type ArchiveSessionInjected, type ForkSessionInjected, menuOpenStateFactory, type PinSessionInjected,
   type SessionArchiveConfirmInjected, type SessionArchiveConfirmRequest,
@@ -71,7 +71,7 @@ export type {
 } from './contract/slots.ts'
 export type { WorkspaceKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@aethroxis/client-ui-slots' {
   interface GlobalStandardProps {
     /** Selector hook over the pure Workspace Controller snapshot. */
     useWorkspaces: SnapshotSelectorHook<WorkspaceSnapshot>
@@ -85,7 +85,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-declare module '@deepseek-ai/dsh-api-session-controller/client' {
+declare module '@aethroxis/api-session-controller/client' {
   interface SessionReferenceSourceMap {
     workspaceOperation: unknown
   }
@@ -100,8 +100,8 @@ interface GlobalDesktopDirectoryPicker {
 }
 
 declare global {
-  var __DSH_SETTINGS_ACTIONS__: GlobalSettingsActions | undefined
-  var __DSH_DIRECTORY_PICKER__: GlobalDesktopDirectoryPicker | undefined
+  var __AETHROXIS_SETTINGS_ACTIONS__: GlobalSettingsActions | undefined
+  var __AETHROXIS_DIRECTORY_PICKER__: GlobalDesktopDirectoryPicker | undefined
 }
 
 /** Dictionary namespace owned by this plugin. */
@@ -316,13 +316,13 @@ export function apply(ctx: Context): void {
     },
     requestAddWorkspace: shortcutControls.add,
     openSettingsSection: (sectionId: string) => {
-      if (globalThis.__DSH_SETTINGS_ACTIONS__) {
-        globalThis.__DSH_SETTINGS_ACTIONS__.select(sectionId)
+      if (globalThis.__AETHROXIS_SETTINGS_ACTIONS__) {
+        globalThis.__AETHROXIS_SETTINGS_ACTIONS__.select(sectionId)
       }
       ctx.layout.selectPanel('settings' as never)
     },
     listDirectory: async (path?: string, signal?: AbortSignal) => {
-      const desktopPicker = globalThis.__DSH_DIRECTORY_PICKER__
+      const desktopPicker = globalThis.__AETHROXIS_DIRECTORY_PICKER__
       if (desktopPicker?.list) {
         const res = await desktopPicker.list(path)
         const targetPath = res.path || path || ''

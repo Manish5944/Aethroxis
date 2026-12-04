@@ -117,23 +117,23 @@ it('samples one local environment at startup without validating watcher outputs'
     await writeFile(join(root, 'apps/web/dist/index.html'), '<main></main>')
     await writeFile(join(root, 'packages/client/example/lib/client.js'), 'module.exports = {}\n')
     writeClientBuildRecord(root, {
-      DSH_CLIENT_BUILD_PROFILE: 'official',
-      DSH_CLIENT_COMMIT_HASH: 'fffffff',
-      DSH_CLIENT_TITLE: 'Aethroxis',
-      DSH_CLIENT_VERSION: '1.2.2',
+      AETHROXIS_CLIENT_BUILD_PROFILE: 'official',
+      AETHROXIS_CLIENT_COMMIT_HASH: 'fffffff',
+      AETHROXIS_CLIENT_TITLE: 'Aethroxis',
+      AETHROXIS_CLIENT_VERSION: '1.2.2',
     })
     await writeFile(join(root, 'packages/client/example/lib/client.js'), 'module.exports = { changed: true }\n')
 
     expect(devWebBuildEnvironment(root, {
       PATH: '/bin',
-      DSH_BUILD_CLIENT_PROFILE: 'official',
-      DSH_CLIENT_COMMIT_HASH: 'abc1234',
-      DSH_CLIENT_EXTRA: 'launch-value',
+      AETHROXIS_BUILD_CLIENT_PROFILE: 'official',
+      AETHROXIS_CLIENT_COMMIT_HASH: 'abc1234',
+      AETHROXIS_CLIENT_EXTRA: 'launch-value',
     })).toEqual({
       PATH: '/bin',
-      DSH_CLIENT_COMMIT_HASH: 'abc1234',
-      DSH_CLIENT_EXTRA: 'launch-value',
-      DSH_CLIENT_VERSION: '1.2.3',
+      AETHROXIS_CLIENT_COMMIT_HASH: 'abc1234',
+      AETHROXIS_CLIENT_EXTRA: 'launch-value',
+      AETHROXIS_CLIENT_VERSION: '1.2.3',
     })
   } finally {
     await rm(root, { recursive: true, force: true })
@@ -146,7 +146,7 @@ it('discovers dsh.client packages with sibling roles', async () => {
     const current = join(root, 'packages', 'client', 'current')
     await mkdir(current, { recursive: true })
     await writeFile(join(current, 'package.json'), JSON.stringify({
-      dsh: {
+      aethroxis: {
         bundle: { patch: './cordis.patch.yml' },
         client: { platform: 'web' },
         profile: { bundles: [] },
@@ -172,7 +172,7 @@ it('discovers client-preset packages the shell links, excluding loader-delivered
     // Linked by the compile shell: client preset, no loader-delivered half.
     await write('packages/client/linked', {}, clientPreset)
     // Loader-delivered: discoverPluginDirs owns it, so it must not appear twice.
-    await write('packages/client/delivered', { dsh: { client: { platform: 'web' } } }, clientPreset)
+    await write('packages/client/delivered', { aethroxis: { client: { platform: 'web' } } }, clientPreset)
     // Test infrastructure builds through the preset but never enters the shell graph.
     await write('packages/test-support/harness', {}, clientPreset)
     // Host package with its own config: not a client-face build at all.

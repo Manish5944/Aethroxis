@@ -14,15 +14,15 @@
 - id: tools
   config:
     # Keep the same temporary process-wide PTC mode opt-in as the Web surface.
-    mode: !!js process.env.DSH_TOOLS_MODE
+    mode: !!js process.env.AETHROXIS_TOOLS_MODE
 
 - insert:
     - id: headless-startup
-      name: '@deepseek-ai/dsh-headless/startup'
+      name: '@aethroxis/headless/startup'
 
     # Reads its task and run options from the ordinary headlessStartup provider.
     - id: headless-runner
-      name: '@deepseek-ai/dsh-headless'
+      name: '@aethroxis/headless'
       inject: [headlessStartup]
       config:
         task: !!js ctx.headlessStartup.task

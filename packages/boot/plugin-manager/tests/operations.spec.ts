@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { PassThrough } from 'node:stream'
 import { expect, it, onTestFinished, vi } from 'vitest'
-import { getDshRuntimeVersion, initProfile, readProfileManifest } from '@deepseek-ai/dsh-app-boot'
+import { getDshRuntimeVersion, initProfile, readProfileManifest } from '@aethroxis/app-boot'
 import { anchorPathSpec, readProfileRegistry, runPluginCommand, runProfilePnpm, viewProfilePackage } from '../src/operations.ts'
 
 /** What execa resolves for a run that settled, including the buffered output the pre-install lookup is read for. */
@@ -162,7 +162,7 @@ function heldPipeChild(output: string) {
 function install(dir: string, name: string) {
   const path = join(dir, 'node_modules', name)
   mkdirSync(path, { recursive: true })
-  writeFileSync(join(path, 'package.json'), JSON.stringify({ name, version: '1', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+  writeFileSync(join(path, 'package.json'), JSON.stringify({ name, version: '1', aethroxis: { bundle: { patch: './cordis.patch.yml' } } }))
   writeFileSync(join(path, 'cordis.patch.yml'), '[]\n')
   const manifest = readProfileManifest('test', dir)
   manifest.dependencies = { ...manifest.dependencies, [name]: '1' }
@@ -172,7 +172,7 @@ function install(dir: string, name: string) {
 function installGuarded(dir: string, dependency: string, name = dependency, version = '1.0.0', peer = '>=999.0.0') {
   install(dir, dependency)
   writeFileSync(join(dir, 'node_modules', dependency, 'package.json'), JSON.stringify({
-    name, version, peerDependencies: { '@deepseek-ai/dsh-app-boot': peer }, dsh: { bundle: { patch: './cordis.patch.yml' } },
+    name, version, peerDependencies: { '@aethroxis/app-boot': peer }, aethroxis: { bundle: { patch: './cordis.patch.yml' } },
   }))
 }
 
@@ -180,7 +180,7 @@ function installGuarded(dir: string, dependency: string, name = dependency, vers
 function writePathSpec(home: string, peer: string): void {
   mkdirSync(join(home, 'plugin'), { recursive: true })
   writeFileSync(join(home, 'plugin', 'package.json'), JSON.stringify({
-    name: 'plugin', version: '1.0.0', peerDependencies: { '@deepseek-ai/dsh': peer },
+    name: 'plugin', version: '1.0.0', peerDependencies: { '@aethroxis/cli': peer },
   }))
 }
 
@@ -200,7 +200,7 @@ it.each([
   })
   expect(outcome.exitCode).toBe(1)
   expect(outcome.incompatible).toEqual([
-    { name: 'plugin', version: '1.0.0', runtimeVersion: getDshRuntimeVersion(), requirements: { '@deepseek-ai/dsh': '999.0.0' } },
+    { name: 'plugin', version: '1.0.0', runtimeVersion: getDshRuntimeVersion(), requirements: { '@aethroxis/cli': '999.0.0' } },
   ])
   expect(outcome.output).toContain('installation rejected')
   expect(outcome.output).toContain('plugin@1.0.0')
@@ -219,7 +219,7 @@ it.each(['plugin@1.0.0', '@scope/plugin@1.0.0'])('rejects the registry spec %s t
   const name = spec.slice(0, spec.lastIndexOf('@'))
   pnpm.view = () => ({
     exitCode: 0,
-    stdout: JSON.stringify({ name, version: '1.0.0', peerDependencies: { '@deepseek-ai/dsh': '999.0.0' } }),
+    stdout: JSON.stringify({ name, version: '1.0.0', peerDependencies: { '@aethroxis/cli': '999.0.0' } }),
   })
   const manifestBefore = readFileSync(join(dir, 'package.json'), 'utf8')
   const outcome = await runProfilePnpm(context, ['add', spec], { execution: 'service', outputBytes: 8192 })
@@ -235,15 +235,15 @@ it.each(['plugin@1.0.0', '@scope/plugin@1.0.0'])('rejects the registry spec %s t
   expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(manifestBefore)
 })
 
-it('rejects a registry spec whose engines.dsh the pre-install lookup denies, ignoring its peers', async () => {
+it('rejects a registry spec whose engines.aethroxis the pre-install lookup denies, ignoring its peers', async () => {
   const { context, pnpm } = fixture()
   pnpm.view = () => ({
     exitCode: 0,
-    stdout: JSON.stringify({ name: 'plugin', version: '1.0.0', engines: { dsh: '999.0.0' }, peerDependencies: { '@deepseek-ai/dsh': '*' } }),
+    stdout: JSON.stringify({ name: 'plugin', version: '1.0.0', engines: { aethroxis: '999.0.0' }, peerDependencies: { '@aethroxis/cli': '*' } }),
   })
   const outcome = await runProfilePnpm(context, ['add', 'plugin@1.0.0'], { execution: 'service', outputBytes: 8192 })
   expect(outcome).toMatchObject({ exitCode: 1 })
-  expect(outcome.incompatible).toMatchObject([{ name: 'plugin', version: '1.0.0', requirements: { 'engines.dsh': '999.0.0' } }])
+  expect(outcome.incompatible).toMatchObject([{ name: 'plugin', version: '1.0.0', requirements: { 'engines.aethroxis': '999.0.0' } }])
   expect(command.run.mock.calls[0]?.[1] as readonly string[]).toEqual(expect.arrayContaining(['view', 'engines', 'peerDependencies']))
   expect(command.run).toHaveBeenCalledTimes(1)
 })
@@ -254,7 +254,7 @@ it('reads the last match when the registry lookup answers with several versions'
     exitCode: 0,
     stdout: JSON.stringify([
       { name: 'plugin', version: '1.0.0' },
-      { name: 'plugin', version: '2.0.0', peerDependencies: { '@deepseek-ai/dsh': '999.0.0' } },
+      { name: 'plugin', version: '2.0.0', peerDependencies: { '@aethroxis/cli': '999.0.0' } },
     ]),
   })
   const outcome = await runProfilePnpm(context, ['add', 'plugin@^2', '--registry=https://registry.example'], {
@@ -282,15 +282,15 @@ it('installs an incompatible path spec the profile exempts', async () => {
   pnpm.mutate = (target) => {
     install(target, 'plugin')
     writeFileSync(join(target, 'node_modules', 'plugin', 'package.json'), JSON.stringify({
-      name: 'plugin', version: '1.0.0', peerDependencies: { '@deepseek-ai/dsh': '999.0.0' },
-      dsh: { bundle: { patch: './cordis.patch.yml' } },
+      name: 'plugin', version: '1.0.0', peerDependencies: { '@aethroxis/cli': '999.0.0' },
+      aethroxis: { bundle: { patch: './cordis.patch.yml' } },
     }))
   }
   expect(await runProfilePnpm(context, ['add', './plugin'], { execution: 'service', outputBytes: 8192 }))
     .toMatchObject({ exitCode: 0 })
   // A path spec never needs a registry lookup, and the exemption covers the installed manifest too.
   expect(pnpm.views).toEqual([])
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['plugin'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['plugin'])
 })
 
 it('installs a compatible path spec', async () => {
@@ -301,7 +301,7 @@ it('installs a compatible path spec', async () => {
     .toMatchObject({ exitCode: 0 })
   expect(pnpm.views).toEqual([])
   expect(command.run).toHaveBeenCalledTimes(1)
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['plugin'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['plugin'])
 })
 
 it('runs the install with the caller\'s flags and its path specs anchored', async () => {
@@ -326,7 +326,7 @@ it.each([
   expect(pnpm.views).toEqual(['plugin'])
   expect(command.run).toHaveBeenCalledTimes(2)
   expect(command.run.mock.lastCall?.[1]).toEqual(['add', 'plugin'])
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['plugin'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['plugin'])
 })
 
 it.each(['github:owner/repo', 'https://example.com/plugin.tgz'])(
@@ -363,7 +363,7 @@ it.each([true, false])('rejects incompatible installed manifests before activati
     execution: 'service', outputBytes: 8192, activateNewBundles, onOutput: (text) => { messages.push(text) },
   })
   expect(outcome.exitCode).toBe(1)
-  expect(outcome.incompatible).toMatchObject([{ name: 'incompatible', version: '1.0.0', requirements: { '@deepseek-ai/dsh-app-boot': '>=999.0.0' } }])
+  expect(outcome.incompatible).toMatchObject([{ name: 'incompatible', version: '1.0.0', requirements: { '@aethroxis/app-boot': '>=999.0.0' } }])
   expect(outcome.output).toContain('incompatible@1.0.0')
   expect(outcome.output).toContain('installation rejected')
   expect(readFileSync(outcome.logPath, 'utf8')).toContain('incompatible@1.0.0')
@@ -408,8 +408,8 @@ it('detects a version update that keeps the dependency spec and removes a lockfi
   // `pnpm update` keeps the manifest spec and replaces only the installed contents.
   pnpm.mutate = (target) => {
     writeFileSync(join(target, 'node_modules', 'updated', 'package.json'), JSON.stringify({
-      name: 'updated', version: '2.0.0', peerDependencies: { '@deepseek-ai/dsh-app-boot': '>=999.0.0' },
-      dsh: { bundle: { patch: './cordis.patch.yml' } },
+      name: 'updated', version: '2.0.0', peerDependencies: { '@aethroxis/app-boot': '>=999.0.0' },
+      aethroxis: { bundle: { patch: './cordis.patch.yml' } },
     }))
     writeFileSync(join(target, 'pnpm-lock.yaml'), 'changed-lock\n')
   }
@@ -429,7 +429,7 @@ it('does not fail an unrelated installation on an untouched incompatible depende
   expect(await runProfilePnpm(context, ['add', 'unrelated'], {
     execution: 'service', outputBytes: 8192, onOutput: (text) => { messages.push(text) },
   })).toMatchObject({ exitCode: 0 })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['unrelated'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['unrelated'])
   expect(messages.join('')).toContain('startup denies it')
 })
 
@@ -438,13 +438,13 @@ it('installs a dependency whose installed manifest declares compatible peers', a
   pnpm.mutate = (target) => {
     install(target, 'plugin')
     writeFileSync(join(target, 'node_modules', 'plugin', 'package.json'), JSON.stringify({
-      name: 'plugin', version: '1.0.0', peerDependencies: { '@deepseek-ai/dsh': '*' },
-      dsh: { bundle: { patch: './cordis.patch.yml' } },
+      name: 'plugin', version: '1.0.0', peerDependencies: { '@aethroxis/cli': '*' },
+      aethroxis: { bundle: { patch: './cordis.patch.yml' } },
     }))
   }
   expect(await runProfilePnpm(context, ['add', 'plugin'], { execution: 'service', outputBytes: 8192 }))
     .toMatchObject({ exitCode: 0 })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['plugin'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['plugin'])
 })
 
 it.each([
@@ -457,7 +457,7 @@ it.each([
   writeFileSync(join(dir, 'compatibility.json'), JSON.stringify({ [key]: [runtime === 'current' ? getDshRuntimeVersion() : runtime] }) + '\n')
   pnpm.mutate = (target) => { installGuarded(target, 'alias', 'actual') }
   expect(await runProfilePnpm(context, ['add', 'alias@npm:actual@1.0.0'], { execution: 'service', outputBytes: 8192 })).toMatchObject({ exitCode })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(exitCode === 0 ? ['alias'] : [])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(exitCode === 0 ? ['alias'] : [])
 })
 
 it.each(['list', 'remove'])('allows %s with preexisting incompatible packages', async (operation) => {
@@ -492,7 +492,7 @@ it('rejects an incompatible component declared by a newly installed bundle', asy
     const component = join(packageDir, 'node_modules', 'component')
     mkdirSync(component, { recursive: true })
     writeFileSync(join(component, 'package.json'), JSON.stringify({
-      name: 'component', version: '1.0.0', peerDependencies: { '@deepseek-ai/dsh': '>=999.0.0' },
+      name: 'component', version: '1.0.0', peerDependencies: { '@aethroxis/cli': '>=999.0.0' },
     }))
     writeFileSync(join(packageDir, 'cordis.patch.yml'), '- insert:\n    - id: component\n      name: component/subpath\n')
   }
@@ -554,10 +554,10 @@ it('activates newly installed bundles and leaves retained disabled dependencies 
   install(dir, 'disabled')
   pnpm.mutate = (target) => { install(target, 'new-bundle') }
   expect(await runPluginCommand(context, ['add', 'new-bundle'], { execution: 'service', outputBytes: 100 })).toMatchObject({ exitCode: 0 })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['new-bundle'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['new-bundle'])
   pnpm.mutate = () => {}
   await runPluginCommand(context, ['update'], { execution: 'service', outputBytes: 100 })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['new-bundle'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['new-bundle'])
 })
 
 it('can install without activation and bounds output while retaining the complete log', async () => {
@@ -567,7 +567,7 @@ it('can install without activation and bounds output while retaining the complet
   const outcome = await runProfilePnpm(context, ['add', './extra'], { execution: 'service', outputBytes: 4, activateNewBundles: false })
   expect(outcome).toMatchObject({ exitCode: 0, output: '6789', truncated: true })
   expect(readFileSync(outcome.logPath, 'utf8')).toBe('0123456789')
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual([])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual([])
   expect(command.run.mock.calls[0]?.[1]).toEqual(['add', join(context.cwd, 'extra')])
 })
 
@@ -579,9 +579,9 @@ it.each([runPluginCommand, runProfilePnpm])('installs into the supplied applicat
   const outcome = await run({ ...context, dir }, ['add', 'extra'], { execution: 'service', outputBytes: 100 })
   expect(outcome.exitCode).toBe(0)
   expect(command.run).toHaveBeenCalledWith(expect.anything(), ['add', 'extra'], expect.objectContaining({ cwd: dir }))
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['extra'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['extra'])
   expect(readProfileManifest('test', namedDir).dependencies).not.toHaveProperty('extra')
-  expect(readProfileManifest('test', namedDir).dsh?.profile?.bundles).toEqual([])
+  expect(readProfileManifest('test', namedDir).aethroxis?.profile?.bundles).toEqual([])
 })
 
 it('retains partial package-manager changes after a failed install without activating them', async () => {
@@ -590,7 +590,7 @@ it('retains partial package-manager changes after a failed install without activ
   pnpm.exitCode = 1
   expect(await runProfilePnpm(context, ['add', 'partial'], { execution: 'service', outputBytes: 100 })).toMatchObject({ exitCode: 1 })
   expect(readProfileManifest('test', dir).dependencies).toEqual({ partial: '1' })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual([])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual([])
 })
 
 
@@ -601,7 +601,7 @@ it('initializes missing profiles under the same lock and reports initialization'
     await runPluginCommand({ ...context, profile }, ['root'], {
       execution: 'service', outputBytes: 100, lockWaitMs: 1000, onOutput: (text) => { messages.push(text) },
     })
-    expect(readProfileManifest('test', join(home, 'profiles', profile)).dsh?.profile?.bundles).toContain('@deepseek-ai/dsh-base')
+    expect(readProfileManifest('test', join(home, 'profiles', profile)).aethroxis?.profile?.bundles).toContain('@aethroxis/base')
   }
   expect(messages.filter(text => text.includes('initialized profile'))).toHaveLength(2)
 })
@@ -803,7 +803,7 @@ it('retains built-in layers, removes deleted dependencies and warns about plain 
   const { context, dir, pnpm } = fixture()
   install(dir, 'removed')
   const manifest = readProfileManifest('test', dir)
-  manifest.dsh = { profile: { bundles: ['builtin', 'removed'] } }
+  manifest.aethroxis = { profile: { bundles: ['builtin', 'removed'] } }
   writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
   const messages: string[] = []
   pnpm.mutate = (target) => {
@@ -814,7 +814,7 @@ it('retains built-in layers, removes deleted dependencies and warns about plain 
     writeFileSync(join(target, 'package.json'), JSON.stringify(after))
   }
   await runPluginCommand(context, ['remove', 'removed'], { execution: 'service', outputBytes: 100, onOutput: (text) => { messages.push(text) } })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['builtin'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['builtin'])
   expect(messages.join('')).toContain('plain dependency')
 })
 
@@ -824,11 +824,11 @@ it('preserves a package-manager selected new bundle without adding it twice', as
   pnpm.mutate = (target) => {
     install(target, 'new')
     const manifest = readProfileManifest('test', target)
-    manifest.dsh = { profile: { bundles: ['new'] } }
+    manifest.aethroxis = { profile: { bundles: ['new'] } }
     writeFileSync(join(target, 'package.json'), JSON.stringify(manifest))
   }
   await runProfilePnpm(context, ['add', 'new'], { execution: 'service', outputBytes: 100 })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['new'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['new'])
 })
 
 it.each([

@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-sandbox",
+  "name": "@aethroxis/sandbox",
   "description": "Abstract process-sandbox seam (ctx.sandbox) for the Aethroxis: same-world confinement vocabulary and the SandboxProvider contract",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -27,16 +27,16 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/session": "workspace:*"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/session": "workspace:*"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-util-values": "workspace:*"
+    "@aethroxis/util-values": "workspace:*"
   }
 }

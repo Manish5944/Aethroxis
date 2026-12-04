@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-system-prompt",
+  "name": "@aethroxis/system-prompt",
   "description": "System prompt assembly registry for the Aethroxis",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -29,16 +29,16 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-scope": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/scope": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@aethroxis/schemastery": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-scope": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/scope": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   }
 }

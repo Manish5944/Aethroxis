@@ -1,7 +1,7 @@
 /**
  * Shared declarations for package.json fields and plugin display metadata.
  * Each reader owns JSON validation and resolved defaults.
- * @module @deepseek-ai/dsh-package-manifest/types
+ * @module @aethroxis/package-manifest/types
  */
 
 /** Package identity and metadata; local profile readers may accept a partial declaration. */
@@ -23,7 +23,7 @@ export interface DshPackageManifest {
   /** Runtime requirements; DSH compatibility is declarative until a reader enforces it. */
   engines?: DshEnginesManifest
   /** DSH-specific author declarations. */
-  dsh?: DshManifest
+  aethroxis?: DshManifest
 }
 
 /** Public author fields under `package.json.dsh`; a package may declare several roles. */
@@ -56,7 +56,7 @@ export interface PluginLocalizedMeta {
 /** Runtime version requirements under `package.json.engines`. */
 export interface DshEnginesManifest {
   /** Compatible DSH versions as a SemVer range, including an exact version. */
-  dsh?: string
+  aethroxis?: string
   /** Compatible Node.js versions. */
   node?: string
   /** Compatible npm versions. */

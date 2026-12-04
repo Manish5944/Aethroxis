@@ -11,9 +11,9 @@ import {
   PROTOCOL_VERSION,
   type SessionNotification,
 } from '@agentclientprotocol/sdk'
-import { withFileLock, writeFileAtomic } from '@deepseek-ai/dsh-atomic-write'
-import { startMockLlmServer } from '@deepseek-ai/dsh-llm-mock-server'
-import { entryListSchema } from '@deepseek-ai/cordis-plugin-include'
+import { withFileLock, writeFileAtomic } from '@aethroxis/atomic-write'
+import { startMockLlmServer } from '@aethroxis/llm-mock-server'
+import { entryListSchema } from '@aethroxis/cordis-plugin-include'
 import { execa } from 'execa'
 import * as yaml from 'js-yaml'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -78,7 +78,7 @@ interface ProfileLifecycleFixture {
  * booting the entire product tree.
  */
 function createProfileLifecycleFixture(): ProfileLifecycleFixture {
-  const home = mkdtempSync(join(tmpdir(), 'dsh-profile-lifecycle-'))
+  const home = mkdtempSync(join(tmpdir(), 'aethroxis-profile-lifecycle-'))
   const ready = join(home, 'ready')
   const settled = join(home, 'settled')
   const disposed = join(home, 'disposed')
@@ -101,7 +101,7 @@ function createProfileLifecycleFixture(): ProfileLifecycleFixture {
     '  }, 20)',
     '  // Echo the mounted generation so the hot-reload e2e can assert both an',
     '  // applied override and its removal reverting to this bundle default.',
-    "  writeFileSync(join(process.env.DSH_HOME, 'config-echo'), String(config.generation ?? 'bundle-default'))",
+    "  writeFileSync(join(process.env.AETHROXIS_HOME, 'config-echo'), String(config.generation ?? 'bundle-default'))",
     "  writeFileSync(process.env.RAW_READY_FILE, 'ready')",
     '  void ctx.loader.await().then(() => {',
     "    if (active) writeFileSync(process.env.RAW_SETTLED_FILE, 'settled')",
@@ -117,9 +117,9 @@ function createProfileLifecycleFixture(): ProfileLifecycleFixture {
   writeFileSync(join(bundleDir, 'cordis.patch.yml'), [
     '- insert:',
     '    - id: hmr-timer',
-    "      name: '@deepseek-ai/cordis-plugin-timer'",
+    "      name: '@aethroxis/cordis-plugin-timer'",
     '    - id: hmr',
-    "      name: '@deepseek-ai/dsh-hmr'",
+    "      name: '@aethroxis/hmr'",
     '      config:',
     '        root: []',
     '    - id: profile-lifecycle-fixture',
@@ -130,15 +130,15 @@ function createProfileLifecycleFixture(): ProfileLifecycleFixture {
     name: 'dsh-lifecycle-bundle',
     version: '0.0.0',
     type: 'module',
-    dsh: { bundle: { patch: './cordis.patch.yml' } },
+    aethroxis: { bundle: { patch: './cordis.patch.yml' } },
   }, undefined, 2))
   const profileDir = join(home, 'profiles', 'lifecycle')
   mkdirSync(join(profileDir, 'node_modules'), { recursive: true })
   writeFileSync(join(profileDir, 'package.json'), JSON.stringify({
-    name: 'dsh-profile-lifecycle',
+    name: 'aethroxis-profile-lifecycle',
     private: true,
     dependencies: {},
-    dsh: { profile: { bundles: ['dsh-lifecycle-bundle'] } },
+    aethroxis: { profile: { bundles: ['dsh-lifecycle-bundle'] } },
   }, undefined, 2))
   // Hand-place the "installed" bundle where profile resolution finds it.
   writeFileSync(join(profileDir, 'cordis.patch.yml'), '[]\n')
@@ -163,7 +163,7 @@ function startProfileLifecycle(fixture: ProfileLifecycleFixture, args: readonly 
     killSignal: 'SIGKILL',
     reject: false,
     env: {
-      DSH_HOME: fixture.home,
+      AETHROXIS_HOME: fixture.home,
       RAW_READY_FILE: fixture.ready,
       RAW_SETTLED_FILE: fixture.settled,
       RAW_DISPOSED_FILE: fixture.disposed,
@@ -209,10 +209,10 @@ function createEnvironmentProbeProfile(home: string, project: string): void {
   const profileDir = join(home, 'profiles', 'environment-probe')
   mkdirSync(profileDir, { recursive: true })
   writeFileSync(join(profileDir, 'package.json'), JSON.stringify({
-    name: 'dsh-profile-environment-probe',
+    name: 'aethroxis-profile-environment-probe',
     private: true,
     dependencies: {},
-    dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } },
+    aethroxis: { profile: { bundles: ['@aethroxis/base'] } },
   }, undefined, 2))
   writeFileSync(join(profileDir, 'cordis.patch.yml'), [
     '- insert:',
@@ -235,11 +235,11 @@ interface StartupFixture {
  * A custom profile whose ordinary provider plugin injects `cmdlineArgs`, plus
  * a row that reads its app-owned service through a `!!js` config expression.
  * Both plugin modules resolve
- * `@deepseek-ai/dsh-cmdline` and `commander` through the profile module
+ * `@aethroxis/cmdline` and `commander` through the profile module
  * fallback, exactly as an installed out-of-tree bundle does.
  */
 function createStartupFixture(): StartupFixture {
-  const home = mkdtempSync(join(tmpdir(), 'dsh-profile-startup-'))
+  const home = mkdtempSync(join(tmpdir(), 'aethroxis-profile-startup-'))
   const profileDir = join(home, 'profiles', 'startup')
   // Written straight into the installed location: a row module resolves its
   // own imports from where it is installed, and only inside the profile does
@@ -248,7 +248,7 @@ function createStartupFixture(): StartupFixture {
   mkdirSync(bundleDir, { recursive: true })
   writeFileSync(join(bundleDir, 'startup.mjs'), [
     "import { Command } from 'commander'",
-    "import { parseCmdline } from '@deepseek-ai/dsh-cmdline'",
+    "import { parseCmdline } from '@aethroxis/cmdline'",
     "export const name = 'fixture-startup'",
     "export const inject = ['cmdlineArgs']",
     'export function apply(ctx) {',
@@ -269,7 +269,7 @@ function createStartupFixture(): StartupFixture {
     '    interrupted = true',
     "    process.emit('SIGTERM')",
     '  }, 20)',
-    "  writeFileSync(join(process.env.DSH_HOME, 'config-echo'), String(config.generation ?? 'bundle-default'))",
+    "  writeFileSync(join(process.env.AETHROXIS_HOME, 'config-echo'), String(config.generation ?? 'bundle-default'))",
     "  writeFileSync(process.env.RAW_READY_FILE, 'ready')",
     '  ctx.effect(() => () => { clearInterval(heartbeat) })',
     '}',
@@ -280,16 +280,16 @@ function createStartupFixture(): StartupFixture {
     "import { join } from 'node:path'",
     "export const name = 'reload-witness'",
     'export function apply(ctx, config = {}) {',
-    "  writeFileSync(join(process.env.DSH_HOME, 'witness'), String(config.generation ?? 'bundle-default'))",
+    "  writeFileSync(join(process.env.AETHROXIS_HOME, 'witness'), String(config.generation ?? 'bundle-default'))",
     '}',
     '',
   ].join('\n'))
   writeFileSync(join(bundleDir, 'cordis.patch.yml'), [
     '- insert:',
     '    - id: hmr-timer',
-    "      name: '@deepseek-ai/cordis-plugin-timer'",
+    "      name: '@aethroxis/cordis-plugin-timer'",
     '    - id: hmr',
-    "      name: '@deepseek-ai/dsh-hmr'",
+    "      name: '@aethroxis/hmr'",
     '      config:',
     '        root: []',
     '    - id: startup-fixture',
@@ -308,13 +308,13 @@ function createStartupFixture(): StartupFixture {
     name: 'dsh-startup-bundle',
     version: '0.0.0',
     type: 'module',
-    dsh: { bundle: { patch: './cordis.patch.yml' } },
+    aethroxis: { bundle: { patch: './cordis.patch.yml' } },
   }, undefined, 2))
   writeFileSync(join(profileDir, 'package.json'), JSON.stringify({
-    name: 'dsh-profile-startup',
+    name: 'aethroxis-profile-startup',
     private: true,
     dependencies: {},
-    dsh: { profile: { bundles: ['dsh-startup-bundle'] } },
+    aethroxis: { profile: { bundles: ['dsh-startup-bundle'] } },
   }, undefined, 2))
   writeFileSync(join(profileDir, 'cordis.patch.yml'), '[]\n')
   return {
@@ -334,7 +334,7 @@ function startStartupProfile(fixture: StartupFixture, args: readonly string[]) {
     timeout: SPAWN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
     env: {
-      DSH_HOME: fixture.home,
+      AETHROXIS_HOME: fixture.home,
       RAW_READY_FILE: fixture.ready,
       RAW_INTERRUPT_FILE: fixture.interrupt,
     },
@@ -365,8 +365,8 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
     const home = mkdtempSync(join(tmpdir(), 'dsh-app-help-'))
     try {
       const web = await runBuiltBin(['--profile', 'web', '--help'], {
-        DSH_HOME: home,
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_TELEMETRY_DISABLED: '1',
       })
       expect(web.code).toBe(0)
       expect(web.stderr).toBe('')
@@ -376,40 +376,40 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       expect(web.stdout).not.toContain('dsh web: http://')
 
       const wildcardHost = await runBuiltBin(['web', '--host', '0.0.0.0'], {
-        DSH_HOME: home,
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_TELEMETRY_DISABLED: '1',
       })
       expect(wildcardHost.code).toBe(1)
       expect(wildcardHost.stdout).toBe('')
       expect(wildcardHost.stderr).not.toContain('dsh web: http://')
 
       const headlessHelp = await runBuiltBin(['headless', '--help'], {
-        DSH_HOME: home,
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_TELEMETRY_DISABLED: '1',
       })
       expect(headlessHelp.code).toBe(0)
       expect(headlessHelp.stderr).toBe('')
       expect(headlessHelp.stdout).toContain('Usage: dsh --profile headless')
 
       const sdkHelp = await runBuiltBin(['sdk', '--help'], {
-        DSH_HOME: home,
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_TELEMETRY_DISABLED: '1',
       })
       expect(sdkHelp.code).toBe(0)
       expect(sdkHelp.stderr).toBe('')
       expect(sdkHelp.stdout).toContain('Usage: dsh --profile sdk')
 
       const acpHelp = await runBuiltBin(['acp', '--help'], {
-        DSH_HOME: home,
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_TELEMETRY_DISABLED: '1',
       })
       expect(acpHelp.code).toBe(0)
       expect(acpHelp.stderr).toBe('')
       expect(acpHelp.stdout).toContain('Usage: dsh --profile acp')
 
       const missingTask = await runBuiltBin(['--profile', 'headless'], {
-        DSH_HOME: home,
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_TELEMETRY_DISABLED: '1',
       })
       expect(missingTask.code).toBe(1)
       expect(missingTask.stderr).toContain('a task is required')
@@ -424,19 +424,19 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
     writeFileSync(patch, [
       '- insert:',
       '    - id: missing-sdk-startup-plugin',
-      '      name: "@deepseek-ai/dsh-missing-sdk-startup-plugin"',
+      '      name: "@aethroxis/missing-sdk-startup-plugin"',
       '',
     ].join('\n'))
     try {
       const result = await runBuiltBin(['--profile', 'sdk', '--patch', patch], {
-        DSH_HOME: home,
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_TELEMETRY_DISABLED: '1',
         DEEPSEEK_API_KEY: 'built-sdk-startup-failure-no-call',
       }, home)
       expect(result.code).toBe(0)
       expect(result.stdout).toBe('')
       expect(result.stderr).toContain('warning: 1 entry did not activate')
-      expect(result.stderr).toContain('@deepseek-ai/dsh-missing-sdk-startup-plugin')
+      expect(result.stderr).toContain('@aethroxis/missing-sdk-startup-plugin')
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
@@ -462,8 +462,8 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       killSignal: 'SIGKILL',
       env: {
         ...process.env,
-        DSH_HOME: home,
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_TELEMETRY_DISABLED: '1',
         DEEPSEEK_API_KEY: 'built-sdk-profile-no-call',
       },
       extendEnv: false,
@@ -527,11 +527,11 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       killSignal: 'SIGKILL',
       env: {
         ...process.env,
-        DSH_HOME: home,
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_TELEMETRY_DISABLED: '1',
         DEEPSEEK_API_KEY: apiKey,
         DEEPSEEK_BASE_URL: server.baseURL,
-        DSH_PERMISSION_MODE: 'danger-full-access',
+        AETHROXIS_PERMISSION_MODE: 'danger-full-access',
       },
       extendEnv: false,
     })
@@ -607,8 +607,8 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
     const home = mkdtempSync(join(tmpdir(), 'dsh-built-headless-'))
     try {
       const result = await runBuiltBin(['--profile', 'headless', 'answer', 'from', 'the', 'published', 'entry'], {
-        DSH_HOME: home,
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_TELEMETRY_DISABLED: '1',
         DEEPSEEK_API_KEY: apiKey,
         DEEPSEEK_BASE_URL: server.baseURL,
       })
@@ -657,7 +657,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
   it('fails loud on a nonexistent profile with the plugin-command hint', async () => {
     const home = mkdtempSync(join(tmpdir(), 'dsh-missing-profile-'))
     try {
-      const result = await runBuiltBin(['nope'], { DSH_HOME: home })
+      const result = await runBuiltBin(['nope'], { AETHROXIS_HOME: home })
       expect(result.code).toBe(1)
       expect(result.stderr).toContain('profile "nope" does not exist')
       expect(result.stderr).toContain('dsh plugin --profile nope add')
@@ -671,7 +671,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
     try {
       const created = await runBuiltBin(
         ['rescue', '--from-default-profile', 'web', '--help'],
-        { DSH_HOME: home, DSH_TELEMETRY_DISABLED: '1' },
+        { AETHROXIS_HOME: home, AETHROXIS_TELEMETRY_DISABLED: '1' },
       )
       expect(created.code).toBe(0)
       expect(created.stderr).toBe('')
@@ -680,11 +680,11 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       const dir = join(home, 'profiles', 'rescue')
       const manifest = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
         dependencies: Record<string, string>
-        dsh: { profile: { bundles: string[] } }
+        aethroxis: { profile: { bundles: string[] } }
       }
       expect(manifest.dependencies).toEqual({})
-      expect(manifest.dsh.profile).toEqual({
-        bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app'],
+      expect(manifest.aethroxis.profile).toEqual({
+        bundles: ['@aethroxis/base', '@aethroxis/web-app'],
       })
       expect(readFileSync(join(dir, 'cordis.patch.yml'), 'utf8')).toContain('[]')
       expect(readFileSync(join(dir, 'pnpm-workspace.yaml'), 'utf8')).toContain('nodeLinker: hoisted')
@@ -692,7 +692,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       writeFileSync(join(dir, 'cordis.patch.yml'), '- id: local-change\n  disabled: true\n')
       const repeated = await runBuiltBin(
         ['rescue', '--from-default-profile', 'web', '--help'],
-        { DSH_HOME: home, DSH_TELEMETRY_DISABLED: '1' },
+        { AETHROXIS_HOME: home, AETHROXIS_TELEMETRY_DISABLED: '1' },
       )
       expect(repeated.code).toBe(0)
       expect(repeated.stderr).toBe('')
@@ -700,7 +700,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
 
       const reopened = await runBuiltBin(
         ['rescue', '--help'],
-        { DSH_HOME: home, DSH_TELEMETRY_DISABLED: '1' },
+        { AETHROXIS_HOME: home, AETHROXIS_TELEMETRY_DISABLED: '1' },
       )
       expect(reopened.code).toBe(0)
       expect(reopened.stderr).toBe('')
@@ -715,7 +715,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
     try {
       const failed = await runBuiltBin(
         ['--profile', 'rescue', '--from-default-profile', 'web', '--port', 'not-a-number'],
-        { DSH_HOME: home, DSH_TELEMETRY_DISABLED: '1' },
+        { AETHROXIS_HOME: home, AETHROXIS_TELEMETRY_DISABLED: '1' },
       )
       expect(failed.code).toBe(1)
       expect(failed.stderr).toContain('--port must be a number')
@@ -723,7 +723,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
 
       const retried = await runBuiltBin(
         ['rescue', '--help'],
-        { DSH_HOME: home, DSH_TELEMETRY_DISABLED: '1' },
+        { AETHROXIS_HOME: home, AETHROXIS_TELEMETRY_DISABLED: '1' },
       )
       expect(retried.code).toBe(0)
       expect(retried.stderr).toBe('')
@@ -748,8 +748,8 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       const result = await runBuiltBin(
         ['--profile', 'environment-probe'],
         {
-          DSH_HOME: home,
-          DSH_TELEMETRY_DISABLED: '1',
+          AETHROXIS_HOME: home,
+          AETHROXIS_TELEMETRY_DISABLED: '1',
           DEEPSEEK_API_KEY: undefined,
           DEEPSEEK_BASE_URL: server.baseURL,
         },
@@ -777,10 +777,10 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
     const home = mkdtempSync(join(tmpdir(), 'dsh-invalid-patch-'))
     try {
       const result = await runBuiltBin(['--profile', 'web', '--patch', invalidProvider, '--port', '0', '--no-open'], {
-        DSH_HOME: home,
-        DSH_BROWSER_OPEN_TEST_EXIT_ON_READY: '1',
+        AETHROXIS_HOME: home,
+        AETHROXIS_BROWSER_OPEN_TEST_EXIT_ON_READY: '1',
         DEEPSEEK_API_KEY: 'keyless-invalid-config',
-        DSH_TELEMETRY_DISABLED: '1',
+        AETHROXIS_TELEMETRY_DISABLED: '1',
         NODE_OPTIONS: `--import=${webReadyExitHook}`,
       })
       expect(result.code, result.stderr).toBe(0)
@@ -831,7 +831,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       await waitForFile(fixture.ready)
       expect(existsSync(profilePatch)).toBe(false)
       expect(readFileSync(configFile, 'utf8')).toBe('bundle-default')
-      // The home-level user layer ($DSH_HOME/cordis.patch.yml) is live too
+      // The home-level user layer ($AETHROXIS_HOME/cordis.patch.yml) is live too
       // and outranks the per-profile layer.
       rmSync(fixture.ready)
       writeFileSync(join(fixture.home, 'cordis.patch.yml'), [
@@ -867,7 +867,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
     const unmounted = join(fixture.home, 'extra-unmounted')
     mkdirSync(bundleDir, { recursive: true })
     writeFileSync(join(bundleDir, 'package.json'), JSON.stringify({
-      name: 'extra-bundle', version: '1.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } },
+      name: 'extra-bundle', version: '1.0.0', aethroxis: { bundle: { patch: './cordis.patch.yml' } },
     }))
     writeFileSync(join(bundleDir, 'cordis.patch.yml'), '- insert:\n    - id: extra\n      name: ./plugin.mjs\n')
     writeFileSync(join(bundleDir, 'plugin.mjs'), `
@@ -881,14 +881,14 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
     try {
       await waitForFile(fixture.settled)
       await withFileLock(manifestPath, async () => {
-        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { dsh: { profile: { bundles: string[] } } }
-        manifest.dsh.profile.bundles.push('extra-bundle')
+        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { aethroxis: { profile: { bundles: string[] } } }
+        manifest.aethroxis.profile.bundles.push('extra-bundle')
         await writeFileAtomic(manifestPath, JSON.stringify(manifest), { mode: 0o600 })
       })
       await waitForFile(mounted)
       await withFileLock(manifestPath, async () => {
-        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { dsh: { profile: { bundles: string[] } } }
-        manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(name => name !== 'extra-bundle')
+        const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as { aethroxis: { profile: { bundles: string[] } } }
+        manifest.aethroxis.profile.bundles = manifest.aethroxis.profile.bundles.filter(name => name !== 'extra-bundle')
         await writeFileAtomic(manifestPath, JSON.stringify(manifest), { mode: 0o600 })
       })
       await waitForFile(unmounted)
@@ -1047,7 +1047,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
         "const fs = require('node:fs'); const input = fs.readFileSync(0, 'utf8'); const auth = ['NPM_TOKEN','NODE_AUTH_TOKEN','GH_TOKEN','GITHUB_TOKEN'].every(name => process.env[name] === 'fixture-auth'); process.stdout.write(JSON.stringify({ input, auth })); process.exit(42)",
       ], {
         input: 'fixture-input', timeout: SPAWN_TIMEOUT_MS, killSignal: 'SIGKILL', reject: false,
-        env: { DSH_HOME: home, NPM_TOKEN: 'fixture-auth', NODE_AUTH_TOKEN: 'fixture-auth', GH_TOKEN: 'fixture-auth', GITHUB_TOKEN: 'fixture-auth' },
+        env: { AETHROXIS_HOME: home, NPM_TOKEN: 'fixture-auth', NODE_AUTH_TOKEN: 'fixture-auth', GH_TOKEN: 'fixture-auth', GITHUB_TOKEN: 'fixture-auth' },
       })
       expect(child.exitCode).toBe(42)
       expect(child.stdout).toContain('{"input":"fixture-input","auth":true}')
@@ -1064,7 +1064,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       writeFileSync(join(checkout, 'package.json'), JSON.stringify({
         name: 'anchored-bundle',
         version: '1.0.0',
-        dsh: { bundle: { patch: './cordis.patch.yml' } },
+        aethroxis: { bundle: { patch: './cordis.patch.yml' } },
       }))
       writeFileSync(join(checkout, 'cordis.patch.yml'), '[]\n')
       const result = await execa(process.execPath, [dshBin, 'plugin', '--profile', 'anchor', 'add', '.'], {
@@ -1073,19 +1073,19 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
         timeout: SPAWN_TIMEOUT_MS,
         killSignal: 'SIGKILL',
         reject: false,
-        env: { DSH_HOME: home },
+        env: { AETHROXIS_HOME: home },
       })
       expect(result.exitCode).toBe(0)
       const manifest = JSON.parse(readFileSync(join(home, 'profiles', 'anchor', 'package.json'), 'utf8')) as {
         dependencies: Record<string, string>
-        dsh: { profile: { bundles: string[] } }
+        aethroxis: { profile: { bundles: string[] } }
       }
       expect(Object.keys(manifest.dependencies)).toEqual(['anchored-bundle'])
-      expect(manifest.dsh.profile.bundles).toContain('anchored-bundle')
+      expect(manifest.aethroxis.profile.bundles).toContain('anchored-bundle')
 
       const removed = await runBuiltBin(
         ['plugin', '--profile', 'anchor', 'remove', 'anchored-bundle'],
-        { DSH_HOME: home },
+        { AETHROXIS_HOME: home },
         checkout,
       )
       expect(removed.code).toBe(0)
@@ -1093,10 +1093,10 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
         readFileSync(join(home, 'profiles', 'anchor', 'package.json'), 'utf8'),
       ) as {
         dependencies?: Record<string, string>
-        dsh: { profile: { bundles: string[] } }
+        aethroxis: { profile: { bundles: string[] } }
       }
       expect(Object.keys(afterRemove.dependencies ?? {})).toEqual([])
-      expect(afterRemove.dsh.profile.bundles).not.toContain('anchored-bundle')
+      expect(afterRemove.aethroxis.profile.bundles).not.toContain('anchored-bundle')
     } finally {
       rmSync(home, { recursive: true, force: true })
       rmSync(checkout, { recursive: true, force: true })
@@ -1111,37 +1111,37 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       mkdirSync(bundle)
       mkdirSync(library)
       writeFileSync(join(bundle, 'package.json'), JSON.stringify({
-        name: 'original-bundle-name', version: '1.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } },
+        name: 'original-bundle-name', version: '1.0.0', aethroxis: { bundle: { patch: './cordis.patch.yml' } },
       }))
       writeFileSync(join(bundle, 'cordis.patch.yml'), '[]\n')
       writeFileSync(join(library, 'package.json'), JSON.stringify({ name: 'ordinary-library', version: '1.0.0' }))
       const added = await runBuiltBin([
         'plugin', '--profile', 'alias', 'add', `bundle-alias@file:${bundle}`, `file:${library}`,
-      ], { DSH_HOME: home }, home)
+      ], { AETHROXIS_HOME: home }, home)
       expect(added.code).toBe(0)
       expect(added.stderr).toContain('ordinary-library declares no dsh.bundle — installed as a plain dependency, not a profile layer')
       const manifestPath = join(home, 'profiles', 'alias', 'package.json')
       const installed = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
         dependencies: Record<string, string>
-        dsh: { profile: { bundles: string[] } }
+        aethroxis: { profile: { bundles: string[] } }
       }
       expect(Object.keys(installed.dependencies).sort()).toEqual(['bundle-alias', 'ordinary-library'])
-      expect(installed.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base', 'bundle-alias'])
-      installed.dsh.profile.bundles = ['@deepseek-ai/dsh-base']
+      expect(installed.aethroxis.profile.bundles).toEqual(['@aethroxis/base', 'bundle-alias'])
+      installed.aethroxis.profile.bundles = ['@aethroxis/base']
       writeFileSync(manifestPath, JSON.stringify(installed))
-      const refreshed = await runBuiltBin(['plugin', '--profile', 'alias', 'root'], { DSH_HOME: home }, home)
+      const refreshed = await runBuiltBin(['plugin', '--profile', 'alias', 'root'], { AETHROXIS_HOME: home }, home)
       expect(refreshed.code).toBe(0)
       expect(refreshed.stderr).not.toContain('declares no dsh.bundle')
-      const active = JSON.parse(readFileSync(manifestPath, 'utf8')) as { dsh: { profile: { bundles: string[] } } }
-      expect(active.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base'])
-      const removed = await runBuiltBin(['plugin', '--profile', 'alias', 'remove', 'bundle-alias'], { DSH_HOME: home }, home)
+      const active = JSON.parse(readFileSync(manifestPath, 'utf8')) as { aethroxis: { profile: { bundles: string[] } } }
+      expect(active.aethroxis.profile.bundles).toEqual(['@aethroxis/base'])
+      const removed = await runBuiltBin(['plugin', '--profile', 'alias', 'remove', 'bundle-alias'], { AETHROXIS_HOME: home }, home)
       expect(removed.code).toBe(0)
       const remaining = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
         dependencies: Record<string, string>
-        dsh: { profile: { bundles: string[] } }
+        aethroxis: { profile: { bundles: string[] } }
       }
       expect(Object.keys(remaining.dependencies)).toEqual(['ordinary-library'])
-      expect(remaining.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base'])
+      expect(remaining.aethroxis.profile.bundles).toEqual(['@aethroxis/base'])
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
@@ -1154,27 +1154,27 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       const installed = join(profileDir, 'node_modules', 'late-bundle')
       mkdirSync(installed, { recursive: true })
       writeFileSync(join(profileDir, 'package.json'), JSON.stringify({
-        name: 'dsh-profile-up',
+        name: 'aethroxis-profile-up',
         private: true,
         dependencies: { 'late-bundle': 'file:./late-bundle' },
-        dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } },
+        aethroxis: { profile: { bundles: ['@aethroxis/base'] } },
       }))
       writeFileSync(join(profileDir, 'cordis.patch.yml'), '[]\n')
       // v1: no dsh manifest — a plain dependency.
       writeFileSync(join(installed, 'package.json'), JSON.stringify({ name: 'late-bundle', version: '1.0.0' }))
-      const first = await runBuiltBin(['plugin', '--profile', 'up', 'root'], { DSH_HOME: home })
+      const first = await runBuiltBin(['plugin', '--profile', 'up', 'root'], { AETHROXIS_HOME: home })
       expect(first.code).toBe(0)
-      let manifest = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8')) as { dsh: { profile: { bundles: string[] } } }
-      expect(manifest.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base'])
+      let manifest = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8')) as { aethroxis: { profile: { bundles: string[] } } }
+      expect(manifest.aethroxis.profile.bundles).toEqual(['@aethroxis/base'])
       // v2: the installed package now declares dsh.bundle (an update landed).
       writeFileSync(join(installed, 'package.json'), JSON.stringify({
-        name: 'late-bundle', version: '2.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } },
+        name: 'late-bundle', version: '2.0.0', aethroxis: { bundle: { patch: './cordis.patch.yml' } },
       }))
       writeFileSync(join(installed, 'cordis.patch.yml'), '[]\n')
-      const second = await runBuiltBin(['plugin', '--profile', 'up', 'root'], { DSH_HOME: home })
+      const second = await runBuiltBin(['plugin', '--profile', 'up', 'root'], { AETHROXIS_HOME: home })
       expect(second.code).toBe(0)
-      manifest = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8')) as { dsh: { profile: { bundles: string[] } } }
-      expect(manifest.dsh.profile.bundles).toEqual(['@deepseek-ai/dsh-base'])
+      manifest = JSON.parse(readFileSync(join(profileDir, 'package.json'), 'utf8')) as { aethroxis: { profile: { bundles: string[] } } }
+      expect(manifest.aethroxis.profile.bundles).toEqual(['@aethroxis/base'])
     } finally {
       rmSync(home, { recursive: true, force: true })
     }
@@ -1186,31 +1186,31 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
     afterEach(() => { rmSync(home, { recursive: true, force: true }) })
 
     it('prints the web profile bundle layers without a user layer', async () => {
-      const { stdout, code, stderr } = await runBuiltBin(['web', '--dump-default-config'], { DSH_HOME: home })
+      const { stdout, code, stderr } = await runBuiltBin(['web', '--dump-default-config'], { AETHROXIS_HOME: home })
       expect(code).toBe(0)
       expect(stderr).toBe('')
-      expect(stdout).toContain("name: '@deepseek-ai/dsh-agent-loop'")
+      expect(stdout).toContain("name: '@aethroxis/agent-loop'")
       expect(stdout).toContain('agents: []')
-      expect(stdout).toContain('# == @deepseek-ai/dsh-base')
-      expect(stdout).toContain("name: '@deepseek-ai/dsh-host-webserver'")
+      expect(stdout).toContain('# == @aethroxis/base')
+      expect(stdout).toContain("name: '@aethroxis/host-webserver'")
       expect(existsSync(join(home, 'profiles', 'node_modules'))).toBe(false)
     }, SPAWN_TIMEOUT_MS + 30_000)
 
     it('creates a custom profile from a shipped template before printing it', async () => {
       const { stdout, code, stderr } = await runBuiltBin(
         ['--profile', 'rescue', '--from-default-profile', 'web', '--dump-default-config'],
-        { DSH_HOME: home },
+        { AETHROXIS_HOME: home },
       )
       expect(code).toBe(0)
       expect(stderr).toBe('')
-      expect(stdout).toContain('# == @deepseek-ai/dsh-web-app')
+      expect(stdout).toContain('# == @aethroxis/web-app')
       expect(existsSync(join(home, 'profiles', 'rescue', 'package.json'))).toBe(true)
     }, SPAWN_TIMEOUT_MS + 30_000)
 
     it('rejects an unknown source before creating the target profile', async () => {
       const { stdout, code, stderr } = await runBuiltBin(
         ['--profile', 'rescue', '--from-default-profile', 'unknown', '--dump-default-config'],
-        { DSH_HOME: home },
+        { AETHROXIS_HOME: home },
       )
       expect(code).toBe(1)
       expect(stdout).toBe('')
@@ -1222,69 +1222,69 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
     it('prints the headless profile without Host or browser layers', async () => {
       const { stdout, code, stderr } = await runBuiltBin(
         ['--profile', 'headless', '--dump-default-config'],
-        { DSH_HOME: home },
+        { AETHROXIS_HOME: home },
       )
       expect(code).toBe(0)
       expect(stderr).toBe('')
-      expect(stdout).toContain("name: '@deepseek-ai/dsh-headless'")
-      expect(stdout).not.toMatch(/name: '@deepseek-ai\/dsh-host-/)
-      expect(stdout).not.toContain("name: '@deepseek-ai/dsh-web-app'")
-      expect(stdout).not.toMatch(/name: '@deepseek-ai\/dsh-client-/)
+      expect(stdout).toContain("name: '@aethroxis/headless'")
+      expect(stdout).not.toMatch(/name: '@aethroxis\/host-/)
+      expect(stdout).not.toContain("name: '@aethroxis/web-app'")
+      expect(stdout).not.toMatch(/name: '@aethroxis\/client-/)
     }, SPAWN_TIMEOUT_MS + 30_000)
 
     it('prints the exact standalone sdk-minimal tree without dsh-base', async () => {
       const { stdout, code, stderr } = await runBuiltBin(
         ['--profile', 'sdk-minimal', '--dump-default-config'],
-        { DSH_HOME: home },
+        { AETHROXIS_HOME: home },
       )
       expect(code).toBe(0)
       expect(stderr).toBe('')
       const rows = yaml.load(stdout, { schema: entryListSchema }) as Array<{ id?: string; name?: string }>
       expect(rows.map(row => [row.id, row.name])).toEqual([
-        ['sdk-app-startup', '@deepseek-ai/dsh-sdk-app'],
-        ['sdk-jsonrpc-server', '@deepseek-ai/dsh-sdk-jsonrpc-server'],
-        ['deepseek-llm-api-extensions', '@deepseek-ai/dsh-deepseek-llm-api-extensions'],
-        ['session-log-deepseek', '@deepseek-ai/dsh-session-log-deepseek'],
-        ['plugin-package-inventory-deepseek', '@deepseek-ai/dsh-plugin-package-inventory-deepseek'],
-        ['llm-deepseek', '@deepseek-ai/dsh-llm-deepseek-api-key'],
-        ['sandbox', '@deepseek-ai/dsh-sandbox-local'],
-        ['filesystem', '@deepseek-ai/dsh-fs-local'],
-        ['attachment-local', '@deepseek-ai/dsh-attachment-local'],
-        ['tool-fs', '@deepseek-ai/dsh-tool-fs'],
-        ['working-directory', '@deepseek-ai/dsh-working-directory'],
-        ['tool-working-directory', '@deepseek-ai/dsh-tool-working-directory'],
-        ['session-projection', '@deepseek-ai/dsh-session-projection'],
-        ['token-meter', '@deepseek-ai/dsh-token-meter'],
-        ['compaction-basic', '@deepseek-ai/dsh-compaction-basic'],
-        ['image-offload', '@deepseek-ai/dsh-compaction-image-offload'],
-        ['sandbox-policy', '@deepseek-ai/dsh-sandbox-policy'],
-        ['subprocess', '@deepseek-ai/dsh-subprocess-local'],
-        ['pty', '@deepseek-ai/dsh-terminal'],
-        ['terminal-bash', '@deepseek-ai/dsh-terminal-bash'],
-        ['terminal-pwsh', '@deepseek-ai/dsh-terminal-bash'],
-        ['timer', '@deepseek-ai/cordis-plugin-timer'],
-        ['llm', '@deepseek-ai/dsh-llm'],
-        ['session', '@deepseek-ai/dsh-session'],
-        ['session-title', '@deepseek-ai/dsh-session-title'],
-        ['system-prompt', '@deepseek-ai/dsh-system-prompt'],
-        ['tools', '@deepseek-ai/dsh-tools'],
-        ['mcp-resources', '@deepseek-ai/dsh-mcp-resources'],
-        ['agent', '@deepseek-ai/dsh-agent'],
-        ['llm-retry', '@deepseek-ai/dsh-llm-retry'],
-        ['jobs', '@deepseek-ai/dsh-jobs-local'],
-        ['agent-loop', '@deepseek-ai/dsh-agent-loop'],
-        ['persistent-bash', '@deepseek-ai/dsh-tool-bash-persistent'],
-        ['persistent-pwsh', '@deepseek-ai/dsh-tool-pwsh-persistent'],
-        ['sessions', '@deepseek-ai/dsh-session-persistence-jsonl'],
+        ['sdk-app-startup', '@aethroxis/sdk-app'],
+        ['sdk-jsonrpc-server', '@aethroxis/sdk-jsonrpc-server'],
+        ['deepseek-llm-api-extensions', '@aethroxis/deepseek-llm-api-extensions'],
+        ['session-log-deepseek', '@aethroxis/session-log-deepseek'],
+        ['plugin-package-inventory-deepseek', '@aethroxis/plugin-package-inventory-deepseek'],
+        ['llm-deepseek', '@aethroxis/llm-deepseek-api-key'],
+        ['sandbox', '@aethroxis/sandbox-local'],
+        ['filesystem', '@aethroxis/fs-local'],
+        ['attachment-local', '@aethroxis/attachment-local'],
+        ['tool-fs', '@aethroxis/tool-fs'],
+        ['working-directory', '@aethroxis/working-directory'],
+        ['tool-working-directory', '@aethroxis/tool-working-directory'],
+        ['session-projection', '@aethroxis/session-projection'],
+        ['token-meter', '@aethroxis/token-meter'],
+        ['compaction-basic', '@aethroxis/compaction-basic'],
+        ['image-offload', '@aethroxis/compaction-image-offload'],
+        ['sandbox-policy', '@aethroxis/sandbox-policy'],
+        ['subprocess', '@aethroxis/subprocess-local'],
+        ['pty', '@aethroxis/terminal'],
+        ['terminal-bash', '@aethroxis/terminal-bash'],
+        ['terminal-pwsh', '@aethroxis/terminal-bash'],
+        ['timer', '@aethroxis/cordis-plugin-timer'],
+        ['llm', '@aethroxis/llm'],
+        ['session', '@aethroxis/session'],
+        ['session-title', '@aethroxis/session-title'],
+        ['system-prompt', '@aethroxis/system-prompt'],
+        ['tools', '@aethroxis/tools'],
+        ['mcp-resources', '@aethroxis/mcp-resources'],
+        ['agent', '@aethroxis/agent'],
+        ['llm-retry', '@aethroxis/llm-retry'],
+        ['jobs', '@aethroxis/jobs-local'],
+        ['agent-loop', '@aethroxis/agent-loop'],
+        ['persistent-bash', '@aethroxis/tool-bash-persistent'],
+        ['persistent-pwsh', '@aethroxis/tool-pwsh-persistent'],
+        ['sessions', '@aethroxis/session-persistence-jsonl'],
       ])
-      expect(stdout).toContain('# == @deepseek-ai/dsh-sdk-minimal')
-      expect(stdout).not.toContain('@deepseek-ai/dsh-base')
-      expect(stdout).not.toContain('@deepseek-ai/dsh-web-app')
+      expect(stdout).toContain('# == @aethroxis/sdk-minimal')
+      expect(stdout).not.toContain('@aethroxis/base')
+      expect(stdout).not.toContain('@aethroxis/web-app')
     }, SPAWN_TIMEOUT_MS * 2 + 30_000)
 
     it('composes the profile user layer and a --patch overlay in order', async () => {
       // Auto-init the web profile first, then write its user layer.
-      const init = await runBuiltBin(['web', '--dump-default-config'], { DSH_HOME: home })
+      const init = await runBuiltBin(['web', '--dump-default-config'], { AETHROXIS_HOME: home })
       expect(init.code).toBe(0)
       const profilePatch = join(home, 'profiles', 'web', 'cordis.patch.yml')
       writeFileSync(profilePatch, [
@@ -1311,7 +1311,7 @@ describe.skipIf(!existsSync(dshBin))('dsh BUILT bin (node lib/bin.js, no tsx)', 
       ].join('\n'))
       const { stdout, code, stderr } = await runBuiltBin(
         ['--profile', 'web', '--patch', overlay, '--dump-config'],
-        { DSH_HOME: home },
+        { AETHROXIS_HOME: home },
       )
       expect(code).toBe(0)
       expect(stdout).toContain('provider: configured-provider')

@@ -1,9 +1,9 @@
 /** Process-local assistant state retained for reconnecting Web followers. */
 
-import type { AssistantStreamFrame } from '@deepseek-ai/dsh-agent'
-import { AssistantStreamAccumulator } from '@deepseek-ai/dsh-llm'
-import type { SessionSeqCursor } from '@deepseek-ai/dsh-session'
-import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+import type { AssistantStreamFrame } from '@aethroxis/agent'
+import { AssistantStreamAccumulator } from '@aethroxis/llm'
+import type { SessionSeqCursor } from '@aethroxis/session'
+import type { JsonValue } from '@aethroxis/util-values'
 import type {
   SessionAssistantStreamAttempt,
   SessionAssistantStreamBaseline,

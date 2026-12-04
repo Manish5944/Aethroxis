@@ -1,9 +1,9 @@
 /** JSON-safe records and events of the plugin market Remote namespace. */
-import type { MarketIndexMetadata, MarketInstallTarget, MarketPlugin, MarketVersion } from '@deepseek-ai/dsh-plugin-market-index'
-import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
-import type {} from '@deepseek-ai/dsh-typert-protocol'
+import type { MarketIndexMetadata, MarketInstallTarget, MarketPlugin, MarketVersion } from '@aethroxis/plugin-market-index'
+import type { LocalizedText } from '@aethroxis/package-manifest'
+import type {} from '@aethroxis/typert-protocol'
 
-declare module '@deepseek-ai/dsh-typert-protocol' {
+declare module '@aethroxis/typert-protocol' {
   interface RemoteErrorDetailsMap {
     /** An index URL is not http(s), or carries credentials or a fragment. */
     'plugin-market/invalid-index-url': { readonly url: string; readonly reason: string }
@@ -44,13 +44,13 @@ export interface MarketInstallation {
   readonly installedVersion?: string
 }
 
-/** Whether the running DSH version satisfies a version's `engines.dsh`, as DSH's installation check evaluates it. */
+/** Whether the running DSH version satisfies a version's `engines.aethroxis`, as DSH's installation check evaluates it. */
 export type MarketCompatibility =
   | { readonly compatible: true }
   | {
     readonly compatible: false
     readonly runtimeVersion: string
-    /** The unmet requirement, keyed `engines.dsh`. */
+    /** The unmet requirement, keyed `engines.aethroxis`. */
     readonly requirements: Readonly<Record<string, string>>
     /** Whether the profile holds a version exemption for this exact package and runtime version. */
     readonly exempted: boolean
@@ -127,7 +127,7 @@ export interface MarketSearchResult {
   readonly nextOffset: number | null
 }
 
-declare module '@deepseek-ai/cordis' {
+declare module '@aethroxis/cordis' {
   interface Events {
     /**
      * The configured index sources changed.

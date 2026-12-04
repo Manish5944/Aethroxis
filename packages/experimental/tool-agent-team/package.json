@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-experimental-tool-agent-team",
+  "name": "@aethroxis/experimental-tool-agent-team",
   "description": "Scoped model-facing Agent Teams tools over ctx.agentTeams",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -29,34 +29,34 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@aethroxis/schemastery": "workspace:~"
   },
   "peerDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-experimental-agent-team": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*",
+    "@aethroxis/experimental-agent-team": "workspace:*",
+    "@aethroxis/tools": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-session-persistence-jsonl": "workspace:*",
-    "@deepseek-ai/dsh-session-query": "workspace:*",
-    "@deepseek-ai/dsh-scope": "workspace:*",
-    "@deepseek-ai/dsh-subagent": "workspace:*",
-    "@deepseek-ai/dsh-subagent-fork-in-process": "workspace:*",
-    "@deepseek-ai/dsh-subagent-spawn-in-process": "workspace:*",
-    "@deepseek-ai/dsh-tool-subagent-control": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-experimental-agent-team": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-llm-deepseek": "workspace:*"
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/agent-loop": "workspace:*",
+    "@aethroxis/agent-loop-testkit": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/session-persistence-jsonl": "workspace:*",
+    "@aethroxis/session-query": "workspace:*",
+    "@aethroxis/scope": "workspace:*",
+    "@aethroxis/subagent": "workspace:*",
+    "@aethroxis/subagent-fork-in-process": "workspace:*",
+    "@aethroxis/subagent-spawn-in-process": "workspace:*",
+    "@aethroxis/tool-subagent-control": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*",
+    "@aethroxis/experimental-agent-team": "workspace:*",
+    "@aethroxis/tools": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/llm-deepseek": "workspace:*"
   }
 }

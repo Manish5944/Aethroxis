@@ -14,6 +14,20 @@ interface PackageMetadata {
   optionalDependencies?: Record<string, string>
 }
 
+const NON_RELEASE_AETHROXIS_PACKAGES = new Set([
+  '@aethroxis/cordis',
+  '@aethroxis/cosmokit',
+  '@aethroxis/schemastery',
+  '@aethroxis/node-addon-system',
+])
+
+function isReleaseOwnedPackage(name: string): boolean {
+  if (name === '@aethroxis/cli') return true
+  if (!name.startsWith('@aethroxis/')) return false
+  if (NON_RELEASE_AETHROXIS_PACKAGES.has(name)) return false
+  return !name.startsWith('@aethroxis/cordis-') && !name.startsWith('@aethroxis/node-addon-system-')
+}
+
 /**
  * Clone one verified source tree into two synthetic release versions, retaining source bytes unchanged.
  * @param manifest The existing test run manifest; both version directories must be absent.
@@ -33,7 +47,7 @@ export async function prepareInstalledUpdateRuntime(manifest: string, sourceRoot
     await writeFile(join(receipt, 'source.json'), `${JSON.stringify({ sourceHash, version: run.source.version })}\n`,
       { flag: 'wx', mode: 0o600, flush: true })
     const releaseNames = new Set(source.sharedPackages.filter(entry => entry.version === run.source.version
-      && (entry.name === '@deepseek-ai/dsh' || entry.name.startsWith('@deepseek-ai/dsh-'))).map(entry => entry.name))
+      && isReleaseOwnedPackage(entry.name)).map(entry => entry.name))
     for (const version of run.versions) {
       const directory = join(run.root, version)
       await mkdir(directory)

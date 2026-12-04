@@ -12,17 +12,17 @@
  * strings, and it models global+shadow named registries — this is a
  * per-session singleton with no global layer to merge.
  */
-import type {} from '@deepseek-ai/dsh-client-product-analytics/client'
-import { Service } from '@deepseek-ai/cordis'
-import type { Context } from '@deepseek-ai/cordis'
-import type { SessionBinding } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { WeakMapWithValues } from '@deepseek-ai/dsh-util-values'
-import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
+import type {} from '@aethroxis/client-product-analytics/client'
+import { Service } from '@aethroxis/cordis'
+import type { Context } from '@aethroxis/cordis'
+import type { SessionBinding } from '@aethroxis/api-session-controller/client'
+import type { SessionId } from '@aethroxis/session/types'
+import { WeakMapWithValues } from '@aethroxis/util-values'
+import type { SnapshotStore } from '@aethroxis/client-store'
 import { ModelCatalogDirectory, type ModelCatalogState } from './catalog.ts'
 import { ModelDirectory } from './directory.ts'
 
-declare module '@deepseek-ai/cordis' {
+declare module '@aethroxis/cordis' {
   interface Context {
     modelDirectories: ModelDirectoryResolver
   }

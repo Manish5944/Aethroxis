@@ -1,56 +1,56 @@
 /** Typed preload operations exposed only by the Electron shell. */
 
-import type { DesktopKeyboardApi, DesktopShortcutsApi } from '@deepseek-ai/dsh-client-shortcuts/protocol'
+import type { DesktopKeyboardApi, DesktopShortcutsApi } from '@aethroxis/client-shortcuts/protocol'
 import type { IpcMainInvokeEvent } from 'electron'
-import type { DesktopBrowserBridge } from '@deepseek-ai/dsh-client-ui-sidebar-browser/types'
+import type { DesktopBrowserBridge } from '@aethroxis/client-ui-sidebar-browser/types'
 
 /** IPC channel names kept private to the desktop application bundle. */
 export const DESKTOP_IPC = {
-  shortcutsInput: 'dsh-desktop:shortcuts-input',
-  shortcutsCloseWindow: 'dsh-desktop:shortcuts-close-window',
-  shortcutsGet: 'dsh-desktop:shortcuts-get',
-  shortcutsEdit: 'dsh-desktop:shortcuts-edit',
-  shortcutsChanged: 'dsh-desktop:shortcuts-changed',
-  shortcutsRecording: 'dsh-desktop:shortcuts-recording',
-  boot: 'dsh-desktop:boot',
-  enterWorkspace: 'dsh-desktop:enter-workspace',
-  onboardingActive: 'dsh-desktop:onboarding-active',
-  onboardingApiKey: 'dsh-desktop:onboarding-api-key',
-  bootFailed: 'dsh-desktop:boot-failed',
-  browserAcquire: 'dsh-desktop:browser-acquire',
-  browserRelease: 'dsh-desktop:browser-release',
-  browserOpenRequested: 'dsh-desktop:browser-open-requested',
-  directoryPick: 'dsh-desktop:directory-pick',
-  directoryList: 'dsh-desktop:directory-list',
-  directoryHome: 'dsh-desktop:directory-home',
-  deviceInfo: 'dsh-desktop:device-info',
-  localeBootstrap: 'dsh-desktop:locale-bootstrap',
-  localeChanged: 'dsh-desktop:locale-changed',
-  updatesStatus: 'dsh-desktop:updates-status',
-  updatesOpen: 'dsh-desktop:updates-open',
-  updatesPresentation: 'dsh-desktop:updates-presentation',
-  nativeThemeSet: 'dsh-desktop:native-theme-set',
-  windowFullscreen: 'dsh-desktop:window-fullscreen',
-  windowsAppearance: 'dsh-desktop:windows-appearance',
-  windowsMenu: 'dsh-desktop:windows-menu',
-  emailVerify: 'dsh-desktop:email-verify',
-  emailPoll: 'dsh-desktop:email-poll',
-  emailSend: 'dsh-desktop:email-send',
-  whatsappStart: 'dsh-desktop:whatsapp-start',
-  whatsappStatus: 'dsh-desktop:whatsapp-status',
-  whatsappRestartPairing: 'dsh-desktop:whatsapp-restart-pairing',
-  whatsappCancelPairing: 'dsh-desktop:whatsapp-cancel-pairing',
-  whatsappDisconnect: 'dsh-desktop:whatsapp-disconnect',
-  whatsappPoll: 'dsh-desktop:whatsapp-poll',
-  whatsappSend: 'dsh-desktop:whatsapp-send',
-  whatsappPresence: 'dsh-desktop:whatsapp-presence',
-  whatsappRenderQr: 'dsh-desktop:whatsapp-render-qr',
-  instructionsRead: 'dsh-desktop:instructions-read',
-  instructionsWrite: 'dsh-desktop:instructions-write',
-  memoriesDelete: 'dsh-desktop:memories-delete',
-  memoriesRead: 'dsh-desktop:memories-read',
-  memoriesWrite: 'dsh-desktop:memories-write',
-  memoriesReadTrash: 'dsh-desktop:memories-read-trash',
+  shortcutsInput: 'aethroxis-desktop:shortcuts-input',
+  shortcutsCloseWindow: 'aethroxis-desktop:shortcuts-close-window',
+  shortcutsGet: 'aethroxis-desktop:shortcuts-get',
+  shortcutsEdit: 'aethroxis-desktop:shortcuts-edit',
+  shortcutsChanged: 'aethroxis-desktop:shortcuts-changed',
+  shortcutsRecording: 'aethroxis-desktop:shortcuts-recording',
+  boot: 'aethroxis-desktop:boot',
+  enterWorkspace: 'aethroxis-desktop:enter-workspace',
+  onboardingActive: 'aethroxis-desktop:onboarding-active',
+  onboardingApiKey: 'aethroxis-desktop:onboarding-api-key',
+  bootFailed: 'aethroxis-desktop:boot-failed',
+  browserAcquire: 'aethroxis-desktop:browser-acquire',
+  browserRelease: 'aethroxis-desktop:browser-release',
+  browserOpenRequested: 'aethroxis-desktop:browser-open-requested',
+  directoryPick: 'aethroxis-desktop:directory-pick',
+  directoryList: 'aethroxis-desktop:directory-list',
+  directoryHome: 'aethroxis-desktop:directory-home',
+  deviceInfo: 'aethroxis-desktop:device-info',
+  localeBootstrap: 'aethroxis-desktop:locale-bootstrap',
+  localeChanged: 'aethroxis-desktop:locale-changed',
+  updatesStatus: 'aethroxis-desktop:updates-status',
+  updatesOpen: 'aethroxis-desktop:updates-open',
+  updatesPresentation: 'aethroxis-desktop:updates-presentation',
+  nativeThemeSet: 'aethroxis-desktop:native-theme-set',
+  windowFullscreen: 'aethroxis-desktop:window-fullscreen',
+  windowsAppearance: 'aethroxis-desktop:windows-appearance',
+  windowsMenu: 'aethroxis-desktop:windows-menu',
+  emailVerify: 'aethroxis-desktop:email-verify',
+  emailPoll: 'aethroxis-desktop:email-poll',
+  emailSend: 'aethroxis-desktop:email-send',
+  whatsappStart: 'aethroxis-desktop:whatsapp-start',
+  whatsappStatus: 'aethroxis-desktop:whatsapp-status',
+  whatsappRestartPairing: 'aethroxis-desktop:whatsapp-restart-pairing',
+  whatsappCancelPairing: 'aethroxis-desktop:whatsapp-cancel-pairing',
+  whatsappDisconnect: 'aethroxis-desktop:whatsapp-disconnect',
+  whatsappPoll: 'aethroxis-desktop:whatsapp-poll',
+  whatsappSend: 'aethroxis-desktop:whatsapp-send',
+  whatsappPresence: 'aethroxis-desktop:whatsapp-presence',
+  whatsappRenderQr: 'aethroxis-desktop:whatsapp-render-qr',
+  instructionsRead: 'aethroxis-desktop:instructions-read',
+  instructionsWrite: 'aethroxis-desktop:instructions-write',
+  memoriesDelete: 'aethroxis-desktop:memories-delete',
+  memoriesRead: 'aethroxis-desktop:memories-read',
+  memoriesWrite: 'aethroxis-desktop:memories-write',
+  memoriesReadTrash: 'aethroxis-desktop:memories-read-trash',
 } as const
 
 /** Desktop release update state rendered by desktop-owned UI. */
@@ -107,7 +107,7 @@ export interface DshDesktopProductApi {
 }
 
 /** Scheme of Desktop-owned application documents. */
-export const SCHEME = 'dsh-app'
+export const SCHEME = 'aethroxis-app'
 
 /**
  * Reject IPC outside the allowed Desktop document origins.

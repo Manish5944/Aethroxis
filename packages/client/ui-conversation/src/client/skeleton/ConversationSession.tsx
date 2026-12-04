@@ -1,9 +1,9 @@
 /** Strict per-session header/body content inserted into the resident conversation layout. */
 
 import clsx from 'clsx'
-import { IconNewChatOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import { IconNewChatOutlineRegular, Tooltip } from '@aethroxis/client-ui-primitives'
+import type { SessionListState, SessionSummary } from '@aethroxis/api-session-controller/client'
+import type { SessionId } from '@aethroxis/session/types'
 import type {
   ConversationSessionHeaderSlotProps, ConversationSessionSlotProps,
 } from '../contract/slots.ts'

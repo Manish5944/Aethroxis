@@ -2,11 +2,11 @@
  * Exact rule snapshots, editable timing fields, the injected task update callback, and Host
  * failure mapping; zone interpretation belongs to the Host.
  */
-import type { RemoteResult } from '@deepseek-ai/dsh-api-remotes/client'
+import type { RemoteResult } from '@aethroxis/api-remotes/client'
 import type {
   ScheduleRecord, ScheduleUpdateRequest, ScheduleUpdateResult,
-} from '@deepseek-ai/dsh-schedule/client'
-import { assertNever } from '@deepseek-ai/dsh-util-values'
+} from '@aethroxis/schedule/client'
+import { assertNever } from '@aethroxis/util-values'
 import type { TaskManagerKey } from './task-manager-locales.ts'
 
 /** Task mutation callback injected by the task catalog owner. */
@@ -71,7 +71,7 @@ const FALLBACK_ZONE = 'UTC'
  */
 export function resolveClientTimeZone(): string {
   if (typeof globalThis !== 'undefined') {
-    const custom = (globalThis as { __DSH_CLIENT_TIMEZONE__?: string | undefined }).__DSH_CLIENT_TIMEZONE__
+    const custom = (globalThis as { __AETHROXIS_CLIENT_TIMEZONE__?: string | undefined }).__AETHROXIS_CLIENT_TIMEZONE__
     if (typeof custom === 'string' && custom.length > 0) {
       return custom
     }

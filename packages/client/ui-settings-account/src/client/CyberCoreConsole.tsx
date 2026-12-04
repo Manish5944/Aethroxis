@@ -3,8 +3,8 @@
  * CyberCore mode is ON.
  */
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Button, Input, StateDot, Tag } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { Button, Input, StateDot, Tag } from '@aethroxis/client-ui-primitives'
+import type { InjectFace, PropsLocale } from '@aethroxis/client-ui-slots'
 import { CyberCoreShieldGlyph } from './CyberCoreIcon.tsx'
 import type { CyberCoreStoreHandle } from './cybercore-store.ts'
 import css from './CyberCoreConsole.module.css'

@@ -2,5 +2,5 @@
 # user configures.
 - insert:
     - id: plugin-market
-      name: '@deepseek-ai/dsh-plugin-market'
+      name: '@aethroxis/plugin-market'
       disabled: !!js "!ctx.get('profileContext')"

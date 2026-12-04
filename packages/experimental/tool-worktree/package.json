@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-experimental-tool-worktree",
+  "name": "@aethroxis/experimental-tool-worktree",
   "description": "Model tool that creates and enters a new Git worktree",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -32,37 +32,37 @@
     "directory": "packages/experimental/tool-worktree"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/dsh-experimental-worktree": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/tools": "workspace:*",
+    "@aethroxis/experimental-worktree": "workspace:*"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/cordis-plugin-include": "workspace:~",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
-    "@deepseek-ai/dsh-fs-local": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-sandbox": "workspace:*",
-    "@deepseek-ai/dsh-sandbox-local": "workspace:*",
-    "@deepseek-ai/dsh-sandbox-policy": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-subprocess-local": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*",
-    "@deepseek-ai/dsh-working-directory": "workspace:*",
-    "@deepseek-ai/dsh-experimental-worktree": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/cordis-plugin-include": "workspace:~",
+    "@aethroxis/cordis-plugin-loader": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/agent-loop-testkit": "workspace:*",
+    "@aethroxis/fs-local": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/sandbox": "workspace:*",
+    "@aethroxis/sandbox-local": "workspace:*",
+    "@aethroxis/sandbox-policy": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/subprocess-local": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*",
+    "@aethroxis/tools": "workspace:*",
+    "@aethroxis/working-directory": "workspace:*",
+    "@aethroxis/experimental-worktree": "workspace:*",
+    "@aethroxis/agent-loop": "workspace:*"
   },
   "icon": "./icon.svg",
-  "dsh": {
+  "aethroxis": {
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
   },
   "dependencies": {
-    "@deepseek-ai/dsh-experimental-worktree": "workspace:*"
+    "@aethroxis/experimental-worktree": "workspace:*"
   }
 }

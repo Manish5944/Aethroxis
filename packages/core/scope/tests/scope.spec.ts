@@ -1,9 +1,9 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import { bindScopeParent, carrierKeyOf, createScope, isScopeCarrier, scopeChainOf, scopeOf, scopeParentOf, scopeTarget } from '@deepseek-ai/dsh-scope'
-import type { Scope, Scoped } from '@deepseek-ai/dsh-scope'
+import { Context } from '@aethroxis/cordis'
+import { bindScopeParent, carrierKeyOf, createScope, isScopeCarrier, scopeChainOf, scopeOf, scopeParentOf, scopeTarget } from '@aethroxis/scope'
+import type { Scope, Scoped } from '@aethroxis/scope'
 
-declare module '@deepseek-ai/cordis' {
+declare module '@aethroxis/cordis' {
   interface Events {
     /**
      * Test-only event for scope-filtered dispatch.

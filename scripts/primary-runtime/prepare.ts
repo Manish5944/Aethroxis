@@ -13,7 +13,7 @@ import { x as extractTar } from 'tar'
 import {
   copyPrimaryRuntime, parsePrimaryRuntime, primaryRuntimePythonAliases, readPrimaryRuntime,
   workspaceDependencyPaths, type PrimaryRuntimeManifest,
-} from '@deepseek-ai/dsh-tool-workspace-dependencies'
+} from '@aethroxis/tool-workspace-dependencies'
 import lock from './lock.json' with { type: 'json' }
 import { prunePrimaryRuntimePythonTests } from './prune-python-tests.ts'
 
@@ -33,8 +33,8 @@ export async function downloadPrimaryRuntimeAsset(url: string, sha256: string, c
   try { bytes = readFileSync(destination) } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     cached = false
-    const timeout = Number(process.env.DSH_RESOURCE_DOWNLOAD_TIMEOUT_MS ?? '300000')
-    if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 2_147_483_647) throw new Error('DSH_RESOURCE_DOWNLOAD_TIMEOUT_MS must be an integer from 1 to 2147483647')
+    const timeout = Number(process.env.AETHROXIS_RESOURCE_DOWNLOAD_TIMEOUT_MS ?? '300000')
+    if (!Number.isSafeInteger(timeout) || timeout < 1 || timeout > 2_147_483_647) throw new Error('AETHROXIS_RESOURCE_DOWNLOAD_TIMEOUT_MS must be an integer from 1 to 2147483647')
     const response = await fetch(url, { signal: AbortSignal.timeout(timeout) })
     if (!response.ok) throw new Error(`primary runtime download: ${String(response.status)} ${url}`)
     bytes = Buffer.from(await response.arrayBuffer())
@@ -284,7 +284,7 @@ export async function preparePrimaryRuntime(options: PreparePrimaryRuntimeOption
       rmSync(staging, { recursive: true, force: true })
     }
   }
-  const assets = options.skillSource ?? join(dirname(createRequire(import.meta.url).resolve('@deepseek-ai/dsh-skill-office/package.json')), 'assets')
+  const assets = options.skillSource ?? join(dirname(createRequire(import.meta.url).resolve('@aethroxis/skill-office/package.json')), 'assets')
   await prepareOfficeSkillAssets(assets,
     join(paths.runtime, 'office-skills'))
 }

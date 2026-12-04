@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-experimental-terminal-bundle",
+  "name": "@aethroxis/experimental-terminal-bundle",
   "description": "Keep shell processes alive across tool calls.",
   "version": "0.2.1-rc.2",
   "icon": "./icon.svg",
@@ -32,20 +32,20 @@
     "lib/types/**/*.d.ts"
   ],
   "license": "MIT",
-  "dsh": {
+  "aethroxis": {
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
   },
   "dependencies": {
-    "@deepseek-ai/dsh-tool-terminal": "workspace:*",
-    "@deepseek-ai/dsh-terminal": "workspace:*",
-    "@deepseek-ai/dsh-terminal-bash": "workspace:*"
+    "@aethroxis/tool-terminal": "workspace:*",
+    "@aethroxis/terminal": "workspace:*",
+    "@aethroxis/terminal-bash": "workspace:*"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/cordis": "workspace:~"
   }
 }

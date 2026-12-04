@@ -8,8 +8,8 @@ import {
   IconChevronDownOutlineRegular,
   IconCopyOutlineRegular,
   IconDownloadOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@aethroxis/client-ui-primitives'
+import type { PropsLocale, PropsRuntime } from '@aethroxis/client-ui-slots'
 import type { ThemePreference } from '../theme-settings.ts'
 import type { ThemeRuntime, ThemeSnapshot } from './index.ts'
 import css from './AppearanceSection.module.css'

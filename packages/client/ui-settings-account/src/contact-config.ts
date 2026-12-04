@@ -1,5 +1,5 @@
 /** Bonus notice options shared by Host and Client. */
-import z from '@deepseek-ai/schemastery'
+import z from '@aethroxis/schemastery'
 
 /** Bonus notice timings shared by Host and Client. */
 export interface ContactConfig {
@@ -16,4 +16,4 @@ export const ContactConfigFields = {
 /** Validate bonus notice options. */
 export const ContactConfig: z<Partial<ContactConfig>, ContactConfig> = z.object(ContactConfigFields)
 /** Bootstrap key containing no account credentials. */
-export const CONTACT_CONFIG_GLOBAL = '__DSH_CONTACT_CONFIG__'
+export const CONTACT_CONFIG_GLOBAL = '__AETHROXIS_CONTACT_CONFIG__'

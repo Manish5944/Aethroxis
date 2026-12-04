@@ -8,18 +8,18 @@ import { join, resolve } from 'node:path'
 import { homedir, tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { execa } from 'execa'
-import type { Context } from '@deepseek-ai/cordis'
+import type { Context } from '@aethroxis/cordis'
 import { afterAll, beforeAll, expect, it, onTestFinished, vi } from 'vitest'
 import {
   boot, composeEntries, initProfile, loadProfileDirectory, readProfilePatches, readProfileManifest,
   reconcileProfilePatches, OPTIONAL_BUNDLES, OFFICIAL_ON_DEMAND_CATALOG, PluginPackages, readPluginMeta, getDshRuntimeVersion,
   type ProfileContext, type RuntimeResolution,
-} from '@deepseek-ai/dsh-app-boot'
+} from '@aethroxis/app-boot'
 import PluginManager, { type Config, type PluginChange, type PluginInstallLogChunk, type PluginInstallProgress, type PluginInstallRequestId } from '../src/index.ts'
-import Hmr from '@deepseek-ai/dsh-hmr'
-import Timer from '@deepseek-ai/cordis-plugin-timer'
-import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
-import { Group } from '@deepseek-ai/cordis-plugin-loader'
+import Hmr from '@aethroxis/hmr'
+import Timer from '@aethroxis/cordis-plugin-timer'
+import type { PatchOptions } from '@aethroxis/cordis-plugin-include'
+import { Group } from '@aethroxis/cordis-plugin-loader'
 import * as operations from '../src/operations.ts'
 import * as githubConnection from '../src/github-connection.ts'
 import { parse, parseDocument } from 'yaml'
@@ -40,16 +40,16 @@ async function fixture(reload: 'live' | 'startup' = 'live', overlay = false, pre
   const anchor = sourceInstallation ? join(home, 'apps', 'cli', 'package.json') : join(home, 'package.json')
   if (sourceInstallation) {
     mkdirSync(join(home, 'apps', 'cli'), { recursive: true })
-    writeFileSync(join(home, 'package.json'), '{"name":"@deepseek-ai/dsh-root"}')
+    writeFileSync(join(home, 'package.json'), '{"name":"@aethroxis/root"}')
   }
   writeFileSync(anchor, JSON.stringify(sourceInstallation
-    ? { name: '@deepseek-ai/dsh', dependencies: { '@deepseek-ai/dsh-app-boot': 'workspace:*' } }
+    ? { name: '@aethroxis/cli', dependencies: { '@aethroxis/app-boot': 'workspace:*' } }
     : { name: 'installation', dependencies: {} }))
   initProfile(dir, ['core', 'extra'])
   const bundle = (name: string, rows: unknown[], packageRoot = dir) => {
     const path = join(packageRoot, 'node_modules', name)
     mkdirSync(path, { recursive: true })
-    writeFileSync(join(path, 'package.json'), JSON.stringify({ name, version: '1.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+    writeFileSync(join(path, 'package.json'), JSON.stringify({ name, version: '1.0.0', aethroxis: { bundle: { patch: './cordis.patch.yml' } } }))
     writeFileSync(join(path, 'cordis.patch.yml'), JSON.stringify([{ insert: rows }]))
     writeFileSync(join(path, 'plugin.mjs'), 'export function apply(ctx, config) { if (config?.fail) throw new Error("test activation failed"); ctx.provide(config?.service ?? "managedProbe", true) }\n')
   }
@@ -155,7 +155,7 @@ it('waits for the GitHub check before installing and activating the bundle', asy
   expect(pnpm).not.toHaveBeenCalled()
   release.resolve(undefined)
   expect(await installing).toMatchObject({ application: 'applied', changed: true, bundle: 'addon' })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toContain('addon')
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toContain('addon')
 })
 
 it('disposal waits for an active GitHub check to stop', async () => {
@@ -193,7 +193,7 @@ it.each(['github:acme/connected', 'https://github.com/acme/connected.git', 'git+
     const git = (args: string[]) => execa('git', args, { cwd: repository, env })
     await git(['init', '--initial-branch=main'])
     const name = '@test/github-connected'
-    writeFileSync(join(repository, 'package.json'), JSON.stringify({ name, version: '1.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+    writeFileSync(join(repository, 'package.json'), JSON.stringify({ name, version: '1.0.0', aethroxis: { bundle: { patch: './cordis.patch.yml' } } }))
     writeFileSync(join(repository, 'cordis.patch.yml'), '[]\n')
     await git(['add', '.'])
     await git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', '-c', 'commit.gpgsign=false', 'commit', '-m', 'fixture bundle'])
@@ -250,7 +250,7 @@ it.each(['missing package', 'invalid manifest', 'not a bundle', 'missing patch',
       enabled: true, source: 'extra@1.0.0', error: { code: failure === 'not a bundle' ? 'not-bundle' : 'operation-error' }, rows: [],
     })
     expect(await manager.setBundleEnabled('extra', false)).toMatchObject({ changed: true, application: 'applied' })
-    expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['core'])
+    expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['core'])
     expect(await manager.setBundleEnabled('extra', true)).toMatchObject({ changed: false, application: 'failed' })
   },
 )
@@ -273,7 +273,7 @@ it.each(['live', 'startup'] as const)('removes a bundle skipped at startup in a 
   })
   const remove = vi.spyOn(operations, 'runProfilePnpm').mockImplementation(async () => {
     const manifest = readProfileManifest('test', dir)
-    expect(manifest.dsh?.profile?.bundles).toEqual(['core'])
+    expect(manifest.aethroxis?.profile?.bundles).toEqual(['core'])
     delete manifest.dependencies?.extra
     writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
     return { exitCode: 0, output: 'removed', truncated: false, logPath: join(dir, 'pnpm.log') }
@@ -318,7 +318,7 @@ it('describes a bundle by its manifest and patch: one-liner, rows without a live
   const { manager, dir, bundle } = await fixture()
   bundle('described', [{ id: 'described-row', name: './plugin.mjs' }])
   writeFileSync(join(dir, 'node_modules', 'described', 'package.json'), JSON.stringify({
-    name: 'described', version: '2.0.0', description: 'Describes itself.', dsh: { bundle: { patch: './cordis.patch.yml' } },
+    name: 'described', version: '2.0.0', description: 'Describes itself.', aethroxis: { bundle: { patch: './cordis.patch.yml' } },
   }))
   // An anonymous row is not addressable and is left out of the rows.
   writeFileSync(join(dir, 'node_modules', 'described', 'cordis.patch.yml'), JSON.stringify([
@@ -355,7 +355,7 @@ it('names where each installed bundle comes from as a spec pnpm installs', async
   }
   for (const name of Object.keys(recorded)) bundle(name, [])
   // Installed under a name other than its own, the package keeps that name only when the spec carries it.
-  writeFileSync(join(dir, 'node_modules', 'aliasLocal', 'package.json'), JSON.stringify({ name: 'original', version: '1.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+  writeFileSync(join(dir, 'node_modules', 'aliasLocal', 'package.json'), JSON.stringify({ name: 'original', version: '1.0.0', aethroxis: { bundle: { patch: './cordis.patch.yml' } } }))
   const manifest = readProfileManifest('test', dir)
   manifest.dependencies = recorded
   writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
@@ -384,7 +384,7 @@ it.each(['native', 'runtime'] as const)('reads a disabled bundle and its indepen
   mkdirSync(join(child, 'first-locale'), { recursive: true })
   mkdirSync(join(child, 'second-locale'), { recursive: true })
   writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'localized',
-    exports: { './locale/*.json': './locale/*.json' }, dsh: {
+    exports: { './locale/*.json': './locale/*.json' }, aethroxis: {
       bundle: { patch: './cordis.patch.yml' },
     } }))
   writeFileSync(join(root, 'locale', 'en.json'), '{"meta":{"title":"Local bundle"}}')
@@ -406,7 +406,7 @@ it.each(['native', 'runtime'] as const)('reads a disabled bundle and its indepen
     for (const path of [
       join(root, 'node_modules'), join(dir, 'node_modules', 'local-child'),
       join(profile.home, 'profiles', 'node_modules'), join(profile.home, 'node_modules'),
-      join(dir, '.dsh-module-fallback'),
+      join(dir, '.aethroxis-module-fallback'),
     ]) expect(lstatSync(path, { throwIfNoEntry: false }), path).toBeUndefined()
   }
   const resolution: RuntimeResolution = {
@@ -445,7 +445,7 @@ it.each([
   const root = join(dir, 'node_modules', 'unnamed')
   mkdirSync(join(root, 'locale'))
   writeFileSync(join(root, 'package.json'), JSON.stringify({
-    version: '1.0.0', exports, dsh: { bundle: { patch: './cordis.patch.yml' } },
+    version: '1.0.0', exports, aethroxis: { bundle: { patch: './cordis.patch.yml' } },
   }))
   writeFileSync(join(root, 'locale', 'en.json'), '{"meta":{"title":"Nameless bundle"}}')
   const manifest = readProfileManifest('test', dir)
@@ -479,7 +479,7 @@ it('retains installed dependencies when toggling a bundle and appends it when re
   expect(readProfileManifest('test', dir).dependencies).toEqual({ extra: '1.0.0' })
   expect((await manager.listPlugins()).some(row => row.patchId === 'managed')).toBe(false)
   await manager.setBundleEnabled('extra', true)
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['core', 'third', 'extra'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['core', 'third', 'extra'])
 })
 
 it('reports an overlay overriding a saved plugin toggle', async () => {
@@ -518,7 +518,7 @@ it('installs only valid bundle declarations and honors installation without acti
     const name = String(args[1])
     bundle(name, [{ id: name, name: './plugin.mjs', config: { service: name } }])
     if (name === 'another-bundle') {
-      writeFileSync(join(dir, 'node_modules', name, 'package.json'), JSON.stringify({ name, dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+      writeFileSync(join(dir, 'node_modules', name, 'package.json'), JSON.stringify({ name, aethroxis: { bundle: { patch: './cordis.patch.yml' } } }))
     }
     const manifest = readProfileManifest('test', dir)
     manifest.dependencies = { ...manifest.dependencies, [name]: '1.0.0' }
@@ -566,7 +566,7 @@ it('reports blocked scripts after a failed installation and retries only after e
   expect(await manager.installBundle('addon', { approvedBuilds: ['native'], enabled: false })).toMatchObject({
     application: 'applied', changed: true, approvedBuilds: ['native'],
   })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).not.toContain('addon')
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).not.toContain('addon')
 })
 
 it('retains approved policy and reports it as changed when the registry fails before adding a dependency', async () => {
@@ -585,7 +585,7 @@ it('runs a real pnpm dependency script only after approval and retry', async () 
   const addon = join(profile.cwd, 'addon')
   mkdirSync(addon)
   writeFileSync(join(addon, 'package.json'), JSON.stringify({ name: 'approval-fixture-addon', version: '1.0.0',
-    scripts: { install: 'node build.cjs' }, dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+    scripts: { install: 'node build.cjs' }, aethroxis: { bundle: { patch: './cordis.patch.yml' } } }))
   writeFileSync(join(addon, 'build.cjs'), 'require("node:fs").writeFileSync("built.txt", "built")\n')
   writeFileSync(join(addon, 'cordis.patch.yml'), '[]\n')
   writeFileSync(join(dir, 'package.json'), '{"name":"approval-fixture","private":true}\n')
@@ -732,10 +732,10 @@ it('refuses management bundle disablement and permits repeated bundle selections
 })
 
 it.each([
-  '@deepseek-ai/dsh-host-plugin-inventory',
-  '@deepseek-ai/dsh-typert-registry',
-  '@deepseek-ai/dsh-api-remotes',
-  '@deepseek-ai/dsh-api-remote-access',
+  '@aethroxis/host-plugin-inventory',
+  '@aethroxis/typert-registry',
+  '@aethroxis/api-remotes',
+  '@aethroxis/api-remote-access',
 ])('protects the management dependency %s and its containing bundle', async (name) => {
   const { ctx, manager, bundle, profile, dir } = await fixture('startup')
   bundle('extra', [{ id: 'dependency', name, disabled: true }])
@@ -794,7 +794,7 @@ it('restores the manifest when the package pnpm added declares no bundle', async
   })
   // The manifest is put back rather than cleaned through another pnpm run.
   expect(install).toHaveBeenCalledOnce()
-  expect(readProfileManifest('test', dir)).toMatchObject({ dependencies: { extra: '1.0.0' }, dsh: { profile: { bundles: ['core', 'extra'] } } })
+  expect(readProfileManifest('test', dir)).toMatchObject({ dependencies: { extra: '1.0.0' }, aethroxis: { profile: { bundles: ['core', 'extra'] } } })
   expect((await manager.listBundles()).some(row => row.name === 'plain')).toBe(false)
 })
 
@@ -1021,17 +1021,17 @@ it('reads what a spec names before installing it', async () => {
   const view = vi.spyOn(operations, 'viewProfilePackage')
   onTestFinished(() => { view.mockRestore() })
   const answers = (stdout: string) => view.mockResolvedValueOnce({ exitCode: 0, stdout, stderr: '', timedOut: false })
-  answers(JSON.stringify({ name: 'dsh-x', version: '1.4.2', description: 'A sidebar.', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+  answers(JSON.stringify({ name: 'dsh-x', version: '1.4.2', description: 'A sidebar.', aethroxis: { bundle: { patch: './cordis.patch.yml' } } }))
   expect(await manager.inspect('dsh-x')).toEqual({
     status: 'accepted', kind: 'registry', name: 'dsh-x', version: '1.4.2', description: 'A sidebar.', bundle: true, registry: null,
   })
   expect(view).toHaveBeenCalledWith(dir, 'dsh-x', { command: 'pnpm-test', timeoutMs: 1000, registry: null })
   const signal = AbortSignal.abort()
-  answers(JSON.stringify([{ name: 'dsh-lib', version: '1.0.0', dsh: { bundle: {} } }, { name: 'dsh-lib', version: '1.1.0', dsh: null }]))
+  answers(JSON.stringify([{ name: 'dsh-lib', version: '1.0.0', aethroxis: { bundle: {} } }, { name: 'dsh-lib', version: '1.1.0', aethroxis: null }]))
   expect(await manager.inspect('dsh-lib@^1', undefined, signal)).toEqual({ status: 'refused', problem: 'not-a-bundle', reason: 'dsh-lib declares no dsh.bundle', registries: [null] })
   expect(view).toHaveBeenLastCalledWith(dir, 'dsh-lib@^1', { command: 'pnpm-test', timeoutMs: 1000, signal, registry: null })
   // An answer that names no package keeps the name the spec gave; colour escapes around the JSON are dropped.
-  answers('\x1b[36m' + JSON.stringify({ version: '0.0.1', description: '', dsh: { bundle: { patch: './p.yml' } } }) + '\x1b[39m\n')
+  answers('\x1b[36m' + JSON.stringify({ version: '0.0.1', description: '', aethroxis: { bundle: { patch: './p.yml' } } }) + '\x1b[39m\n')
   expect(await manager.inspect('dsh-bare')).toEqual({ status: 'accepted', kind: 'registry', name: 'dsh-bare', version: '0.0.1', bundle: true, registry: null })
   const failure = (stderr: string, exitCode: number | null = 1, more: Partial<operations.PackageViewResult> = {}) =>
     view.mockResolvedValueOnce({ exitCode, stdout: '', stderr, timedOut: false, ...more })
@@ -1074,9 +1074,9 @@ it('reads what a spec names before installing it', async () => {
   expect(await manager.inspect(local)).toEqual({ status: 'refused', problem: 'not-a-package', reason: 'the package.json names no package' })
   writeFileSync(join(local, 'package.json'), JSON.stringify({ name: 'dsh-local', version: '0.1.0', description: 'Local.' }))
   expect(await manager.inspect(local)).toEqual({ status: 'refused', problem: 'not-a-bundle', reason: 'dsh-local declares no dsh.bundle' })
-  writeFileSync(join(local, 'package.json'), JSON.stringify({ name: 'dsh-local', version: '0.1.0', description: 'Local.', dsh: { bundle: { patch: './p.yml' } } }))
+  writeFileSync(join(local, 'package.json'), JSON.stringify({ name: 'dsh-local', version: '0.1.0', description: 'Local.', aethroxis: { bundle: { patch: './p.yml' } } }))
   expect(await manager.inspect(`file:${local}`)).toEqual({ status: 'accepted', kind: 'path', name: 'dsh-local', version: '0.1.0', description: 'Local.', bundle: true, registry: null })
-  writeFileSync(join(local, 'package.json'), JSON.stringify({ name: 'core', dsh: { bundle: { patch: './p.yml' } } }))
+  writeFileSync(join(local, 'package.json'), JSON.stringify({ name: 'core', aethroxis: { bundle: { patch: './p.yml' } } }))
   expect(await manager.inspect(local)).toEqual({ status: 'refused', problem: 'already-installed', reason: 'core is already installed' })
   // A profile and an installation that list nothing know nothing.
   writeFileSync(join(dir, 'package.json'), '{}')
@@ -1139,7 +1139,7 @@ it.each(OPTIONAL_BUNDLES)('offers %s switched off and never removable', async (o
   const supplied = join(profile.home, 'node_modules', offered)
   mkdirSync(supplied, { recursive: true })
   writeFileSync(join(supplied, 'package.json'), JSON.stringify({
-    name: offered, version: '3.0.0', description: 'Package one-liner.', dsh: { bundle: { patch: './cordis.patch.yml' } },
+    name: offered, version: '3.0.0', description: 'Package one-liner.', aethroxis: { bundle: { patch: './cordis.patch.yml' } },
   }))
   writeFileSync(join(supplied, 'cordis.patch.yml'), JSON.stringify([{ insert: [{ id: 'offered-row', name: './plugin.mjs', config: { service: 'offeredProbe' } }] }]))
   writeFileSync(join(supplied, 'plugin.mjs'), 'export function apply(ctx, config) { ctx.provide(config?.service ?? "offeredProbe", true) }\n')
@@ -1159,7 +1159,7 @@ it('removes a selected bundle no dependency holds by deselecting it without pnpm
   const { manager, dir } = await fixture()
   const manifest = readProfileManifest('test', dir)
   writeFileSync(join(dir, 'package.json'), JSON.stringify({
-    ...manifest, dsh: { profile: { bundles: [...manifest.dsh?.profile?.bundles ?? [], 'retired'] } },
+    ...manifest, aethroxis: { profile: { bundles: [...manifest.aethroxis?.profile?.bundles ?? [], 'retired'] } },
   }))
   expect((await manager.listBundles()).find(row => row.name === 'retired')).toMatchObject({
     enabled: true, installed: false, official: false, availability: 'missing', optional: false, removable: true, error: { code: 'operation-error' },
@@ -1168,7 +1168,7 @@ it('removes a selected bundle no dependency holds by deselecting it without pnpm
   onTestFinished(() => { pnpm.mockRestore() })
   expect(await manager.removeBundle('retired')).toMatchObject({ changed: true, application: 'applied' })
   expect(pnpm).not.toHaveBeenCalled()
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).not.toContain('retired')
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).not.toContain('retired')
   expect((await manager.listBundles()).some(row => row.name === 'retired')).toBe(false)
 })
 
@@ -1214,7 +1214,7 @@ it('applies watched configuration while pnpm installation is still running', asy
   expect(pnpm).toHaveBeenCalledOnce()
   release.resolve(undefined)
   expect(await installing).toMatchObject({ application: 'applied', changed: true })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['core', 'extra', 'new-bundle'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['core', 'extra', 'new-bundle'])
   expect(ctx.get('managedProbe')).toBeUndefined()
 })
 
@@ -1226,7 +1226,7 @@ it('installs and removes with the bundled pnpm when PATH contains no pnpm', asyn
   const target = join(dir, 'local-bundle')
   mkdirSync(target)
   writeFileSync(join(target, 'package.json'), JSON.stringify({ name: '@test/desktop-manager', version: '1.0.0',
-    dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+    aethroxis: { bundle: { patch: './cordis.patch.yml' } } }))
   writeFileSync(join(target, 'cordis.patch.yml'), '[]\n')
   // Fixture-only packages need no registry resolution during this local install.
   const manifest = readProfileManifest('test', dir)
@@ -1258,7 +1258,7 @@ it('asks the registries in turn while one is unreachable or stale, and names the
   const failure = (stderr: string, exitCode = 1) => view.mockResolvedValueOnce({ exitCode, stdout: '', stderr, timedOut: false })
   const answers = (stdout: string) => view.mockResolvedValueOnce({ exitCode: 0, stdout, stderr: '', timedOut: false })
   const asked = (from: number) => view.mock.calls.slice(from).map(call => call[2].registry)
-  const manifest = JSON.stringify({ name: 'dsh-x', version: '1.0.0', dsh: { bundle: { patch: './cordis.patch.yml' } } })
+  const manifest = JSON.stringify({ name: 'dsh-x', version: '1.0.0', aethroxis: { bundle: { patch: './cordis.patch.yml' } } })
   // pnpm's own registry is unreachable; the mirror answers and the install is told to start there.
   failure('ERR_PNPM_META_FETCH_FAIL  GET https://registry.npmjs.org/dsh-x: ETIMEDOUT\n')
   answers(manifest)
@@ -1448,7 +1448,7 @@ it.each(['live', 'startup'] as const)('requires exact risk acknowledgement and p
   const { manager, dir, ctx } = await fixture(mode, false, undefined, {}, undefined, (dir) => {
     const file = join(dir, 'node_modules', 'extra', 'package.json')
     const metadata = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
-    writeFileSync(file, JSON.stringify({ ...metadata, peerDependencies: { '@deepseek-ai/dsh': '999.0.0' } }))
+    writeFileSync(file, JSON.stringify({ ...metadata, peerDependencies: { '@aethroxis/cli': '999.0.0' } }))
   })
   const runtime = getDshRuntimeVersion()
   const managed = () => [...ctx.loader.entries()].find(entry => entry.id === 'include:managed')
@@ -1456,7 +1456,7 @@ it.each(['live', 'startup'] as const)('requires exact risk acknowledgement and p
   expect(managed()).toBeUndefined()
   expect((await manager.listBundles()).find(bundle => bundle.name === 'extra')?.error).toEqual({
     code: 'incompatible-version',
-    incompatible: [{ name: 'extra', version: '1.0.0', runtimeVersion: runtime, requirements: { '@deepseek-ai/dsh': '999.0.0' } }],
+    incompatible: [{ name: 'extra', version: '1.0.0', runtimeVersion: runtime, requirements: { '@aethroxis/cli': '999.0.0' } }],
   })
   expect(await manager.setBundleEnabled('extra', true)).toMatchObject({ changed: false, application: 'failed' })
   expect(await manager.setVersionExemption('extra@1.0.0', runtime, true)).toMatchObject({ changed: false, application: 'failed' })
@@ -1468,7 +1468,7 @@ it.each(['live', 'startup'] as const)('requires exact risk acknowledgement and p
   expect(manager.listVersionExemptions()).toEqual({ exemptions: { 'extra@1.0.0': [runtime] }, warnings: [] })
   // The grant is persisted only in the profile's compatibility file, never in its package manifest.
   expect(JSON.parse(readFileSync(join(dir, 'compatibility.json'), 'utf8'))).toEqual({ 'extra@1.0.0': [runtime] })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['core', 'extra'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['core', 'extra'])
   // `setVersionExemption` reconciles the profile itself, so a live tree re-admits the bundle here;
   // no manifest watch or Loader instrumentation participates. A startup-only profile keeps it out until restart.
   if (mode === 'live') expect(managed()?.fiber?.state).toBe(2)
@@ -1481,7 +1481,7 @@ it.each(['live', 'startup'] as const)('requires exact risk acknowledgement and p
 
 it('reports a package run refused for compatibility as a typed refusal', async () => {
   const { manager } = await fixture()
-  const incompatible = [{ name: 'dsh-x', version: '2.0.0', runtimeVersion: getDshRuntimeVersion(), requirements: { '@deepseek-ai/dsh': '999.0.0' } }]
+  const incompatible = [{ name: 'dsh-x', version: '2.0.0', runtimeVersion: getDshRuntimeVersion(), requirements: { '@aethroxis/cli': '999.0.0' } }]
   const install = vi.spyOn(operations, 'runProfilePnpm').mockResolvedValue({
     exitCode: 1, output: 'dsh: installation rejected', truncated: false, logPath: 'pnpm.log', kind: 'unknown', incompatible,
   })
@@ -1499,7 +1499,7 @@ it.each([false, true])('rechecks installed bundle peers before accepting a disab
     bundle('incompatible', [])
     const file = join(dir, 'node_modules', 'incompatible', 'package.json')
     const metadata = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>
-    writeFileSync(file, JSON.stringify({ ...metadata, peerDependencies: { '@deepseek-ai/dsh': '<0.0.0' } }))
+    writeFileSync(file, JSON.stringify({ ...metadata, peerDependencies: { '@aethroxis/cli': '<0.0.0' } }))
     const profile = readProfileManifest('test', dir)
     profile.dependencies = { ...profile.dependencies, incompatible: '1.0.0' }
     writeFileSync(join(dir, 'package.json'), JSON.stringify(profile))
@@ -1512,7 +1512,7 @@ it.each([false, true])('rechecks installed bundle peers before accepting a disab
     expect(result.error).toMatchObject({ code: 'incompatible-version', incompatible: [{ name: 'incompatible', version: '1.0.0' }] })
     expect(readFileSync(join(dir, 'package.json'), 'utf8')).toBe(before)
   }
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toEqual(['core', 'extra'])
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toEqual(['core', 'extra'])
 })
 
 
@@ -1584,7 +1584,7 @@ it('restores dependency and selection after an exact version is unavailable', as
   bundle(name, [], profile.home)
   const manifest = readProfileManifest('test', dir)
   manifest.dependencies = { ...manifest.dependencies, [name]: '1.0.0' }
-  manifest.dsh!.profile!.bundles!.push(name)
+  manifest.aethroxis!.profile!.bundles!.push(name)
   writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
   const before = readFileSync(join(dir, 'package.json'), 'utf8')
   const pnpm = vi.spyOn(operations, 'runProfilePnpm').mockImplementation(async () => {
@@ -1608,7 +1608,7 @@ it('retains a successful installation and saved selection when Official activati
   })
   onTestFinished(() => { pnpm.mockRestore() })
   expect(await manager.installBundle(`${name}@${getDshRuntimeVersion()}`, { saveExact: true })).toMatchObject({ application: 'failed', stage: 'enable' })
-  expect(readProfileManifest('test', dir).dsh?.profile?.bundles).toContain(name)
+  expect(readProfileManifest('test', dir).aethroxis?.profile?.bundles).toContain(name)
   expect(readProfileManifest('test', dir).dependencies?.[name]).toBe(getDshRuntimeVersion())
 })
 
@@ -1616,7 +1616,7 @@ it('reports and removes a saved Official selection whose dependency is absent', 
   const { manager, dir } = await fixture()
   const name = OFFICIAL_ON_DEMAND_CATALOG[0]!.packageName
   const manifest = readProfileManifest('test', dir)
-  manifest.dsh!.profile!.bundles!.push(name)
+  manifest.aethroxis!.profile!.bundles!.push(name)
   writeFileSync(join(dir, 'package.json'), JSON.stringify(manifest))
   expect((await manager.listBundles()).find(bundle => bundle.name === name)).toMatchObject({
     official: true, installed: false, availability: 'missing', enabled: true, removable: true, error: { code: 'not-bundle' },
@@ -1649,7 +1649,7 @@ it('offers checkout links beside stale registry and other-checkout dependencies 
   const version = getDshRuntimeVersion()
   const source = join(profile.home, 'packages', 'native', 'provider')
   mkdirSync(join(source, 'lib'), { recursive: true })
-  writeFileSync(join(source, 'package.json'), JSON.stringify({ name, version, main: './lib/index.js', dsh: { bundle: { patch: './cordis.patch.yml' } } }))
+  writeFileSync(join(source, 'package.json'), JSON.stringify({ name, version, main: './lib/index.js', aethroxis: { bundle: { patch: './cordis.patch.yml' } } }))
   writeFileSync(join(source, 'lib', 'index.js'), 'export function apply() {}\n')
   writeFileSync(join(source, 'cordis.patch.yml'), '[]\n')
   bundle(name, [], profile.home)

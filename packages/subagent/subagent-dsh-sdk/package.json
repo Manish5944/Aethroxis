@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-subagent-dsh-sdk",
+  "name": "@aethroxis/subagent-dsh-sdk",
   "description": "Out-of-process SDK subagent backend: drives a child Aethroxis runtime subprocess over stdio JSON-RPC through the TypeScript SDK client",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -27,38 +27,38 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-sdk-client": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-subagent": "workspace:*",
-    "@deepseek-ai/dsh-subprocess": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/sdk-client": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/subagent": "workspace:*",
+    "@aethroxis/subprocess": "workspace:*"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-brand": "workspace:*",
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@aethroxis/brand": "workspace:*",
+    "@aethroxis/schemastery": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-agent-instructions": "workspace:*",
-    "@deepseek-ai/dsh-app-boot": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-llm-deepseek": "workspace:*",
-    "@deepseek-ai/dsh-llm-deepseek-api-key": "workspace:*",
-    "@deepseek-ai/dsh-loader-smoke": "workspace:*",
-    "@deepseek-ai/dsh-sdk-client": "workspace:*",
-    "@deepseek-ai/dsh-sdk-protocol": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-checkpoint-policy": "workspace:*",
-    "@deepseek-ai/dsh-session-persistence-jsonl": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-skill-filesystem": "workspace:*",
-    "@deepseek-ai/dsh-subagent": "workspace:*",
-    "@deepseek-ai/dsh-subprocess": "workspace:*",
-    "@deepseek-ai/dsh-system-prompt": "workspace:*",
-    "@deepseek-ai/dsh-tool-subagent": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/cordis-plugin-loader": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/agent-instructions": "workspace:*",
+    "@aethroxis/app-boot": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/llm-deepseek": "workspace:*",
+    "@aethroxis/llm-deepseek-api-key": "workspace:*",
+    "@aethroxis/loader-smoke": "workspace:*",
+    "@aethroxis/sdk-client": "workspace:*",
+    "@aethroxis/sdk-protocol": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-checkpoint-policy": "workspace:*",
+    "@aethroxis/session-persistence-jsonl": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/skill-filesystem": "workspace:*",
+    "@aethroxis/subagent": "workspace:*",
+    "@aethroxis/subprocess": "workspace:*",
+    "@aethroxis/system-prompt": "workspace:*",
+    "@aethroxis/tool-subagent": "workspace:*"
   }
 }

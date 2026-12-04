@@ -5,7 +5,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { promisify } from 'node:util'
-import { PROFILE_TEMPLATES } from '@deepseek-ai/dsh-app-boot'
+import { PROFILE_TEMPLATES } from '@aethroxis/app-boot'
 import {
   computeTranslationPairingRecord,
   renderTranslationPairingRecord,
@@ -185,9 +185,9 @@ async function collectHelp(): Promise<HelpPage[]> {
     const home = mkdtempSync(join(directory, 'invocation-'))
     const environment = {
       ...process.env,
-      DSH_HOME: join(home, 'harness'),
-      DSH_AGENTS_HOME: join(home, 'agents'),
-      DSH_TELEMETRY_DISABLED: '1',
+      AETHROXIS_HOME: join(home, 'harness'),
+      AETHROXIS_AGENTS_HOME: join(home, 'agents'),
+      AETHROXIS_TELEMETRY_DISABLED: '1',
       NO_COLOR: '1',
     }
     for (const name of ['NODE_OPTIONS', 'FORCE_COLOR']) Reflect.deleteProperty(environment, name)

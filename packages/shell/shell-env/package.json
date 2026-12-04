@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-shell-env",
+  "name": "@aethroxis/shell-env",
   "description": "Tool-independent managed DSH_* shell environment registry",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -29,22 +29,22 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-app-boot": "workspace:*",
-    "@deepseek-ai/dsh-home-paths": "workspace:*",
-    "@deepseek-ai/dsh-shell": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/app-boot": "workspace:*",
+    "@aethroxis/home-paths": "workspace:*",
+    "@aethroxis/shell": "workspace:*",
+    "@aethroxis/tools": "workspace:*"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@aethroxis/schemastery": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-app-boot": "workspace:*",
-    "@deepseek-ai/dsh-home-paths": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-shell": "workspace:*",
-    "@deepseek-ai/dsh-tools": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/app-boot": "workspace:*",
+    "@aethroxis/home-paths": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/shell": "workspace:*",
+    "@aethroxis/tools": "workspace:*"
   }
 }

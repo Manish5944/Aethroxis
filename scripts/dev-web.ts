@@ -57,7 +57,7 @@ const repoRoot = fileURLToPath(new URL('..', import.meta.url))
 const CLIENT_TYPE_PROGRAM = 'tsconfig.client.json'
 
 /** Compile-shell workspace whose dist `dsh web` serves. */
-const SHELL_PACKAGE = '@deepseek-ai/dsh-web-frontend'
+const SHELL_PACKAGE = '@aethroxis/web-frontend'
 
 /**
  * Test infrastructure builds through the client preset but never enters the
@@ -135,9 +135,9 @@ export function discoverPluginDirs(root = repoRoot): string[] {
   const dirs: string[] = []
   for (const manifestPath of globSync('packages/*/*/package.json', { cwd: root }).sort()) {
     const manifest = JSON.parse(readFileSync(join(root, manifestPath), 'utf8')) as {
-      dsh?: { client?: { platform?: unknown } }
+      aethroxis?: { client?: { platform?: unknown } }
     }
-    if (manifest.dsh?.client?.platform === 'web') dirs.push(dirname(manifestPath).split(sep).join('/'))
+    if (manifest.aethroxis?.client?.platform === 'web') dirs.push(dirname(manifestPath).split(sep).join('/'))
   }
   return dirs
 }
@@ -161,9 +161,9 @@ export function discoverLibraryDirs(root = repoRoot): string[] {
     if (dir.startsWith(TEST_INFRASTRUCTURE_PREFIX)) continue
     if (!readFileSync(join(root, configPath), 'utf8').includes('tsdown.client.ts')) continue
     const manifest = JSON.parse(readFileSync(join(root, dir, 'package.json'), 'utf8')) as {
-      dsh?: { client?: unknown }
+      aethroxis?: { client?: unknown }
     }
-    if (manifest.dsh?.client === undefined) dirs.push(dir)
+    if (manifest.aethroxis?.client === undefined) dirs.push(dir)
   }
   return dirs
 }
@@ -372,12 +372,12 @@ if (isMain) {
 
   const buildEnvironment = devWebBuildEnvironment(repoRoot, process.env)
   for (const name of Object.keys(process.env)) {
-    if (name === CLIENT_BUILD_PROFILE_SELECTOR || name.startsWith('DSH_CLIENT_')) {
+    if (name === CLIENT_BUILD_PROFILE_SELECTOR || name.startsWith('AETHROXIS_CLIENT_')) {
       Reflect.deleteProperty(process.env, name)
     }
   }
   for (const [name, value] of Object.entries(buildEnvironment)) {
-    if (name.startsWith('DSH_CLIENT_') && value !== undefined) process.env[name] = value
+    if (name.startsWith('AETHROXIS_CLIENT_') && value !== undefined) process.env[name] = value
   }
 
   const pluginDirs = discoverPluginDirs()

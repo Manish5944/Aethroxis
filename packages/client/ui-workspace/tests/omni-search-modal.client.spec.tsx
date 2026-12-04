@@ -2,8 +2,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { OmniSearchModal } from '../src/client/search/OmniSearchModal.tsx'
-import { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
+import { SessionId } from '@aethroxis/session/types'
+import type { SessionListState } from '@aethroxis/api-session-controller/client'
 
 afterEach(cleanup)
 

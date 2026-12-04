@@ -1,8 +1,8 @@
 /** Quit-time inspection of interruptible work and armed scheduled reminders for the Electron shell. */
 
-import type { Context } from '@deepseek-ai/cordis'
-import type {} from '@deepseek-ai/dsh-workspace'
-import type {} from '@deepseek-ai/dsh-schedule'
+import type { Context } from '@aethroxis/cordis'
+import type {} from '@aethroxis/workspace'
+import type {} from '@aethroxis/schedule'
 import { hasDesktopActiveTasks } from './update-tasks.ts'
 
 /** What quitting the Host now would affect. */

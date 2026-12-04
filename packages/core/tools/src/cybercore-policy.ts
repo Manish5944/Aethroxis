@@ -1,5 +1,5 @@
 /**
- * CyberCore Mandatory Security Enforcement Engine (`@deepseek-ai/dsh-tools`).
+ * CyberCore Mandatory Security Enforcement Engine (`@aethroxis/tools`).
  *
  * Pure JS/TS core (safe for both Host and Client type-checking) implementing:
  *  - Monotonic synchronous `ToolGuard` enforcement across ALL Aethroxis bundles
@@ -222,7 +222,7 @@ export function resolveCyberCoreNodeRuntime(): CyberCoreRuntimeState {
   const osMod = proc?.getBuiltinModule?.('node:os') as { homedir: () => string } | undefined
   if (fsMod && pathMod && osMod) {
     try {
-      const stateFile = pathMod.join(osMod.homedir(), '.dsh', 'cybercore-bridge.json')
+      const stateFile = pathMod.join(osMod.homedir(), '.aethroxis', 'cybercore-bridge.json')
       if (fsMod.existsSync(stateFile)) {
         const parsed: unknown = JSON.parse(fsMod.readFileSync(stateFile, 'utf8'))
         persistedOn = isPlainRecord(parsed) && parsed.enabled === true

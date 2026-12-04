@@ -36,7 +36,7 @@ kind: "package-library"
 ## API
 
 ```ts
-import { MarketIndexError, marketInstallTarget, parseMarketIndex } from '@deepseek-ai/dsh-plugin-market-index'
+import { MarketIndexError, marketInstallTarget, parseMarketIndex } from '@aethroxis/plugin-market-index'
 ```
 
 | 导出 | 作用 |
@@ -60,7 +60,7 @@ import { MarketIndexError, marketInstallTarget, parseMarketIndex } from '@deepse
 
 <a id="known-limitations-and-deferred-work"></a>
 
-- **不检查生成器义务**——校验器无法验证 `name`、`version`、`publishTimestamp`、`engines.dsh` 或展示字段是否与其描述的包一致，也无法验证该包是否声明了组合包。
+- **不检查生成器义务**——校验器无法验证 `name`、`version`、`publishTimestamp`、`engines.aethroxis` 或展示字段是否与其描述的包一致，也无法验证该包是否声明了组合包。
 - **没有大小上限**——调用方在解析前限制文档大小。
 
 <a id="dev-note"></a>

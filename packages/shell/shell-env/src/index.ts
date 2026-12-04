@@ -5,19 +5,19 @@
  * the registry itself while plugins can register additional, enumerable facts
  * with effect-scoped disposal.
  *
- * @module @deepseek-ai/dsh-shell-env
+ * @module @aethroxis/shell-env
  */
 
-import { Service, type Context } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
-import { DSH_ENV_PREFIX } from '@deepseek-ai/dsh-shell'
-import type { DshEnvironment, DshEnvironmentKey } from '@deepseek-ai/dsh-shell'
-import { DSH_HOME_ENV, resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import type { ToolExecution } from '@deepseek-ai/dsh-tools'
+import { Service, type Context } from '@aethroxis/cordis'
+import z from '@aethroxis/schemastery'
+import { AETHROXIS_ENV_PREFIX } from '@aethroxis/shell'
+import type { DshEnvironment, DshEnvironmentKey } from '@aethroxis/shell'
+import { AETHROXIS_HOME_ENV, resolveDshHome } from '@aethroxis/home-paths'
+import type { ToolExecution } from '@aethroxis/tools'
 // Declares `Context.profileContext`, the launcher-provided profile the built-ins read.
-import type {} from '@deepseek-ai/dsh-app-boot'
+import type {} from '@aethroxis/app-boot'
 
-declare module '@deepseek-ai/cordis' {
+declare module '@aethroxis/cordis' {
   interface Context {
     shellEnv: ShellEnvRegistry
   }
@@ -28,7 +28,7 @@ export const inject: string[] = []
 
 /** Plugin config (all optional — the built-in facts resolve without defaults). */
 export interface Config {
-  /** Aethroxis home directory exposed as `DSH_HOME`; defaults to `$DSH_HOME` or `~/.dsh`. */
+  /** Aethroxis home directory exposed as `AETHROXIS_HOME`; defaults to `$AETHROXIS_HOME` or `~/.aethroxis`. */
   dshHome?: string
 }
 
@@ -69,16 +69,16 @@ export interface BashEnvVariableInfo extends BashEnvVariable {
   key: DshEnvironmentKey
 }
 
-const DSH_SHELL_KEY = `${DSH_ENV_PREFIX}SHELL` as const
-const DSH_SESSION_ID_KEY = `${DSH_ENV_PREFIX}SESSION_ID` as const
-const DSH_PROFILE_KEY = `${DSH_ENV_PREFIX}PROFILE` as const
-const DSH_PROFILE_DIR_KEY = `${DSH_ENV_PREFIX}PROFILE_DIR` as const
+const AETHROXIS_SHELL_KEY = `${AETHROXIS_ENV_PREFIX}SHELL` as const
+const AETHROXIS_SESSION_ID_KEY = `${AETHROXIS_ENV_PREFIX}SESSION_ID` as const
+const AETHROXIS_PROFILE_KEY = `${AETHROXIS_ENV_PREFIX}PROFILE` as const
+const AETHROXIS_PROFILE_DIR_KEY = `${AETHROXIS_ENV_PREFIX}PROFILE_DIR` as const
 const RESERVED_BASH_ENV_KEYS = new Set<DshEnvironmentKey>([
-  DSH_HOME_ENV,
-  DSH_SHELL_KEY,
-  DSH_SESSION_ID_KEY,
-  DSH_PROFILE_KEY,
-  DSH_PROFILE_DIR_KEY,
+  AETHROXIS_HOME_ENV,
+  AETHROXIS_SHELL_KEY,
+  AETHROXIS_SESSION_ID_KEY,
+  AETHROXIS_PROFILE_KEY,
+  AETHROXIS_PROFILE_DIR_KEY,
 ])
 const BASH_ENV_KEY_SUFFIX = /^[A-Z][A-Z0-9_]*$/
 
@@ -122,8 +122,8 @@ export class ShellEnvRegistry extends Service {
 
       const variables = Object.entries(contributor.variables) as [DshEnvironmentKey, BashEnvVariable][]
       for (const [key, variable] of variables) {
-        if (!key.startsWith(DSH_ENV_PREFIX)
-          || !BASH_ENV_KEY_SUFFIX.test(key.slice(DSH_ENV_PREFIX.length))) {
+        if (!key.startsWith(AETHROXIS_ENV_PREFIX)
+          || !BASH_ENV_KEY_SUFFIX.test(key.slice(AETHROXIS_ENV_PREFIX.length))) {
           throw new Error(`bash env contributor "${contributor.name}" declared invalid key "${key}"`)
         }
         if (RESERVED_BASH_ENV_KEYS.has(key)) {
@@ -155,16 +155,16 @@ export class ShellEnvRegistry extends Service {
    */
   collect(execution: ToolExecution): DshEnvironment {
     const values: Record<DshEnvironmentKey, string> = {
-      [DSH_HOME_ENV]: this.dshHome,
-      [DSH_SHELL_KEY]: '1',
+      [AETHROXIS_HOME_ENV]: this.dshHome,
+      [AETHROXIS_SHELL_KEY]: '1',
     }
     if (execution.agent !== undefined) {
-      values[DSH_SESSION_ID_KEY] = execution.agent.session.header.id
+      values[AETHROXIS_SESSION_ID_KEY] = execution.agent.session.header.id
     }
     const profile = this.ctx.get('profileContext')
     if (profile !== undefined) {
-      values[DSH_PROFILE_KEY] = profile.name
-      values[DSH_PROFILE_DIR_KEY] = profile.dir
+      values[AETHROXIS_PROFILE_KEY] = profile.name
+      values[AETHROXIS_PROFILE_DIR_KEY] = profile.dir
     }
 
     for (const contributor of [...this.contributors.values()].sort((left, right) => left.name.localeCompare(right.name))) {

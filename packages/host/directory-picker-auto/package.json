@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-host-directory-picker-auto",
+  "name": "@aethroxis/host-directory-picker-auto",
   "description": "Adaptive chooser of the directory-picker seam: resolves the host situation at boot and mounts the native or browse backend for the Aethroxis web GUI host",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -29,28 +29,28 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
-    "@deepseek-ai/dsh-client-connection": "workspace:*",
-    "@deepseek-ai/dsh-client-ui-directory-picker-browse": "workspace:*",
-    "@deepseek-ai/dsh-client-ui-directory-picker-native": "workspace:*",
-    "@deepseek-ai/dsh-host-directory-picker-browse": "workspace:*",
-    "@deepseek-ai/dsh-host-directory-picker-native": "workspace:*",
-    "@deepseek-ai/dsh-host-webserver": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/cordis-plugin-loader": "workspace:~",
+    "@aethroxis/client-connection": "workspace:*",
+    "@aethroxis/client-ui-directory-picker-browse": "workspace:*",
+    "@aethroxis/client-ui-directory-picker-native": "workspace:*",
+    "@aethroxis/host-directory-picker-browse": "workspace:*",
+    "@aethroxis/host-directory-picker-native": "workspace:*",
+    "@aethroxis/host-webserver": "workspace:*"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/cordis-plugin-include": "workspace:~",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
-    "@deepseek-ai/dsh-client-connection": "workspace:*",
-    "@deepseek-ai/dsh-client-ui-directory-picker-browse": "workspace:*",
-    "@deepseek-ai/dsh-client-ui-directory-picker-native": "workspace:*",
-    "@deepseek-ai/dsh-host-directory-picker": "workspace:*",
-    "@deepseek-ai/dsh-host-directory-picker-browse": "workspace:*",
-    "@deepseek-ai/dsh-host-directory-picker-native": "workspace:*",
-    "@deepseek-ai/dsh-host-webserver": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/cordis-plugin-include": "workspace:~",
+    "@aethroxis/cordis-plugin-loader": "workspace:~",
+    "@aethroxis/client-connection": "workspace:*",
+    "@aethroxis/client-ui-directory-picker-browse": "workspace:*",
+    "@aethroxis/client-ui-directory-picker-native": "workspace:*",
+    "@aethroxis/host-directory-picker": "workspace:*",
+    "@aethroxis/host-directory-picker-browse": "workspace:*",
+    "@aethroxis/host-directory-picker-native": "workspace:*",
+    "@aethroxis/host-webserver": "workspace:*"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-launch-environment": "workspace:*"
+    "@aethroxis/launch-environment": "workspace:*"
   }
 }

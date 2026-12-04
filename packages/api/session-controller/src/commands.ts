@@ -2,27 +2,27 @@
 
 import { modelAvailable } from './catalog.ts'
 import { randomUUID } from 'node:crypto'
-import type { Context } from '@deepseek-ai/cordis'
-import { brandString } from '@deepseek-ai/dsh-brand'
-import type { Agent, ModelSelection as AgentModelSelection } from '@deepseek-ai/dsh-agent'
-import { AttachmentError } from '@deepseek-ai/dsh-attachment'
+import type { Context } from '@aethroxis/cordis'
+import { brandString } from '@aethroxis/brand'
+import type { Agent, ModelSelection as AgentModelSelection } from '@aethroxis/agent'
+import { AttachmentError } from '@aethroxis/attachment'
 import type {
   AttachmentAdmissionPart, FileAttachmentRef, ImageAttachmentRef,
-} from '@deepseek-ai/dsh-attachment'
-import type { FileUploadReceiptId } from '@deepseek-ai/dsh-client-file-upload/types'
-import type { } from '@deepseek-ai/dsh-client-file-upload'
+} from '@aethroxis/attachment'
+import type { FileUploadReceiptId } from '@aethroxis/client-file-upload/types'
+import type { } from '@aethroxis/client-file-upload'
 import {
   ReasoningEffortId, assistantStreamChunks, createUserMessage, freezeMessage,
-} from '@deepseek-ai/dsh-llm'
-import type { MessageSource } from '@deepseek-ai/dsh-llm'
-import { buildForkSeed } from '@deepseek-ai/dsh-session/fork'
-import { SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
-import type { SessionEvent, SessionHeader, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
-import { SessionQueryError, type SessionObservation } from '@deepseek-ai/dsh-session-query'
-import { SessionTitleInvalidError } from '@deepseek-ai/dsh-session-title'
-import { assertNever } from '@deepseek-ai/dsh-util-values'
-import { RemoteError, remoteErrorOf } from '@deepseek-ai/dsh-typert-protocol'
-import type { Workspace } from '@deepseek-ai/dsh-workspace'
+} from '@aethroxis/llm'
+import type { MessageSource } from '@aethroxis/llm'
+import { buildForkSeed } from '@aethroxis/session/fork'
+import { SessionLogOffset, SessionSeq } from '@aethroxis/session'
+import type { SessionEvent, SessionHeader, SessionId, UserMessage } from '@aethroxis/session'
+import { SessionQueryError, type SessionObservation } from '@aethroxis/session-query'
+import { SessionTitleInvalidError } from '@aethroxis/session-title'
+import { assertNever } from '@aethroxis/util-values'
+import { RemoteError, remoteErrorOf } from '@aethroxis/typert-protocol'
+import type { Workspace } from '@aethroxis/workspace'
 import {
   ApiSessionAgentController,
   ApiSessionCwdConflict,

@@ -10,9 +10,9 @@ const MEMORIES_START_TAG = '<!-- AETHROXIS_STORED_MEMORIES_START -->'
 const MEMORIES_END_TAG = '<!-- AETHROXIS_STORED_MEMORIES_END -->'
 
 function getTargetDshDirs(): string[] {
-  const dirs = [path.join(os.homedir(), '.dsh')]
-  if (process.env.DSH_HOME && process.env.DSH_HOME.trim()) {
-    const resolved = path.resolve(process.env.DSH_HOME)
+  const dirs = [path.join(os.homedir(), '.aethroxis')]
+  if (process.env.AETHROXIS_HOME && process.env.AETHROXIS_HOME.trim()) {
+    const resolved = path.resolve(process.env.AETHROXIS_HOME)
     if (!dirs.some(d => path.resolve(d) === resolved)) {
       dirs.unshift(resolved)
     }

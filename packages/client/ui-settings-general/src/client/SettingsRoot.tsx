@@ -18,8 +18,8 @@ import {
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
   IconSettingsOutlineMedium, IconUserOutlineMedium, IconLightOutlineMedium,
   IconSearchOutlineRegular, IconKeyboardOutlineMedium, IconPluginPinwheelOutlineMedium,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { ConnectionIndicatorState } from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@aethroxis/client-ui-primitives'
+import type { ConnectionIndicatorState } from '@aethroxis/client-ui-primitives'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
 import { settingsPortalStore } from './settings-portal.ts'
 import css from './SettingsRoot.module.css'

@@ -1,13 +1,13 @@
 /** Creates a new Git branch and checkout, then changes the calling Session's working directory. */
 
 import { randomUUID } from 'node:crypto'
-import { Context, Service } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import type {} from '@deepseek-ai/dsh-fs'
-import type {} from '@deepseek-ai/dsh-sandbox-policy'
-import type {} from '@deepseek-ai/dsh-working-directory'
-import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
+import { Context, Service } from '@aethroxis/cordis'
+import z from '@aethroxis/schemastery'
+import type { Agent } from '@aethroxis/agent'
+import type {} from '@aethroxis/fs'
+import type {} from '@aethroxis/sandbox-policy'
+import type {} from '@aethroxis/working-directory'
+import { MAX_TIMER_DELAY_MS } from '@aethroxis/timeout'
 import { PREPARE_DIRECTORY } from './directory.ts'
 import { runCommand } from './process.ts'
 import type { ProcessConfig } from './process.ts'
@@ -40,7 +40,7 @@ interface WorktreeSpec {
   revision: string
 }
 
-declare module '@deepseek-ai/cordis' {
+declare module '@aethroxis/cordis' {
   interface Context {
     worktrees: WorktreeService
   }

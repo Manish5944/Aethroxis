@@ -8,7 +8,7 @@ import {
   IconCheckOutlineRegular,
   IconShieldOutlineRegular,
   Modal,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@aethroxis/client-ui-primitives'
 import type { PlatformCatalogItem } from './platforms-catalog.ts'
 import {
   resolvePlatformAuthSchema,

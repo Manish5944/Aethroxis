@@ -13,12 +13,12 @@ function stubT(key: string): string {
 beforeEach(() => {
   localStorage.clear()
   channelStore.disconnect('whatsapp')
-  delete window.__DSH_WHATSAPP__
+  delete window.__AETHROXIS_WHATSAPP__
 })
 
 afterEach(() => {
   cleanup()
-  delete window.__DSH_WHATSAPP__
+  delete window.__AETHROXIS_WHATSAPP__
   vi.restoreAllMocks()
 })
 
@@ -33,7 +33,7 @@ describe('WhatsApp channel integration (n8n-io/nod parity)', () => {
     expect(screen.getByText('WhatsApp')).toBeTruthy()
   })
 
-  it('walks through the QR Linked Device flow with __DSH_WHATSAPP__ and switches cleanly to Meta Cloud API', async () => {
+  it('walks through the QR Linked Device flow with __AETHROXIS_WHATSAPP__ and switches cleanly to Meta Cloud API', async () => {
     let statusState: WhatsAppLinkStatus = { state: 'awaiting_scan', pairingId: 'pair-1', qr: 'qr-raw', qrDataUrl: 'data:image/png;base64,ZmFrZQ==', expiresAt: new Date(Date.now() + 60_000).toISOString() }
     const startPairing = vi.fn(async () => statusState)
     const getStatus = vi.fn(async () => statusState)
@@ -49,7 +49,7 @@ describe('WhatsApp channel integration (n8n-io/nod parity)', () => {
       sendPresence: vi.fn(async () => undefined),
       renderQr: vi.fn(async () => 'data:image/png;base64,ZmFrZQ=='),
     }
-    window.__DSH_WHATSAPP__ = bridge
+    window.__AETHROXIS_WHATSAPP__ = bridge
 
     render(<ChannelsPage t={stubT as never} />)
     fireEvent.click(screen.getByRole('button', { name: /WhatsApp/i }))

@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-terminal-bash",
+  "name": "@aethroxis/terminal-bash",
   "description": "Persistent shell PTY backend over the Aethroxis subprocess terminal primitive",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -29,32 +29,32 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-terminal": "workspace:*",
-    "@deepseek-ai/dsh-sandbox": "workspace:*",
-    "@deepseek-ai/dsh-sandbox-policy": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-subprocess": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-working-directory": "workspace:*"
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/terminal": "workspace:*",
+    "@aethroxis/sandbox": "workspace:*",
+    "@aethroxis/sandbox-policy": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/subprocess": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/working-directory": "workspace:*"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-lazy-require": "workspace:*",
-    "@deepseek-ai/dsh-pwsh-local": "workspace:*",
-    "@deepseek-ai/schemastery": "workspace:~",
+    "@aethroxis/lazy-require": "workspace:*",
+    "@aethroxis/pwsh-local": "workspace:*",
+    "@aethroxis/schemastery": "workspace:~",
     "@xterm/headless": "^6.0.0"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
-    "@deepseek-ai/dsh-terminal": "workspace:*",
-    "@deepseek-ai/dsh-sandbox": "workspace:*",
-    "@deepseek-ai/dsh-sandbox-policy": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-subprocess": "workspace:*",
-    "@deepseek-ai/dsh-subprocess-local": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-working-directory": "workspace:*"
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/agent-loop-testkit": "workspace:*",
+    "@aethroxis/terminal": "workspace:*",
+    "@aethroxis/sandbox": "workspace:*",
+    "@aethroxis/sandbox-policy": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/subprocess": "workspace:*",
+    "@aethroxis/subprocess-local": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/working-directory": "workspace:*"
   }
 }

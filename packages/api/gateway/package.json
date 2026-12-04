@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-api-gateway",
+  "name": "@aethroxis/api-gateway",
   "description": "Typert Remote Host dispatcher and Client API endpoint",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -36,11 +36,11 @@
     },
     "./locale/*.json": "./locale/*.json"
   },
-  "dsh": {
+  "aethroxis": {
     "client": {
       "inject": [
-        "@deepseek-ai/dsh-typert-registry",
-        "@deepseek-ai/dsh-client-connection"
+        "@aethroxis/typert-registry",
+        "@aethroxis/client-connection"
       ],
       "platform": "web",
       "immediately": true
@@ -60,26 +60,26 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@deepseek-ai/dsh-deque": "workspace:*",
-    "@deepseek-ai/dsh-timeout": "workspace:*",
-    "@deepseek-ai/schemastery": "workspace:~",
+    "@aethroxis/deque": "workspace:*",
+    "@aethroxis/timeout": "workspace:*",
+    "@aethroxis/schemastery": "workspace:~",
     "ws": "^8.21.3",
-    "@deepseek-ai/dsh-typert-protocol": "workspace:*"
+    "@aethroxis/typert-protocol": "workspace:*"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-api-remote-access": "workspace:*",
-    "@deepseek-ai/dsh-brand": "workspace:*",
-    "@deepseek-ai/dsh-cmdline": "workspace:*",
-    "@deepseek-ai/dsh-client-connection": "workspace:*",
-    "@deepseek-ai/dsh-host-webserver": "workspace:*",
-    "@deepseek-ai/dsh-remote-mock": "workspace:*",
-    "@deepseek-ai/dsh-typert-registry": "workspace:*",
-    "@deepseek-ai/dsh-util-crypto": "workspace:*",
+    "@aethroxis/api-remote-access": "workspace:*",
+    "@aethroxis/brand": "workspace:*",
+    "@aethroxis/cmdline": "workspace:*",
+    "@aethroxis/client-connection": "workspace:*",
+    "@aethroxis/host-webserver": "workspace:*",
+    "@aethroxis/remote-mock": "workspace:*",
+    "@aethroxis/typert-registry": "workspace:*",
+    "@aethroxis/util-crypto": "workspace:*",
     "@types/ws": "^8.18.1",
-    "@deepseek-ai/cordis": "workspace:~",
+    "@aethroxis/cordis": "workspace:~",
     "zod": "4.4.3"
   }
 }

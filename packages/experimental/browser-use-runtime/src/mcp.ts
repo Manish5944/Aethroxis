@@ -1,17 +1,17 @@
 /** Session-owned MCP browser processes and provider catalog activation. @module */
 
-import type { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import Schema from '@deepseek-ai/schemastery'
-import { BrowserUseProviderName } from '@deepseek-ai/dsh-browser-use/brand'
-import * as McpClient from '@deepseek-ai/dsh-mcp-client'
-import { createScope } from '@deepseek-ai/dsh-scope'
-import type { Scope } from '@deepseek-ai/dsh-scope'
+import type { Context } from '@aethroxis/cordis'
+import type { Agent } from '@aethroxis/agent'
+import Schema from '@aethroxis/schemastery'
+import { BrowserUseProviderName } from '@aethroxis/browser-use/brand'
+import * as McpClient from '@aethroxis/mcp-client'
+import { createScope } from '@aethroxis/scope'
+import type { Scope } from '@aethroxis/scope'
 import { SessionResources } from './index.ts'
-import type {} from '@deepseek-ai/dsh-browser-use'
-import type {} from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/dsh-system-prompt'
-import type {} from '@deepseek-ai/dsh-working-directory'
+import type {} from '@aethroxis/browser-use'
+import type {} from '@aethroxis/tools'
+import type {} from '@aethroxis/system-prompt'
+import type {} from '@aethroxis/working-directory'
 
 /** Browser launch settings shared by the MCP integrations. */
 export interface BrowserMcpLaunchConfig {

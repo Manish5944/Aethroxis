@@ -1,7 +1,7 @@
 /** Decorative occupant for the task-manager sidebar entry. */
-import { IconClockOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import { IconClockOutlineRegular } from '@aethroxis/client-ui-primitives'
+import type { PropsRuntime } from '@aethroxis/client-ui-slots'
+import type {} from '@aethroxis/client-ui-sidebar/client'
 
 /**
  * Render the clock glyph at the size the sidebar asks for; the sidebar owns

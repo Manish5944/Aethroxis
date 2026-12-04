@@ -1,5 +1,5 @@
 /**
- * CyberCore native runtime bridge for Aethroxis (`@deepseek-ai/dsh-web-app`).
+ * CyberCore native runtime bridge for Aethroxis (`@aethroxis/web-app`).
  *
  * Keeps CyberCore in its separate repository (`CYBERCORE_HOME`, defaulting to
  * `F:\Aethroxis Lab\CyberCore`) while allowing the Aethroxis Host (Web + Desktop)
@@ -7,7 +7,7 @@
  * prompt instructions live on `ctx.tools` / `ctx.systemPrompt` via the user's
  * Account Menu ON/OFF switch.
  *
- * @module @deepseek-ai/dsh-web-app/cybercore-bridge
+ * @module @aethroxis/web-app/cybercore-bridge
  */
 
 import { spawn, type ChildProcess } from 'node:child_process'
@@ -15,10 +15,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
-import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import { scrubbedParentEnv } from '@deepseek-ai/dsh-subprocess'
-import type { } from '@deepseek-ai/dsh-system-prompt'
+import type { Context } from '@aethroxis/cordis'
+import type { ContentBlock } from '@aethroxis/llm'
+import { scrubbedParentEnv } from '@aethroxis/subprocess'
+import type { } from '@aethroxis/system-prompt'
 import {
   type CyberCoreNativeEnforcementContext,
   type ToolDefinition,
@@ -29,20 +29,20 @@ import {
   evaluateCyberCorePreExecute,
   readCyberCoreBridgeToken,
   setCyberCoreRuntimeState,
-} from '@deepseek-ai/dsh-tools'
-import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+} from '@aethroxis/tools'
+import type { JsonValue } from '@aethroxis/util-values'
 
 const DEFAULT_API_URL = 'http://127.0.0.1:8000'
-const STATE_DIR = join(homedir(), '.dsh')
+const STATE_DIR = join(homedir(), '.aethroxis')
 const STATE_FILE = join(STATE_DIR, 'cybercore-bridge.json')
 const PROMPT_SECTION_NAME = 'cybercore:autonomous-platform'
 const PROMPT_SECTION_ORDER = 3150
 const REQUEST_BODY_LIMIT = 1_048_576
 const MCP_CALL_TIMEOUT_MS = 120_000
 
-const ALLOWED_CORS_ORIGIN = /^(?:dsh-app:\/\/app|https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?)$/
+const ALLOWED_CORS_ORIGIN = /^(?:aethroxis-app:\/\/app|https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?)$/
 
-/** Persistent bridge configuration stored under `~/.dsh/cybercore-bridge.json`. */
+/** Persistent bridge configuration stored under `~/.aethroxis/cybercore-bridge.json`. */
 interface PersistedBridgeState {
   enabled: boolean
 }
@@ -109,7 +109,7 @@ function toJsonValue(value: unknown): JsonValue {
 
 /**
  * Normalize an external MCP JSON Schema node to the strict subset accepted by
- * `@deepseek-ai/dsh-tools`'s `assertSupportedJsonSchema`.
+ * `@aethroxis/tools`'s `assertSupportedJsonSchema`.
  */
 function sanitizeJsonSchema(raw: unknown): Record<string, unknown> {
   if (!isPlainObject(raw)) {

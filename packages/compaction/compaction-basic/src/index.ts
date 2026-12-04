@@ -1,21 +1,21 @@
 /**
  * Basic replay-aware compaction backend.
  *
- * @module @deepseek-ai/dsh-compaction-basic
+ * @module @aethroxis/compaction-basic
  */
 
-import { Context } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
-import { CompactionEngine, ManualCompactionError } from '@deepseek-ai/dsh-compaction'
-import type { CompactionResult, CompactionTrigger } from '@deepseek-ai/dsh-compaction'
-import type { Session, SessionSeq } from '@deepseek-ai/dsh-session'
-import { CONTEXT_WINDOW_EXCEEDED_CODE } from '@deepseek-ai/dsh-llm'
-import type { LlmCallConfig } from '@deepseek-ai/dsh-llm'
-import { assertNever } from '@deepseek-ai/dsh-util-values'
-import type { Agent, PreStepDecision } from '@deepseek-ai/dsh-agent'
-import type { CommandId } from '@deepseek-ai/dsh-commands/brand'
+import { Context } from '@aethroxis/cordis'
+import z from '@aethroxis/schemastery'
+import { CompactionEngine, ManualCompactionError } from '@aethroxis/compaction'
+import type { CompactionResult, CompactionTrigger } from '@aethroxis/compaction'
+import type { Session, SessionSeq } from '@aethroxis/session'
+import { CONTEXT_WINDOW_EXCEEDED_CODE } from '@aethroxis/llm'
+import type { LlmCallConfig } from '@aethroxis/llm'
+import { assertNever } from '@aethroxis/util-values'
+import type { Agent, PreStepDecision } from '@aethroxis/agent'
+import type { CommandId } from '@aethroxis/commands/brand'
 // Type-only: makes the optional sibling service available to `ctx.get()`.
-import type {} from '@deepseek-ai/dsh-compaction-tool-result-pruner'
+import type {} from '@aethroxis/compaction-tool-result-pruner'
 import {
   resolveCompactSpec,
   resolveConfig,

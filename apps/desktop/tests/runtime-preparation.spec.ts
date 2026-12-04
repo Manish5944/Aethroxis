@@ -53,7 +53,7 @@ beforeEach(() => {
   state.pnpm = '11.7.0'
   state.failure = undefined
   process.argv = [process.execPath, 'prepare-runtime.ts']
-  vi.stubEnv('DSH_DESKTOP_PACKAGING_RUN_DIR', undefined)
+  vi.stubEnv('AETHROXIS_DESKTOP_PACKAGING_RUN_DIR', undefined)
   state.preparePrimary.mockImplementation(async () => {
     if (state.failure === 'primary') throw new Error('primary preparation failed')
     const root = join(state.root, 'runtime', 'primary-runtime')

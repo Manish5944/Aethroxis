@@ -74,7 +74,7 @@ async function registry(packages: Packages) {
   return { url: `${base}/`, tarballs }
 }
 
-const BUNDLE = { dsh: { bundle: { patch: './cordis.patch.yml' } } }
+const BUNDLE = { aethroxis: { bundle: { patch: './cordis.patch.yml' } } }
 
 const bundleManifest = (name: string, version: string, extra: object = {}) => JSON.stringify({ name, version, ...BUNDLE, ...extra })
 
@@ -91,16 +91,16 @@ it('lists every non-deprecated bundle version from the registry document and rea
   const packages: Packages = {
     'dsh-a': {
       '0.9.0': { time: '2026-01-01T00:00:00.000Z' },
-      '1.0.0': { time: '2026-02-01T00:00:00.000Z', manifest: { ...BUNDLE, keywords: ['old'], engines: { dsh: '>=0.2.0' }, peerDependencies: { '@deepseek-ai/dsh': '9' } } },
+      '1.0.0': { time: '2026-02-01T00:00:00.000Z', manifest: { ...BUNDLE, keywords: ['old'], engines: { aethroxis: '>=0.2.0' }, peerDependencies: { '@aethroxis/cli': '9' } } },
       '1.1.0': { time: '2026-03-01T00:00:00.000Z', manifest: { ...BUNDLE, deprecated: 'broken' } },
       '1.2.0': {
         time: '2026-04-01T00:00:00.000Z',
         manifest: {
           ...BUNDLE, deprecated: '',
-          peerDependencies: { '@deepseek-ai/dsh': '>=0.2.0', '@deepseek-ai/dsh-agent': '>=0.2.0', '@deepseek-ai/dsh-tools': '^0.2.0 || ^0.3.0', react: '18' },
+          peerDependencies: { '@aethroxis/cli': '>=0.2.0', '@aethroxis/agent': '>=0.2.0', '@aethroxis/tools': '^0.2.0 || ^0.3.0', react: '18' },
         },
       },
-      '1.3.0': { time: '2026-05-01T00:00:00.000Z', manifest: { ...BUNDLE, peerDependencies: { '@deepseek-ai/dsh-agent': 'workspace:>=1' } } },
+      '1.3.0': { time: '2026-05-01T00:00:00.000Z', manifest: { ...BUNDLE, peerDependencies: { '@aethroxis/agent': 'workspace:>=1' } } },
       '1.4.0': { manifest: BUNDLE },
       '2.0.0-rc.1': {
         time: '2026-06-01T00:00:00.000Z',
@@ -140,8 +140,8 @@ it('lists every non-deprecated bundle version from the registry document and rea
       metadata: { keywords: ['alpha', '', 'alpha'] },
       versions: [
         { version: '2.0.0-rc.1', publishTimestamp: 1780272000, source: npm },
-        { version: '1.2.0', publishTimestamp: 1775001600, source: npm, engines: { dsh: '>=0.2.0 <0.3.0-0 || >=0.2.0 >=0.3.0 <0.4.0-0' } },
-        { version: '1.0.0', publishTimestamp: 1769904000, source: npm, engines: { dsh: '>=0.2.0' } },
+        { version: '1.2.0', publishTimestamp: 1775001600, source: npm, engines: { aethroxis: '>=0.2.0 <0.3.0-0 || >=0.2.0 >=0.3.0 <0.4.0-0' } },
+        { version: '1.0.0', publishTimestamp: 1769904000, source: npm, engines: { aethroxis: '>=0.2.0' } },
       ],
     },
     { name: 'dsh-b', title: 'dsh-b', versions: [{ version: '1.0.0', publishTimestamp: 1780358400, source: npm }] },

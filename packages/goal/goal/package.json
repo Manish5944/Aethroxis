@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-goal",
+  "name": "@aethroxis/goal",
   "description": "Event-sourced same-session goal state and lifecycle service for the Aethroxis",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -50,34 +50,34 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-brand": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-scope": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-typert-protocol": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/brand": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/scope": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/typert-protocol": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~",
+    "@aethroxis/schemastery": "workspace:~",
     "zod": "4.4.3"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop": "workspace:*",
-    "@deepseek-ai/dsh-agent-loop-testkit": "workspace:*",
-    "@deepseek-ai/dsh-bash-local": "workspace:*",
-    "@deepseek-ai/dsh-session-projection": "workspace:*",
-    "@deepseek-ai/dsh-brand": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-loader-smoke": "workspace:*",
-    "@deepseek-ai/dsh-scope": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-checkpoint-policy": "workspace:*",
-    "@deepseek-ai/dsh-session-persistence-jsonl": "workspace:*",
-    "@deepseek-ai/dsh-subprocess-local": "workspace:*",
-    "@deepseek-ai/dsh-typert-protocol": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/agent-loop": "workspace:*",
+    "@aethroxis/agent-loop-testkit": "workspace:*",
+    "@aethroxis/bash-local": "workspace:*",
+    "@aethroxis/session-projection": "workspace:*",
+    "@aethroxis/brand": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/loader-smoke": "workspace:*",
+    "@aethroxis/scope": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-checkpoint-policy": "workspace:*",
+    "@aethroxis/session-persistence-jsonl": "workspace:*",
+    "@aethroxis/subprocess-local": "workspace:*",
+    "@aethroxis/typert-protocol": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   }
 }

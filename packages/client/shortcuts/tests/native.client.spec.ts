@@ -180,7 +180,10 @@ it('invokes menu commands even with mismatched revision and falls back to bottom
 
     let isOpen = false
     const toggle = vi.fn(() => { isOpen = !isOpen })
-    ;(window as unknown as { __DSH_BOTTOM_PANEL__?: { toggle(): void; getSnapshot(): { isOpen: boolean } } }).__DSH_BOTTOM_PANEL__ = {
+    const hostWindow = window as unknown as {
+      __AETHROXIS_BOTTOM_PANEL__?: { toggle(): void; getSnapshot(): { isOpen: boolean } }
+    }
+    hostWindow.__AETHROXIS_BOTTOM_PANEL__ = {
       toggle,
       getSnapshot: () => ({ isOpen }),
     }
@@ -188,7 +191,7 @@ it('invokes menu commands even with mismatched revision and falls back to bottom
     expect(toggle).toHaveBeenCalledOnce()
     expect(isOpen).toBe(true)
   } finally {
-    delete (window as unknown as { __DSH_BOTTOM_PANEL__?: unknown }).__DSH_BOTTOM_PANEL__
+    delete (window as unknown as { __AETHROXIS_BOTTOM_PANEL__?: unknown }).__AETHROXIS_BOTTOM_PANEL__
     off()
   }
 })

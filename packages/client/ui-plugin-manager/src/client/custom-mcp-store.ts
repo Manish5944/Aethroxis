@@ -87,7 +87,7 @@ export function toggleCustomMcpServer(id: string, enabled: boolean): readonly Cu
 export function formatMcpYaml(server: CustomMcpServerConfig): string {
   const lines: string[] = [
     `- id: mcp-${server.serverName}`,
-    '  name: \'@deepseek-ai/dsh-mcp-client\'',
+    '  name: \'@aethroxis/mcp-client\'',
     '  config:',
     `    serverName: ${server.serverName}`,
     `    transport: ${server.transport}`,

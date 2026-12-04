@@ -3,7 +3,7 @@
  * Replaces default legacy icons with vibrant, polished, branded illustrations.
  */
 import { useId, type ReactNode } from 'react'
-import type { IconProps } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { IconProps } from '@aethroxis/client-ui-primitives'
 
 const useArtworkId = (): string => `tool_art_${useId().replaceAll(':', '')}`
 

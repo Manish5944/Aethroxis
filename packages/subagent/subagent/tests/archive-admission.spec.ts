@@ -1,13 +1,13 @@
 import { mountWorkingDirectoryFixture } from './working-directory-fixture.ts'
 import { describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import AgentRegistry from '@deepseek-ai/dsh-agent'
-import type { Agent, AgentCancelCause, AgentStatus, CancelOptions } from '@deepseek-ai/dsh-agent'
-import { unsupportedInbox } from '@deepseek-ai/dsh-agent-loop-testkit'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
-import type { Session } from '@deepseek-ai/dsh-session'
-import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import type { SessionActivity } from '@deepseek-ai/dsh-workspace'
+import { Context } from '@aethroxis/cordis'
+import AgentRegistry from '@aethroxis/agent'
+import type { Agent, AgentCancelCause, AgentStatus, CancelOptions } from '@aethroxis/agent'
+import { unsupportedInbox } from '@aethroxis/agent-loop-testkit'
+import SessionStore, { SessionId } from '@aethroxis/session'
+import type { Session } from '@aethroxis/session'
+import SessionProjectionRegistry from '@aethroxis/session-projection'
+import type { SessionActivity } from '@aethroxis/workspace'
 import SubagentRuntime, { SUBAGENT_DESCRIPTOR_VERSION } from '../src/index.ts'
 import { TestSessionQuery } from './test-session-query.ts'
 
@@ -178,7 +178,7 @@ describe('Subagent archive admission: lifetime', () => {
 })
 
 // The runtime knows only its own family; this suite merges a trailing one to observe ordering.
-declare module '@deepseek-ai/dsh-workspace/types' {
+declare module '@aethroxis/workspace/types' {
   interface SessionActivityKindMap {
     probe: true
   }

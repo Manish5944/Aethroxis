@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-shell",
+  "name": "@aethroxis/shell",
   "description": "Abstract bash executor seam (ctx.shell) for the Aethroxis",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -27,13 +27,13 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/dsh-subprocess": "workspace:*",
-    "@deepseek-ai/dsh-sandbox": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/subprocess": "workspace:*",
+    "@aethroxis/sandbox": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-subprocess": "workspace:*",
-    "@deepseek-ai/dsh-sandbox": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/subprocess": "workspace:*",
+    "@aethroxis/sandbox": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   }
 }

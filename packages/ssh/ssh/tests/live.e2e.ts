@@ -4,25 +4,25 @@ import { readFileSync } from 'node:fs'
 import { once } from 'node:events'
 import type { ChildProcess } from 'node:child_process'
 import { setTimeout as delay } from 'node:timers/promises'
-import { Context } from '@deepseek-ai/cordis'
+import { Context } from '@aethroxis/cordis'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { NodePtcRuntime } from '@deepseek-ai/dsh-ptc-runtime-node'
-import Lsp from '@deepseek-ai/dsh-lsp'
-import * as LspStdio from '@deepseek-ai/dsh-lsp-stdio'
-import { SessionProjectionRegistry } from '@deepseek-ai/dsh-session-projection'
-import { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
-import { SshFileSystem } from '@deepseek-ai/dsh-fs-ssh'
-import { SshSubprocessRuntime } from '@deepseek-ai/dsh-subprocess-ssh'
-import { SshSandboxProvider } from '@deepseek-ai/dsh-sandbox-ssh'
-import type { SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
-import type { SubprocessHandle } from '@deepseek-ai/dsh-subprocess'
+import { NodePtcRuntime } from '@aethroxis/ptc-runtime-node'
+import Lsp from '@aethroxis/lsp'
+import * as LspStdio from '@aethroxis/lsp-stdio'
+import { SessionProjectionRegistry } from '@aethroxis/session-projection'
+import { SandboxPolicyService } from '@aethroxis/sandbox-policy'
+import { SshFileSystem } from '@aethroxis/fs-ssh'
+import { SshSubprocessRuntime } from '@aethroxis/subprocess-ssh'
+import { SshSandboxProvider } from '@aethroxis/sandbox-ssh'
+import type { SandboxPolicy } from '@aethroxis/sandbox'
+import type { SubprocessHandle } from '@aethroxis/subprocess'
 import { SshConnection, type Config } from '../src/index.ts'
 import { doneSchema, preparedSchema } from '../src/schemas.ts'
 
-const configPath = process.env.DSH_SSH_TEST_CONFIG
-const bootstrap = process.env.DSH_SSH_TEST_BOOTSTRAP
-const languageServer = process.env.DSH_SSH_TEST_LSP
+const configPath = process.env.AETHROXIS_SSH_TEST_CONFIG
+const bootstrap = process.env.AETHROXIS_SSH_TEST_BOOTSTRAP
+const languageServer = process.env.AETHROXIS_SSH_TEST_LSP
 const enabled = configPath !== undefined && process.platform !== 'win32'
 
 async function setup() {

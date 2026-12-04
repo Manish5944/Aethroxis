@@ -4,18 +4,18 @@
  * preference row into the settings General section — the locale feature owns
  * its own settings surface.
  */
-import type { Context as ClientContext } from '@deepseek-ai/cordis'
-import type { LocalizedText } from '@deepseek-ai/dsh-package-manifest'
+import type { Context as ClientContext } from '@aethroxis/cordis'
+import type { LocalizedText } from '@aethroxis/package-manifest'
 import {
   type BoundActions, type LocaleDictOf, type LocaleNamespaceMap, type Translate, type TranslateNS,
-} from '@deepseek-ai/dsh-client-ui-slots'
+} from '@aethroxis/client-ui-slots'
 // Type-only: the ctx.configForms Context merge and the settings slot types.
 // Cross-plugin collaboration goes through the service, never a value import
 // (client bundle purity gate).
-import type { ConfigForm } from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { ConfigForm } from '@aethroxis/client-ui-settings/client'
 import { parseLocaleBootstrap, type LocaleBootstrap, type LocaleBridge } from './bootstrap.ts'
 // Type-only: pulls the SlotRegistry service merge (ctx.slots).
-import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@aethroxis/client-ui-renderer/client'
 import {
   LOCALE_ID_PATTERN, LOCALE_IDS, LOCALE_PREFERENCE_FIELD, LOCALE_SETTINGS_NAMESPACE,
   TIMEZONE_PREFERENCE_FIELD,
@@ -44,9 +44,9 @@ export { SUPPORTED_LOCALE_IDS, TIMEZONE_PREFERENCE_FIELD } from '../locale-setti
 // The translate currency lives in ui-slots (the render machinery synthesizes
 // the seat); re-exported here so dictionary owners import one package.
 // TranslateNS<'model'> is the namespace-addressed developer-facing form.
-export type { Translate, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
+export type { Translate, TranslateNS } from '@aethroxis/client-ui-slots'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@aethroxis/client-ui-slots' {
   interface LocaleNamespaceMap {
     /** Shared cross-feature vocabulary, consulted by the lookup chain after the entry's own namespace misses. */
     common: CommonKey
@@ -88,7 +88,7 @@ export interface LocaleSnapshot {
   revision: number
 }
 
-declare module '@deepseek-ai/cordis' {
+declare module '@aethroxis/cordis' {
   interface Context {
     locale: LocaleRuntime
   }
@@ -315,7 +315,7 @@ export class LocaleRuntime {
     if (this.timezonePreference === next) return
     this.timezonePreference = next
     if (typeof globalThis !== 'undefined') {
-      (globalThis as { __DSH_CLIENT_TIMEZONE__?: string | undefined }).__DSH_CLIENT_TIMEZONE__ = next
+      (globalThis as { __AETHROXIS_CLIENT_TIMEZONE__?: string | undefined }).__AETHROXIS_CLIENT_TIMEZONE__ = next
     }
     this.publish(this.snapshot.active, false)
     void this.host?.set(TIMEZONE_PREFERENCE_FIELD, next ?? '')
@@ -370,7 +370,7 @@ export class LocaleRuntime {
     const tzChanged = this.timezonePreference !== tz
     this.timezonePreference = tz
     if (typeof globalThis !== 'undefined') {
-      (globalThis as { __DSH_CLIENT_TIMEZONE__?: string | undefined }).__DSH_CLIENT_TIMEZONE__ = tz
+      (globalThis as { __AETHROXIS_CLIENT_TIMEZONE__?: string | undefined }).__AETHROXIS_CLIENT_TIMEZONE__ = tz
     }
     const target = this.resolveActive()
     if (this.snapshot.active === target) {
@@ -631,7 +631,7 @@ export const inject = ['slots', 'remote', 'configForms']
  * @returns resolves after native language initialization and plugin registration.
  */
 export async function apply(ctx: ClientContext): Promise<void> {
-  const bridge = (globalThis as { __DSH_LOCALE__?: LocaleBridge }).__DSH_LOCALE__
+  const bridge = (globalThis as { __AETHROXIS_LOCALE__?: LocaleBridge }).__AETHROXIS_LOCALE__
   let bootstrap: LocaleBootstrap | undefined
   if (bridge !== undefined) {
     let value: unknown

@@ -57,7 +57,7 @@ const PREPARING_CASES = [
 const WORKER = join(
   import.meta.dirname,
   '..',
-  '.dsh-build',
+  '.aethroxis-build',
   'conversation-fold',
   'conversation-fold.worker.js',
 )

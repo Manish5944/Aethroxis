@@ -1,27 +1,27 @@
 /** Host reader of configured plugin market indexes for the Discover page and the `plugin_market` tool. */
 
-import type { Context, Volatile } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
+import type { Context, Volatile } from '@aethroxis/cordis'
+import z from '@aethroxis/schemastery'
 import semver from 'semver'
-import { evaluatePluginCompatibility, getDshRuntimeVersion } from '@deepseek-ai/dsh-app-boot'
-import { marketInstallTarget, type MarketIndex, type MarketPlugin, type MarketVersion } from '@deepseek-ai/dsh-plugin-market-index'
-import type { BundleInfo } from '@deepseek-ai/dsh-plugin-manager/types'
-import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
-import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import { evaluatePluginCompatibility, getDshRuntimeVersion } from '@aethroxis/app-boot'
+import { marketInstallTarget, type MarketIndex, type MarketPlugin, type MarketVersion } from '@aethroxis/plugin-market-index'
+import type { BundleInfo } from '@aethroxis/plugin-manager/types'
+import { MAX_TIMER_DELAY_MS } from '@aethroxis/timeout'
+import { Remote, RemoteError, TypertRemoteService } from '@aethroxis/typert-protocol'
 import { normalizeIndexUrl } from './index-url.ts'
 import { parseIndexInWorker } from './parse-thread.ts'
 import { MarketSearch } from './search.ts'
 // Type-only: the `pluginManager` service, `settings.update`, and the Loader's `loader/volatile-update` event.
-import type {} from '@deepseek-ai/dsh-plugin-manager'
-import type {} from '@deepseek-ai/dsh-settings'
-import type {} from '@deepseek-ai/cordis-plugin-loader'
+import type {} from '@aethroxis/plugin-manager'
+import type {} from '@aethroxis/settings'
+import type {} from '@aethroxis/cordis-plugin-loader'
 import type {
   MarketCompatibility, MarketIndexSummary, MarketInstallation, MarketListingEntry, MarketListingVersion, MarketQuery, MarketSearchResult,
 } from './types.ts'
 
 export type * from './types.ts'
 
-declare module '@deepseek-ai/cordis' {
+declare module '@aethroxis/cordis' {
   interface Context {
     /** Configured plugin market index sources and their validated listings. */
     pluginMarket: PluginMarket
@@ -349,7 +349,11 @@ function installationOf(name: string, version: string, bundles: readonly BundleI
 function compatibilityOf(
   name: string, version: MarketVersion, exemptions: Readonly<Record<string, readonly string[]>>, runtimeVersion: string,
 ): MarketCompatibility {
-  const manifest = { name, version: version.version, ...version.engines.dsh === undefined ? {} : { engines: { dsh: version.engines.dsh } } }
+  const manifest = {
+    name,
+    version: version.version,
+    ...version.engines.aethroxis === undefined ? {} : { engines: { aethroxis: version.engines.aethroxis } },
+  }
   const issue = evaluatePluginCompatibility(manifest, exemptions, runtimeVersion)
   if (issue === undefined) return { compatible: true }
   return { compatible: false, runtimeVersion: issue.runtimeVersion, requirements: issue.requirements, exempted: issue.exempted }

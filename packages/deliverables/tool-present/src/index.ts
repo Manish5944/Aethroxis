@@ -1,12 +1,12 @@
 /** Scoped tool that declares filesystem deliveries in their owning Session. */
-import type {} from '@deepseek-ai/dsh-working-directory'
-import type { Context } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
-import { FsError } from '@deepseek-ai/dsh-fs'
-import { defineTool, type ToolExecution } from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/dsh-agent'
-import type {} from '@deepseek-ai/dsh-session-projection'
-import type { Session } from '@deepseek-ai/dsh-session'
+import type {} from '@aethroxis/working-directory'
+import type { Context } from '@aethroxis/cordis'
+import z from '@aethroxis/schemastery'
+import { FsError } from '@aethroxis/fs'
+import { defineTool, type ToolExecution } from '@aethroxis/tools'
+import type {} from '@aethroxis/agent'
+import type {} from '@aethroxis/session-projection'
+import type { Session } from '@aethroxis/session'
 import type { PresentedFile } from './types.ts'
 
 /** Stable Loader identity. */

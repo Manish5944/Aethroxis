@@ -1707,7 +1707,7 @@ export const hi: Record<string, Record<string, string>> = {
     'keyFallbackDetectedHidden': 'Env var का पता चला.',
     'keyFallbackMissing': 'Env संस्करण का पता नहीं चला. एक एपीआई कुंजी दर्ज करें, या अपने वातावरण में{hint}कॉन्फ़िगर करें।',
     'keyFallbackUnchecked': 'पर्यावरण क्रेडेंशियल स्थिति की पुष्टि नहीं की गई है.',
-    'keyHelp': 'सहेजे गए क्रेडेंशियल्स का उपयोग पहले किया जाता है। पर्यावरण फ़ॉलबैक यहां क्रम से दिखाए गए हैं:{env}। स्रोत लॉन्च वातावरण हैं, $cwd/.env, फिर $DSH_HOME/.env।',
+    'keyHelp': 'सहेजे गए क्रेडेंशियल्स का उपयोग पहले किया जाता है। पर्यावरण फ़ॉलबैक यहां क्रम से दिखाए गए हैं:{env}। स्रोत लॉन्च वातावरण हैं, $cwd/.env, फिर $AETHROXIS_HOME/.env।',
     'keyHide': 'रहस्य छिपाओ',
     'keyIllegalCharacters': 'यह एपीआई कुंजी मान्य प्रारूप में नहीं है. कृपया यह जाँचें।',
     'keyInput': 'API कुंजी',

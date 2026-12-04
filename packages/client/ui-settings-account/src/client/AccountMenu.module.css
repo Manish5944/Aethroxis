@@ -41,7 +41,7 @@
   width: 100%;
 }
 
-/* Matches @deepseek-ai/dsh-client-ui-primitives Switch.module.css tokens without nesting <button>. */
+/* Matches @aethroxis/client-ui-primitives Switch.module.css tokens without nesting <button>. */
 .cybercoreSwitch {
   box-sizing: border-box;
   position: relative;

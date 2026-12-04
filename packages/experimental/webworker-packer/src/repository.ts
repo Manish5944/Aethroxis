@@ -5,15 +5,15 @@
  * The library half takes all of this as parameters. Keeping the lookup here is what
  * lets the same library pack a different tree, and what keeps `pack.ts` free of
  * assumptions about pnpm workspaces or the `dsh` CLI.
- * @module @deepseek-ai/dsh-experimental-webworker-packer/src/repository
+ * @module @aethroxis/experimental-webworker-packer/src/repository
  */
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import {
   bundlePatchPaths, composeEntries, loadOverlayPatches, OPTIONAL_BUNDLES, PROFILE_TEMPLATES, resolveBundleDir,
-} from '@deepseek-ai/dsh-app-boot'
-import type { PatchOptions } from '@deepseek-ai/cordis-plugin-include'
-import { PLATFORM_ENTRY_CONFIG } from '@deepseek-ai/dsh-experimental-webworker-runtime'
+} from '@aethroxis/app-boot'
+import type { PatchOptions } from '@aethroxis/cordis-plugin-include'
+import { PLATFORM_ENTRY_CONFIG } from '@aethroxis/experimental-webworker-runtime'
 import { collectModuleNames, packVfsImage, type ConfigTree, type ImageInstallation, type ImageTree, type PackResult } from './pack.ts'
 
 export { packPreviewFixture } from './preview.ts'
@@ -153,8 +153,8 @@ function shippedTemplate(profile: string): { readonly bundles: readonly string[]
 function bundlePatches(repoRoot: string, bundle: string): PatchOptions[] {
   const directory = resolveBundleDir(BIN_NAME, bundle, installationManifest(repoRoot).manifest, join(repoRoot, CLI_PACKAGE))
   const declaration = (JSON.parse(readFileSync(join(directory, 'package.json'), 'utf8')) as {
-    dsh?: { bundle?: Parameters<typeof bundlePatchPaths>[1] }
-  }).dsh?.bundle
+    aethroxis?: { bundle?: Parameters<typeof bundlePatchPaths>[1] }
+  }).aethroxis?.bundle
   if (declaration === undefined) throw new Error(`vfs image: bundle ${bundle} declares no dsh.bundle`)
   return bundlePatchPaths(directory, declaration).flatMap(file => loadOverlayPatches(BIN_NAME, file))
 }
@@ -203,9 +203,9 @@ export function packRepositoryImage(repoRoot: string, profile: string, root?: st
 export function configTrees(repoRoot: string): ConfigTree[] {
   const packageDir = join(repoRoot, CLI_PACKAGE)
   const manifest = JSON.parse(readFileSync(join(packageDir, 'package.json'), 'utf8')) as {
-    dsh?: { configTrees?: unknown }
+    aethroxis?: { configTrees?: unknown }
   }
-  const declared = manifest.dsh?.configTrees
+  const declared = manifest.aethroxis?.configTrees
   if (declared === undefined) return []
   if (!Array.isArray(declared)) {
     throw new Error(`vfs image: ${CLI_PACKAGE} dsh.configTrees must be an array`)

@@ -8,26 +8,26 @@
  * Feature-owned rows and sections stay with their features.
  * Export discipline: packages/client/AGENTS.md.
  */
-import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { Context as ClientContext } from '@aethroxis/cordis'
 // Type-only: pulls the ctx.remote merge and its fixed Host facts.
-import type {} from '@deepseek-ai/dsh-api-remotes/client'
-import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client'
+import type {} from '@aethroxis/api-remotes/client'
+import type { ConnectionHandle } from '@aethroxis/client-connection/client'
 // Type-only: pulls the ctx.modules merge.
-import type {} from '@deepseek-ai/dsh-client-modules/client'
-import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
-import { closeTopModal } from '@deepseek-ai/dsh-client-ui-primitives'
+import type {} from '@aethroxis/client-modules/client'
+import { resolveSlotLabel } from '@aethroxis/client-ui-slots'
+import { closeTopModal } from '@aethroxis/client-ui-primitives'
 // Type-only: the settings slot declarations plus the ctx.configForms Context
 // merge. Cross-plugin collaboration goes through the service, never a value
 // import (client bundle purity gate).
-import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+import type {} from '@aethroxis/client-ui-settings/client'
 // Type-only: pulls ctx.locale into this program.
-import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
-import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type {} from '@aethroxis/client-locale/client'
+import type {} from '@aethroxis/client-ui-renderer/client'
+import type {} from '@aethroxis/client-ui-session/client'
 import type {
   SettingsOnboardingStep, SettingsRootInjected, SettingsSectionRow,
 } from './shell-contract.ts'
-import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
+import type { ShortcutCommandId } from '@aethroxis/client-shortcuts/client'
 import { createSettingsShellStore } from './shell-store.ts'
 import { SettingsRoot } from './SettingsRoot.tsx'
 import { SettingsMainPage } from './SettingsMainPage.tsx'
@@ -55,7 +55,7 @@ export type { SettingsDocumentState } from './settings-document-store.ts'
 export { SettingsDocumentStore } from './settings-document-store.ts'
 export type { SettingsKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@aethroxis/client-ui-slots' {
   interface LocaleNamespaceMap {
     /** Shell chrome + shell-owned General section copy. */
     settings: SettingsKey
@@ -81,7 +81,7 @@ export function apply(ctx: ClientContext): void {
   telegramBotService.setClientContext(ctx)
   channelSessionBridge.setClientContext(ctx)
   if (typeof globalThis !== 'undefined') {
-    (globalThis as Record<string, unknown>).__DSH_CLIENT_CONTEXT__ = ctx
+    (globalThis as Record<string, unknown>).__AETHROXIS_CLIENT_CONTEXT__ = ctx
   }
   ctx.slots.inject('settings.general.item', () => ctx.slots.register({
     name: 'settings.general.item', id: 'developer-tools', order: 15, locale: NS,
@@ -175,7 +175,7 @@ export function apply(ctx: ClientContext): void {
   const shellInstance = shellHandle.create()
   const shellStore: typeof shellHandle = { ...shellHandle, create: () => shellInstance }
   if (typeof globalThis !== 'undefined') {
-    (globalThis as Record<string, unknown>).__DSH_SETTINGS_ACTIONS__ = shellInstance.actions
+    (globalThis as Record<string, unknown>).__AETHROXIS_SETTINGS_ACTIONS__ = shellInstance.actions
   }
   if (typeof window !== 'undefined') {
     window.addEventListener('dsh:open-settings-section', ((e: CustomEvent<{ section: string }>) => {

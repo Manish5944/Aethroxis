@@ -1,9 +1,9 @@
 /** Host registry-response probing for the plugin installation dialog. */
 
-import type { Context } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
-import { MAX_TIMER_DELAY_MS } from '@deepseek-ai/dsh-timeout'
-import { Remote, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import type { Context } from '@aethroxis/cordis'
+import z from '@aethroxis/schemastery'
+import { MAX_TIMER_DELAY_MS } from '@aethroxis/timeout'
+import { Remote, TypertRemoteService } from '@aethroxis/typert-protocol'
 import { PlatformIntegrationsService } from './platform-integrations-service.ts'
 
 export { PlatformIntegrationsService } from './platform-integrations-service.ts'
@@ -18,7 +18,7 @@ export type {
   SyncPlatformStateInput,
 } from './shared/platform-integrations-types.ts'
 
-declare module '@deepseek-ai/cordis' {
+declare module '@aethroxis/cordis' {
   interface Context {
     pluginRegistryProbe: PluginRegistryProbe
   }

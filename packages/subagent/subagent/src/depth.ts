@@ -3,12 +3,12 @@
  * children. Kept apart from the service so composition helpers can read it
  * without importing the registry.
  *
- * @module @deepseek-ai/dsh-subagent/depth
+ * @module @aethroxis/subagent/depth
  */
 
-import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { Agent } from '@aethroxis/agent'
 
-declare module '@deepseek-ai/dsh-agent' {
+declare module '@aethroxis/agent' {
   interface AgentOptions {
     /** Delegation depth: zero for a top-level agent and parent depth + 1 for a child. */
     subagentDepth?: number

@@ -1,20 +1,20 @@
 /** Operations available to the isolated native welcome renderer. */
 
-import type { AccountView, SignInAttemptId } from '@deepseek-ai/dsh-deepseek-account/types'
-import type { ProductEventMap } from '@deepseek-ai/dsh-client-product-analytics/types'
+import type { AccountView, SignInAttemptId } from '@aethroxis/deepseek-account/types'
+import type { ProductEventMap } from '@aethroxis/client-product-analytics/types'
 import type { DesktopLocale } from './locale.ts'
 
 /** Private native welcome channels, installed only while its window exists. */
 export const WELCOME_IPC = {
-  saveApiKey: 'dsh-welcome:save-api-key',
-  analytics: 'dsh-welcome:analytics',
-  analyticsEnabled: 'dsh-welcome:analytics-enabled',
-  skip: 'dsh-welcome:skip',
-  start: 'dsh-welcome:start',
-  cancel: 'dsh-welcome:cancel',
-  copyLink: 'dsh-welcome:copy-link',
-  state: 'dsh-welcome:state',
-  takeNotice: 'dsh-welcome:take-notice',
+  saveApiKey: 'aethroxis-welcome:save-api-key',
+  analytics: 'aethroxis-welcome:analytics',
+  analyticsEnabled: 'aethroxis-welcome:analytics-enabled',
+  skip: 'aethroxis-welcome:skip',
+  start: 'aethroxis-welcome:start',
+  cancel: 'aethroxis-welcome:cancel',
+  copyLink: 'aethroxis-welcome:copy-link',
+  state: 'aethroxis-welcome:state',
+  takeNotice: 'aethroxis-welcome:take-notice',
 } as const
 
 /** Credential writes return a safe outcome without exposing Host diagnostics. */

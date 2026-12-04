@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-client-product-analytics",
+  "name": "@aethroxis/client-product-analytics",
   "description": "Desktop product event collection and authenticated Host reporting",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -37,10 +37,10 @@
     },
     "./locale/*.json": "./locale/*.json"
   },
-  "dsh": {
+  "aethroxis": {
     "client": {
       "inject": [
-        "@deepseek-ai/dsh-api-gateway"
+        "@aethroxis/api-gateway"
       ],
       "platform": "web"
     }
@@ -51,22 +51,22 @@
   },
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-api-gateway": "workspace:*",
-    "@deepseek-ai/dsh-compaction": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-host-product-telemetry-otel": "workspace:*",
-    "@deepseek-ai/dsh-deepseek-account": "workspace:*",
-    "@deepseek-ai/dsh-host-webserver": "workspace:*",
-    "@deepseek-ai/dsh-settings": "workspace:*",
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
-    "@deepseek-ai/dsh-otel": "workspace:*",
-    "@deepseek-ai/dsh-app-boot": "workspace:*",
-    "@deepseek-ai/dsh-loader-smoke": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/api-gateway": "workspace:*",
+    "@aethroxis/compaction": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/host-product-telemetry-otel": "workspace:*",
+    "@aethroxis/deepseek-account": "workspace:*",
+    "@aethroxis/host-webserver": "workspace:*",
+    "@aethroxis/settings": "workspace:*",
+    "@aethroxis/cordis-plugin-loader": "workspace:~",
+    "@aethroxis/otel": "workspace:*",
+    "@aethroxis/app-boot": "workspace:*",
+    "@aethroxis/loader-smoke": "workspace:*"
   },
   "files": [
     "locale/*.json",
@@ -79,8 +79,8 @@
     "lib/typert.remote-client.d.ts"
   ],
   "dependencies": {
-    "@deepseek-ai/dsh-typert-protocol": "workspace:*",
-    "@deepseek-ai/schemastery": "workspace:~",
+    "@aethroxis/typert-protocol": "workspace:*",
+    "@aethroxis/schemastery": "workspace:~",
     "zod": "4.4.3"
   }
 }

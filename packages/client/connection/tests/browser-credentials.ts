@@ -1,5 +1,5 @@
-import type { Context } from '@deepseek-ai/cordis'
-import type { CredentialProvider, CredentialRecord } from '@deepseek-ai/dsh-credentials'
+import type { Context } from '@aethroxis/cordis'
+import type { CredentialProvider, CredentialRecord } from '@aethroxis/credentials'
 
 /** Mutable credential-record double for Connection authentication tests. */
 export class RecordCredentials {

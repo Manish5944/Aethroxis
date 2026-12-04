@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-session-persistence-jsonl",
+  "name": "@aethroxis/session-persistence-jsonl",
   "description": "JSONL durable session persistence backend for the Aethroxis",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -30,24 +30,24 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-persistence": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-persistence": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   },
   "dependencies": {
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-session-format": "workspace:*",
-    "@deepseek-ai/dsh-session-format-catalog": "workspace:*",
-    "@deepseek-ai/dsh-session-format-v3-to-v4": "workspace:*",
-    "@deepseek-ai/node-addon-system": "workspace:~",
-    "@deepseek-ai/schemastery": "workspace:~",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/session-format": "workspace:*",
+    "@aethroxis/session-format-catalog": "workspace:*",
+    "@aethroxis/session-format-v3-to-v4": "workspace:*",
+    "@aethroxis/node-addon-system": "workspace:~",
+    "@aethroxis/schemastery": "workspace:~",
     "koffi": "3.1.1",
     "p-limit": "7.3.3"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-format-v0-to-v1": "workspace:*",
-    "@deepseek-ai/dsh-session-persistence": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-format-v0-to-v1": "workspace:*",
+    "@aethroxis/session-persistence": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   }
 }

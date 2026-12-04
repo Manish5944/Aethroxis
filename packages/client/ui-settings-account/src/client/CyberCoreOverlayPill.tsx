@@ -4,8 +4,8 @@
  */
 import type { ReactNode } from 'react'
 import { useSyncExternalStore } from 'react'
-import { StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import { StateDot } from '@aethroxis/client-ui-primitives'
+import type { InjectFace, PropsLocale } from '@aethroxis/client-ui-slots'
 import { CyberCoreShieldGlyph } from './CyberCoreIcon.tsx'
 import type { CyberCoreStoreHandle } from './cybercore-store.ts'
 import css from './CyberCoreConsole.module.css'

@@ -1,19 +1,19 @@
 /**
  * Model-facing `str_replace_editor` over the Harness filesystem seam.
- * @module @deepseek-ai/dsh-tool-str-replace-editor
+ * @module @aethroxis/tool-str-replace-editor
  */
 
 import { isAbsolute } from 'node:path'
-import type { Context } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
-import { FsError } from '@deepseek-ai/dsh-fs'
-import type { FsInfo, FsTarget, FsWriteIntent } from '@deepseek-ai/dsh-fs'
-import { truncateWithoutSplittingSurrogatePair } from '@deepseek-ai/dsh-output-retention'
-import { sandboxDenialMarker } from '@deepseek-ai/dsh-sandbox'
-import type { SandboxExecutionPolicy } from '@deepseek-ai/dsh-sandbox'
-import type { SandboxPolicyService } from '@deepseek-ai/dsh-sandbox-policy'
-import { defineTool } from '@deepseek-ai/dsh-tools'
-import type { ToolCallView, ToolRunContext } from '@deepseek-ai/dsh-tools'
+import type { Context } from '@aethroxis/cordis'
+import z from '@aethroxis/schemastery'
+import { FsError } from '@aethroxis/fs'
+import type { FsInfo, FsTarget, FsWriteIntent } from '@aethroxis/fs'
+import { truncateWithoutSplittingSurrogatePair } from '@aethroxis/output-retention'
+import { sandboxDenialMarker } from '@aethroxis/sandbox'
+import type { SandboxExecutionPolicy } from '@aethroxis/sandbox'
+import type { SandboxPolicyService } from '@aethroxis/sandbox-policy'
+import { defineTool } from '@aethroxis/tools'
+import type { ToolCallView, ToolRunContext } from '@aethroxis/tools'
 
 const TRUNCATED_MESSAGE = '<response clipped><NOTE>To save on context only part of this file has been shown to you. You should retry this tool after you have searched inside the file with `grep -n` in order to find the line numbers of what you are looking for.</NOTE>'
 

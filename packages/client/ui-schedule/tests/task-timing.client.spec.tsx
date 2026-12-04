@@ -1,7 +1,7 @@
 /** Exact rules, native drafts, and Host failure mapping the retained-task detail composes. */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ScheduleCatalogEntry, ScheduleId, ScheduleRecord } from '@deepseek-ai/dsh-schedule/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+import type { ScheduleCatalogEntry, ScheduleId, ScheduleRecord } from '@aethroxis/schedule/client'
+import type { SessionId } from '@aethroxis/session/types'
 import {
   draftZone, timingDraft, timingError, timingSnapshot, zonedWallClock,
 } from '../src/client/task-timing.ts'
@@ -148,11 +148,11 @@ describe('timingDraft', () => {
 describe('device zone', () => {
   afterEach(() => {
     vi.restoreAllMocks()
-    delete (globalThis as { __DSH_CLIENT_TIMEZONE__?: string }).__DSH_CLIENT_TIMEZONE__
+    delete (globalThis as { __AETHROXIS_CLIENT_TIMEZONE__?: string }).__AETHROXIS_CLIENT_TIMEZONE__
   })
 
   it('prefers configured client time zone from global when present', () => {
-    (globalThis as { __DSH_CLIENT_TIMEZONE__?: string }).__DSH_CLIENT_TIMEZONE__ = 'Asia/Kolkata'
+    (globalThis as { __AETHROXIS_CLIENT_TIMEZONE__?: string }).__AETHROXIS_CLIENT_TIMEZONE__ = 'Asia/Kolkata'
     expect(draftZone(at)).toEqual({ zone: 'Asia/Kolkata', stored: false })
   })
 

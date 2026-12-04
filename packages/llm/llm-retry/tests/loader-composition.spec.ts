@@ -3,17 +3,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import Loader from '@deepseek-ai/cordis-plugin-loader'
-import Include from '@deepseek-ai/cordis-plugin-include'
-import AgentRegistry from '@deepseek-ai/dsh-agent'
-import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import LlmRuntime, { createUserMessage, LlmAdapter, LlmError, resolveRetryPolicy  } from '@deepseek-ai/dsh-llm'
-import type { GenerateOptions, ResolvedRetryPolicy, StreamChunk } from '@deepseek-ai/dsh-llm'
-import SessionStore, { SessionId } from '@deepseek-ai/dsh-session'
-import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime from '@deepseek-ai/dsh-tools'
+import { Context } from '@aethroxis/cordis'
+import Loader from '@aethroxis/cordis-plugin-loader'
+import Include from '@aethroxis/cordis-plugin-include'
+import AgentRegistry from '@aethroxis/agent'
+import AgentLoop from '@aethroxis/agent-loop'
+import LlmRuntime, { createUserMessage, LlmAdapter, LlmError, resolveRetryPolicy  } from '@aethroxis/llm'
+import type { GenerateOptions, ResolvedRetryPolicy, StreamChunk } from '@aethroxis/llm'
+import SessionStore, { SessionId } from '@aethroxis/session'
+import SessionProjectionRegistry from '@aethroxis/session-projection'
+import SystemPrompt from '@aethroxis/system-prompt'
+import ToolRuntime from '@aethroxis/tools'
 import * as retry from '../src/index.ts'
 
 let root: string | undefined
@@ -59,14 +59,14 @@ async function loadYaml(lines: readonly string[]): Promise<Context> {
   await context.plugin(Loader)
   context.loader.builtins.include = Include
   const modules = new Map<string, unknown>([
-    ['@deepseek-ai/dsh-llm', LlmRuntime],
-    ['@deepseek-ai/dsh-session', SessionStore],
-    ['@deepseek-ai/dsh-session-projection', SessionProjectionRegistry],
-    ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
-    ['@deepseek-ai/dsh-tools', ToolRuntime],
-    ['@deepseek-ai/dsh-agent', AgentRegistry],
-    ['@deepseek-ai/dsh-llm-retry', retry],
-    ['@deepseek-ai/dsh-agent-loop', AgentLoop],
+    ['@aethroxis/llm', LlmRuntime],
+    ['@aethroxis/session', SessionStore],
+    ['@aethroxis/session-projection', SessionProjectionRegistry],
+    ['@aethroxis/system-prompt', SystemPrompt],
+    ['@aethroxis/tools', ToolRuntime],
+    ['@aethroxis/agent', AgentRegistry],
+    ['@aethroxis/llm-retry', retry],
+    ['@aethroxis/agent-loop', AgentLoop],
   ])
   context.loader.internal = {
     version: 'v2',
@@ -89,14 +89,14 @@ describe('real Loader composition', () => {
   // to trip the default 5s budget on cold caches.
   it('loads provider-supplied policy and records recovery through the shipping loop', { timeout: 60_000 }, async () => {
     const loaded = await loadYaml([
-      "- name: '@deepseek-ai/dsh-llm'",
-      "- name: '@deepseek-ai/dsh-session'",
-      "- name: '@deepseek-ai/dsh-session-projection'",
-      "- name: '@deepseek-ai/dsh-system-prompt'",
-      "- name: '@deepseek-ai/dsh-tools'",
-      "- name: '@deepseek-ai/dsh-agent'",
-      "- name: '@deepseek-ai/dsh-llm-retry'",
-      "- name: '@deepseek-ai/dsh-agent-loop'",
+      "- name: '@aethroxis/llm'",
+      "- name: '@aethroxis/session'",
+      "- name: '@aethroxis/session-projection'",
+      "- name: '@aethroxis/system-prompt'",
+      "- name: '@aethroxis/tools'",
+      "- name: '@aethroxis/agent'",
+      "- name: '@aethroxis/llm-retry'",
+      "- name: '@aethroxis/agent-loop'",
     ])
 
     const unloaded = [...loaded.loader.entries()]

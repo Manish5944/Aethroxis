@@ -1,6 +1,6 @@
 {
-  "name": "@deepseek-ai/dsh-client-modules",
-  "description": "Client module system, dual-face: node half composes the __DSH_BOOT__ entry graph (incremental dsh.client scan, bundle route, index tap, webPlugins service); browser half is the lazy-CJS module table the vendored cordis Loader consumes as its internal seam",
+  "name": "@aethroxis/client-modules",
+  "description": "Client module system, dual-face: node half composes the __AETHROXIS_BOOT__ entry graph (incremental dsh.client scan, bundle route, index tap, webPlugins service); browser half is the lazy-CJS module table the vendored cordis Loader consumes as its internal seam",
   "version": "0.2.1-rc.2",
   "publishConfig": {
     "access": "public"
@@ -26,7 +26,7 @@
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
-  "dsh": {
+  "aethroxis": {
     "client": {
       "platform": "web",
       "inject": [],
@@ -39,11 +39,11 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "@deepseek-ai/cordis-plugin-loader": "workspace:~",
-    "@deepseek-ai/dsh-host-webserver": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-package-manifest": "workspace:*",
-    "@deepseek-ai/dsh-client-store": "workspace:*"
+    "@aethroxis/cordis-plugin-loader": "workspace:~",
+    "@aethroxis/host-webserver": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/package-manifest": "workspace:*",
+    "@aethroxis/client-store": "workspace:*"
   },
   "files": [
     "locale/*.json",
@@ -52,6 +52,6 @@
     "lib/types/**/*.d.ts"
   ],
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/cordis": "workspace:~"
   }
 }

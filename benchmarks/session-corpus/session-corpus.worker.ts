@@ -4,27 +4,27 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { performance } from 'node:perf_hooks'
 import { scheduler } from 'node:timers/promises'
-import { Context } from '@deepseek-ai/cordis'
-import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import { agentPresetProjectionDefinition } from '@deepseek-ai/dsh-agent-preset-registry'
-import RemoteAccessService from '@deepseek-ai/dsh-api-remote-access'
-import SessionController from '@deepseek-ai/dsh-api-session-controller'
-import { currentSessionMessageProjections } from '@deepseek-ai/dsh-session-format-catalog/message-projections'
-import { Session, SessionLogOffset } from '@deepseek-ai/dsh-session'
-import type { SessionId } from '@deepseek-ai/dsh-session'
-import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
-import SessionProjectionCache, { checkpointRecord, projectionCacheDomainSpec } from '@deepseek-ai/dsh-session-projection-cache'
-import type { CheckpointRecord } from '@deepseek-ai/dsh-session-projection-cache'
-import SqliteSessionQueryEngine from '@deepseek-ai/dsh-session-query-sqlite'
-import * as SessionStatsPlugin from '@deepseek-ai/dsh-session-stats'
-import SessionTitleService from '@deepseek-ai/dsh-session-title'
-import * as SessionTurnOutlinePlugin from '@deepseek-ai/dsh-session-turn-outline'
-import Storage from '@deepseek-ai/dsh-storage'
-import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
-import type { KvTable } from '@deepseek-ai/dsh-storage-domain'
-import * as StorageJson from '@deepseek-ai/dsh-storage-json'
-import TokenMeter from '@deepseek-ai/dsh-token-meter'
+import { Context } from '@aethroxis/cordis'
+import AgentLoop from '@aethroxis/agent-loop'
+import { mountAgentLoopTestDependencies } from '@aethroxis/agent-loop-testkit'
+import { agentPresetProjectionDefinition } from '@aethroxis/agent-preset-registry'
+import RemoteAccessService from '@aethroxis/api-remote-access'
+import SessionController from '@aethroxis/api-session-controller'
+import { currentSessionMessageProjections } from '@aethroxis/session-format-catalog/message-projections'
+import { Session, SessionLogOffset } from '@aethroxis/session'
+import type { SessionId } from '@aethroxis/session'
+import * as JsonlSessionPersistence from '@aethroxis/session-persistence-jsonl'
+import SessionProjectionCache, { checkpointRecord, projectionCacheDomainSpec } from '@aethroxis/session-projection-cache'
+import type { CheckpointRecord } from '@aethroxis/session-projection-cache'
+import SqliteSessionQueryEngine from '@aethroxis/session-query-sqlite'
+import * as SessionStatsPlugin from '@aethroxis/session-stats'
+import SessionTitleService from '@aethroxis/session-title'
+import * as SessionTurnOutlinePlugin from '@aethroxis/session-turn-outline'
+import Storage from '@aethroxis/storage'
+import * as StorageDomain from '@aethroxis/storage-domain'
+import type { KvTable } from '@aethroxis/storage-domain'
+import * as StorageJson from '@aethroxis/storage-json'
+import TokenMeter from '@aethroxis/token-meter'
 import { assertBuiltBenchmarkRuntime } from '../support/built-worker.ts'
 import { serializeRecord } from '../../packages/storage/storage-json/src/format.ts'
 import { ANCHOR_COUNT } from './corpus-shape.ts'
@@ -359,10 +359,10 @@ async function measureFork(root: string, ranks: readonly number[]): Promise<Fork
 }
 
 assertBuiltBenchmarkRuntime(import.meta.url, Object.fromEntries([
-  '@deepseek-ai/dsh-api-session-controller',
-  '@deepseek-ai/dsh-session-persistence-jsonl',
-  '@deepseek-ai/dsh-session-query-sqlite',
-  '@deepseek-ai/dsh-session-projection-cache',
+  '@aethroxis/api-session-controller',
+  '@aethroxis/session-persistence-jsonl',
+  '@aethroxis/session-query-sqlite',
+  '@aethroxis/session-projection-cache',
 ].map(name => [name, import.meta.resolve(name)])))
 
 const USAGE = 'usage: session-corpus.worker.js <root> <anchors anchors...|seed name count|list count|search|fork ranks...>'

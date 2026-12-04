@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import {
   IconCloseFillRegular, IconSearchOutlineRegular, ShortcutKeys, Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@aethroxis/client-ui-primitives'
 import type { SearchBarProps } from '../contract/slots.ts'
 import { OmniSearchModal } from '../search/OmniSearchModal.tsx'
 import css from './WorkspaceBrowser.module.css'

@@ -1,8 +1,8 @@
 /** Load xterm only after a terminal body or screen is mounted. */
 import { lazy, Suspense, type ReactNode } from 'react'
 import type { TerminalBodyProps } from './terminal.tsx'
-import type { TerminalView, TerminalViewState } from '@deepseek-ai/dsh-api-terminal-controller/client'
-import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
+import type { TerminalView, TerminalViewState } from '@aethroxis/api-terminal-controller/client'
+import type { ThemeSnapshot } from '@aethroxis/client-ui-theme/client'
 
 const loadTerminal = () => import('./terminal.tsx')
 const LoadedTerminalBody = lazy(async () => ({ default: (await loadTerminal()).TerminalBody }))

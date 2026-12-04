@@ -1,5 +1,5 @@
-import { SessionFormatError, isSessionFormatJsonObject } from '@deepseek-ai/dsh-session-format'
-import type { SessionFormatJsonValue } from '@deepseek-ai/dsh-session-format'
+import { SessionFormatError, isSessionFormatJsonObject } from '@aethroxis/session-format'
+import type { SessionFormatJsonValue } from '@aethroxis/session-format'
 
 /**
  * Require one plain JSON object.

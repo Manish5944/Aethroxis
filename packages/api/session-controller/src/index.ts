@@ -2,21 +2,21 @@
 
 import { hostname } from 'node:os'
 import { resolve } from 'node:path'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import type {} from '@deepseek-ai/dsh-fs'
-import { Context } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
-import { errorChain, ReasoningEffortId, type MessageSource } from '@deepseek-ai/dsh-llm'
-import type {} from '@deepseek-ai/dsh-client-file-upload'
-import { canOpenNativePath, nativeFileManager, nativeFileApplications, openNativeFileApplication, openNativeAssociatedPath, revealNativePath } from '@deepseek-ai/dsh-native-command'
-import type { SessionId } from '@deepseek-ai/dsh-session'
-import type { SessionInspection } from '@deepseek-ai/dsh-session-persistence'
-import type {} from '@deepseek-ai/dsh-session-projection-cache'
-import { SessionQueryError, type SessionObservation } from '@deepseek-ai/dsh-session-query'
-import { Remote, RemoteError, TypertRemoteService, principalOf } from '@deepseek-ai/dsh-typert-protocol'
-import { canonicalClientTimeZone } from '@deepseek-ai/dsh-util-time'
-import { assertNever } from '@deepseek-ai/dsh-util-values'
-import type {} from '@deepseek-ai/dsh-api-remote-access'
+import type { Agent } from '@aethroxis/agent'
+import type {} from '@aethroxis/fs'
+import { Context } from '@aethroxis/cordis'
+import z from '@aethroxis/schemastery'
+import { errorChain, ReasoningEffortId, type MessageSource } from '@aethroxis/llm'
+import type {} from '@aethroxis/client-file-upload'
+import { canOpenNativePath, nativeFileManager, nativeFileApplications, openNativeFileApplication, openNativeAssociatedPath, revealNativePath } from '@aethroxis/native-command'
+import type { SessionId } from '@aethroxis/session'
+import type { SessionInspection } from '@aethroxis/session-persistence'
+import type {} from '@aethroxis/session-projection-cache'
+import { SessionQueryError, type SessionObservation } from '@aethroxis/session-query'
+import { Remote, RemoteError, TypertRemoteService, principalOf } from '@aethroxis/typert-protocol'
+import { canonicalClientTimeZone } from '@aethroxis/util-time'
+import { assertNever } from '@aethroxis/util-values'
+import type {} from '@aethroxis/api-remote-access'
 import {
   ApiSessionAgentController,
   inspectApiSession,
@@ -73,7 +73,7 @@ export { ApiSessionNotFound } from './agent.ts'
 export { SessionFileReferences } from './file-references.ts'
 export { SessionSkillCatalog } from './skill-catalog.ts'
 
-declare module '@deepseek-ai/cordis' {
+declare module '@aethroxis/cordis' {
   interface Context {
     /** Host Session business API and Remote namespace owner. */
     sessionController: SessionController

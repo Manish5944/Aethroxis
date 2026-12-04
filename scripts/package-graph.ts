@@ -8,11 +8,24 @@
 import { globSync, readFileSync } from 'node:fs'
 import { dirname, resolve, sep } from 'node:path'
 
-const SCOPE = '@deepseek-ai/dsh-'
+const SCOPE = '@aethroxis/'
+const NON_PACKAGE_SCOPED_DEPS = new Set([
+  '@aethroxis/cordis',
+  '@aethroxis/cosmokit',
+  '@aethroxis/schemastery',
+  '@aethroxis/node-addon-system',
+  '@aethroxis/cli',
+])
+
+function isHarnessPackageDep(dep: string): boolean {
+  if (!dep.startsWith(SCOPE)) return false
+  if (NON_PACKAGE_SCOPED_DEPS.has(dep)) return false
+  return !dep.startsWith('@aethroxis/cordis-') && !dep.startsWith('@aethroxis/node-addon-system-')
+}
 
 /** One harness package and its in-repo peer-dependency edges. */
 export interface PackageGraphNode {
-  /** Package name with the `@deepseek-ai/dsh-` prefix removed. */
+  /** Package name with the `@aethroxis/` prefix removed. */
   short: string
   /** Full npm package name. */
   name: string
@@ -43,7 +56,7 @@ export function collectPackageGraph(root: string, groupOrder: readonly string[],
     const [, group, leaf] = rel.split('/')
     if (group === undefined || leaf === undefined) throw new Error(`${gate}: unexpected package path ${rel}`)
     const deps = Object.keys(json.peerDependencies ?? {})
-      .filter(dep => dep.startsWith(SCOPE))
+      .filter(isHarnessPackageDep)
       .map(dep => dep.slice(SCOPE.length))
       .sort()
     packages.push({

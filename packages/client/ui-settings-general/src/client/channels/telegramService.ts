@@ -1,4 +1,4 @@
-import type { Context } from '@deepseek-ai/cordis'
+import type { Context } from '@aethroxis/cordis'
 
 /**
  * Real Telegram Bot service connected directly to Aethroxis:
@@ -140,8 +140,8 @@ class TelegramBotService {
   public getContext(): Context | null {
     if (this.clientContext) return this.clientContext
     if (typeof window !== 'undefined') {
-      const g = window as unknown as { __DSH_CLIENT_CONTEXT__?: Context }
-      if (g.__DSH_CLIENT_CONTEXT__) return g.__DSH_CLIENT_CONTEXT__
+      const g = window as unknown as { __AETHROXIS_CLIENT_CONTEXT__?: Context }
+      if (g.__AETHROXIS_CLIENT_CONTEXT__) return g.__AETHROXIS_CLIENT_CONTEXT__
     }
     return null
   }

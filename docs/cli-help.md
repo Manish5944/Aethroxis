@@ -23,19 +23,20 @@ Run `pnpm run gen-cli-help` to regenerate; run `pnpm run verify-cli-help` to che
 Invocations: `dsh --help`
 
 ```text
-Usage: dsh [--profile] <name> [options] [app-args...]
-       dsh plugin --profile <name> <pnpm-args...>
+Usage: aethroxis [--profile] <name> [options] [app-args...]
+       aethroxis plugin --profile <name> <pnpm-args...>
 
-dsh: boot a Aethroxis profile — an ordered stack of plugin-bundle patch
+aethroxis: boot an Aethroxis profile — an ordered stack of plugin-bundle patch
 layers under your own overrides.
 
 Arguments:
   args                           arguments for the booted profile's app (see:
-                                 dsh --profile <name> --help)
+                                 aethroxis --profile <name> --help)
 
 Options:
   -V, --version                  output the version number
-  --profile <name>               the profile under $DSH_HOME/profiles to boot
+  --profile <name>               the profile under $AETHROXIS_HOME/profiles to
+                                 boot
   --from-default-profile <name>  replace a custom profile with a fresh copy of a
                                  shipped profile template
   --patch <path>                 extra patch-list overlay applied after the
@@ -47,14 +48,14 @@ Options:
                                  or --patch overlays and exit
 
 Examples:
-  dsh web                                   boot the web profile (same as: dsh --profile web)
-  dsh rescue --from-default-profile web
+  aethroxis web                                   boot the web profile (same as: aethroxis --profile web)
+  aethroxis rescue --from-default-profile web
                                             recreate rescue from the shipped web template, then boot it
-  dsh headless "run the tests"              answer one task, print the result, and exit
-  dsh tui --patch ./extra.yml               boot a custom profile with one extra overlay
-  dsh tui --resume <session>                arguments after the launcher flags reach the app
-  dsh web --help                            the web app's own flags and help
-  dsh plugin --profile tui add <package>    install a plugin into the tui profile
+  aethroxis headless "run the tests"              answer one task, print the result, and exit
+  aethroxis tui --patch ./extra.yml               boot a custom profile with one extra overlay
+  aethroxis tui --resume <session>                arguments after the launcher flags reach the app
+  aethroxis web --help                            the web app's own flags and help
+  aethroxis plugin --profile tui add <package>    install a plugin into the tui profile
 
 ```
 
@@ -64,7 +65,7 @@ Examples:
 Invocations: `dsh plugin --help`
 
 ```text
-Usage: dsh plugin [options] [args...]
+Usage: aethroxis plugin [options] [args...]
 
 manage a profile's plugins by forwarding the remaining arguments to pnpm in the
 profile directory
@@ -180,8 +181,8 @@ Options:
   --port <port>                  listen port; pass 0 to let the OS pick a free
                                  one
   --public-url <url>             advertise this HTTP(S) root in the printed,
-                                 opened, runtime-context, and DSH_WEB_URL forms;
-                                 grants no trust
+                                 opened, runtime-context, and AETHROXIS_WEB_URL
+                                 forms; grants no trust
   --trusted-host <authority...>  extra authority the /api browser-trust fence
                                  accepts (host or host:port; repeatable)
   --tls-cert <file>              PEM server certificate chain; requires

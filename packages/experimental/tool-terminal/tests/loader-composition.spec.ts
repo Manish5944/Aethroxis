@@ -1,26 +1,26 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
-import { provideWorkingDirectoryFixture, unsupportedInbox } from '@deepseek-ai/dsh-agent-loop-testkit'
+import { provideWorkingDirectoryFixture, unsupportedInbox } from '@aethroxis/agent-loop-testkit'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import Loader from '@deepseek-ai/cordis-plugin-loader'
-import Include from '@deepseek-ai/cordis-plugin-include'
-import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { Session, SessionId } from '@deepseek-ai/dsh-session'
-import AgentRegistry from '@deepseek-ai/dsh-agent'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import SystemPrompt from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime from '@deepseek-ai/dsh-tools'
-import TerminalSessionService from '@deepseek-ai/dsh-terminal'
-import SandboxProvider from '@deepseek-ai/dsh-sandbox'
-import type { ConfinedArgv, SandboxPolicy } from '@deepseek-ai/dsh-sandbox'
-import SandboxPolicyService from '@deepseek-ai/dsh-sandbox-policy'
-import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import LocalSubprocessRuntime from '@deepseek-ai/dsh-subprocess-local'
-import * as TerminalLocal from '@deepseek-ai/dsh-terminal-bash'
-import * as ToolPty from '@deepseek-ai/dsh-tool-terminal'
+import { Context } from '@aethroxis/cordis'
+import Loader from '@aethroxis/cordis-plugin-loader'
+import Include from '@aethroxis/cordis-plugin-include'
+import { ToolCallId } from '@aethroxis/llm'
+import { Session, SessionId } from '@aethroxis/session'
+import AgentRegistry from '@aethroxis/agent'
+import type { Agent } from '@aethroxis/agent'
+import SystemPrompt from '@aethroxis/system-prompt'
+import ToolRuntime from '@aethroxis/tools'
+import TerminalSessionService from '@aethroxis/terminal'
+import SandboxProvider from '@aethroxis/sandbox'
+import type { ConfinedArgv, SandboxPolicy } from '@aethroxis/sandbox'
+import SandboxPolicyService from '@aethroxis/sandbox-policy'
+import SessionProjectionRegistry from '@aethroxis/session-projection'
+import LocalSubprocessRuntime from '@aethroxis/subprocess-local'
+import * as TerminalLocal from '@aethroxis/terminal-bash'
+import * as ToolPty from '@aethroxis/tool-terminal'
 
 let root: string | undefined
 let context: Context | undefined
@@ -66,18 +66,18 @@ suite('terminal real Loader composition through cordis.yml', () => {
     root = await mkdtemp(join(tmpdir(), 'dsh-pty-loader-'))
     const configPath = join(root, 'cordis.yml')
     await writeFile(configPath, [
-      "- name: '@deepseek-ai/dsh-agent'",
-      "- name: '@deepseek-ai/dsh-system-prompt'",
-      "- name: '@deepseek-ai/dsh-tools'",
-      "- name: '@deepseek-ai/dsh-terminal'",
-      "- name: '@deepseek-ai/dsh-test-sandbox'",
-      "- name: '@deepseek-ai/dsh-session-projection'",
-      "- name: '@deepseek-ai/dsh-sandbox-policy'",
+      "- name: '@aethroxis/agent'",
+      "- name: '@aethroxis/system-prompt'",
+      "- name: '@aethroxis/tools'",
+      "- name: '@aethroxis/terminal'",
+      "- name: '@aethroxis/test-sandbox'",
+      "- name: '@aethroxis/session-projection'",
+      "- name: '@aethroxis/sandbox-policy'",
       '  config:',
       '    mode: danger-full-access',
       `    workspaceRoot: ${JSON.stringify(root)}`,
-      "- name: '@deepseek-ai/dsh-subprocess-local'",
-      "- name: '@deepseek-ai/dsh-terminal-bash'",
+      "- name: '@aethroxis/subprocess-local'",
+      "- name: '@aethroxis/terminal-bash'",
       '  config:',
       '    pollIntervalMs: 10',
       '    exactProbeAfterMs: 20',
@@ -85,7 +85,7 @@ suite('terminal real Loader composition through cordis.yml', () => {
       '    handoffGraceMs: 250',
       '    timeoutMs: 2000',
       '    disposeGraceMs: 500',
-      "- name: '@deepseek-ai/dsh-tool-terminal'",
+      "- name: '@aethroxis/tool-terminal'",
       '',
     ].join('\n'))
 
@@ -96,16 +96,16 @@ suite('terminal real Loader composition through cordis.yml', () => {
     await context.plugin(Loader)
     context.loader.builtins.include = Include
     const modules = new Map<string, unknown>([
-      ['@deepseek-ai/dsh-agent', AgentRegistry],
-      ['@deepseek-ai/dsh-system-prompt', SystemPrompt],
-      ['@deepseek-ai/dsh-tools', ToolRuntime],
-      ['@deepseek-ai/dsh-terminal', TerminalSessionService],
-      ['@deepseek-ai/dsh-test-sandbox', PassthroughSandbox],
-      ['@deepseek-ai/dsh-session-projection', SessionProjectionRegistry],
-      ['@deepseek-ai/dsh-sandbox-policy', SandboxPolicyService],
-      ['@deepseek-ai/dsh-subprocess-local', LocalSubprocessRuntime],
-      ['@deepseek-ai/dsh-terminal-bash', TerminalLocal],
-      ['@deepseek-ai/dsh-tool-terminal', ToolPty],
+      ['@aethroxis/agent', AgentRegistry],
+      ['@aethroxis/system-prompt', SystemPrompt],
+      ['@aethroxis/tools', ToolRuntime],
+      ['@aethroxis/terminal', TerminalSessionService],
+      ['@aethroxis/test-sandbox', PassthroughSandbox],
+      ['@aethroxis/session-projection', SessionProjectionRegistry],
+      ['@aethroxis/sandbox-policy', SandboxPolicyService],
+      ['@aethroxis/subprocess-local', LocalSubprocessRuntime],
+      ['@aethroxis/terminal-bash', TerminalLocal],
+      ['@aethroxis/tool-terminal', ToolPty],
     ])
     context.loader.internal = {
       version: 'v2',

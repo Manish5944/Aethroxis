@@ -1,5 +1,5 @@
 /** Desktop gestures use live focus, modal state, and verified embedding ownership. */
-import { modalSelector } from '@deepseek-ai/dsh-client-ui-primitives'
+import { modalSelector } from '@aethroxis/client-ui-primitives'
 import type { DesktopKeyboardApi, ShortcutConfigSnapshot } from '../protocol.ts'
 import type { ShortcutRegistry } from './registry.ts'
 
@@ -27,8 +27,8 @@ export function installNativeKeyboard(window: Window, keyboard: DesktopKeyboardA
     const context = { target, region, modal: top?.dataset.shortcutModal ?? (top === undefined ? null : 'other') }
     if (input.kind === 'menu') {
       const bottomPanel = (window as unknown as {
-        __DSH_BOTTOM_PANEL__?: { toggle(cwd?: string): void; getSnapshot(): { isOpen: boolean } }
-      }).__DSH_BOTTOM_PANEL__
+        __AETHROXIS_BOTTOM_PANEL__?: { toggle(cwd?: string): void; getSnapshot(): { isOpen: boolean } }
+      }).__AETHROXIS_BOTTOM_PANEL__
       const beforeIsOpen = input.commandId === 'bottom.panel.toggle' ? bottomPanel?.getSnapshot().isOpen : undefined
       registry.invoke(input.commandId, context)
       if (input.commandId === 'bottom.panel.toggle' && bottomPanel !== undefined && bottomPanel.getSnapshot().isOpen === beforeIsOpen) {

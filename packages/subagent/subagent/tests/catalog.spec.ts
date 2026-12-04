@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { Context } from '@deepseek-ai/cordis'
-import SessionStore from '@deepseek-ai/dsh-session'
-import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import { Context } from '@aethroxis/cordis'
+import SessionStore from '@aethroxis/session'
+import SessionProjectionRegistry from '@aethroxis/session-projection'
 import {
   SessionLogOffset,
   SessionSeq,
   SESSION_FORMAT_VERSION,
   SessionId,
-} from '@deepseek-ai/dsh-session'
-import type { SessionEvent, SessionHeader } from '@deepseek-ai/dsh-session'
+} from '@aethroxis/session'
+import type { SessionEvent, SessionHeader } from '@aethroxis/session'
 import {
   establishExternalCatalogChild,
   subagentCatalogProjectionDefinition,

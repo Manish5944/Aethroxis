@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-storage",
+  "name": "@aethroxis/storage",
   "description": "Storage hub (ctx.storage): named backend registry plus mounted data-form facilities for the Aethroxis",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -29,9 +29,9 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/cordis": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/cordis": "workspace:~"
   }
 }

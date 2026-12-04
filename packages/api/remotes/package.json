@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-api-remotes",
+  "name": "@aethroxis/api-remotes",
   "description": "Remote BFF assembly for application-selected Host capabilities",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -30,10 +30,10 @@
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
-  "dsh": {
+  "aethroxis": {
     "client": {
       "inject": [
-        "@deepseek-ai/dsh-api-gateway"
+        "@aethroxis/api-gateway"
       ],
       "platform": "web",
       "immediately": true
@@ -52,52 +52,52 @@
     "lib/types/**/*.d.ts"
   ],
   "dependencies": {
-    "@deepseek-ai/dsh-deque": "workspace:*",
-    "@deepseek-ai/dsh-util-values": "workspace:*"
+    "@aethroxis/deque": "workspace:*",
+    "@aethroxis/util-values": "workspace:*"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-scope": "workspace:*"
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/scope": "workspace:*"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-agent": "workspace:*",
-    "@deepseek-ai/dsh-agent-preset-registry": "workspace:*",
-    "@deepseek-ai/dsh-api-gateway": "workspace:*",
-    "@deepseek-ai/dsh-api-job-controller": "workspace:*",
-    "@deepseek-ai/dsh-api-session-controller": "workspace:*",
-    "@deepseek-ai/dsh-api-settings-controller": "workspace:*",
-    "@deepseek-ai/dsh-api-workspace-controller": "workspace:*",
-    "@deepseek-ai/dsh-api-workspace-files": "workspace:*",
-    "@deepseek-ai/dsh-client-connection": "workspace:*",
-    "@deepseek-ai/dsh-client-file-upload": "workspace:*",
-    "@deepseek-ai/dsh-commands": "workspace:*",
-    "@deepseek-ai/dsh-cordis-host-runner": "workspace:*",
-    "@deepseek-ai/dsh-credentials": "workspace:*",
-    "@deepseek-ai/dsh-file-reference": "workspace:*",
-    "@deepseek-ai/dsh-goal": "workspace:*",
-    "@deepseek-ai/dsh-host-plugin-inventory": "workspace:*",
-    "@deepseek-ai/dsh-llm": "workspace:*",
-    "@deepseek-ai/dsh-message-feedback": "workspace:*",
-    "@deepseek-ai/dsh-permission-presets": "workspace:*",
-    "@deepseek-ai/dsh-schedule": "workspace:*",
-    "@deepseek-ai/dsh-scope": "workspace:*",
-    "@deepseek-ai/dsh-session": "workspace:*",
-    "@deepseek-ai/dsh-session-reference": "workspace:*",
-    "@deepseek-ai/dsh-settings": "workspace:*",
-    "@deepseek-ai/dsh-subagent": "workspace:*",
-    "@deepseek-ai/dsh-typert-protocol": "workspace:*",
-    "@deepseek-ai/dsh-user-approval": "workspace:*",
-    "@deepseek-ai/dsh-user-questions": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
+    "@aethroxis/agent": "workspace:*",
+    "@aethroxis/agent-preset-registry": "workspace:*",
+    "@aethroxis/api-gateway": "workspace:*",
+    "@aethroxis/api-job-controller": "workspace:*",
+    "@aethroxis/api-session-controller": "workspace:*",
+    "@aethroxis/api-settings-controller": "workspace:*",
+    "@aethroxis/api-workspace-controller": "workspace:*",
+    "@aethroxis/api-workspace-files": "workspace:*",
+    "@aethroxis/client-connection": "workspace:*",
+    "@aethroxis/client-file-upload": "workspace:*",
+    "@aethroxis/commands": "workspace:*",
+    "@aethroxis/cordis-host-runner": "workspace:*",
+    "@aethroxis/credentials": "workspace:*",
+    "@aethroxis/file-reference": "workspace:*",
+    "@aethroxis/goal": "workspace:*",
+    "@aethroxis/host-plugin-inventory": "workspace:*",
+    "@aethroxis/llm": "workspace:*",
+    "@aethroxis/message-feedback": "workspace:*",
+    "@aethroxis/permission-presets": "workspace:*",
+    "@aethroxis/schedule": "workspace:*",
+    "@aethroxis/scope": "workspace:*",
+    "@aethroxis/session": "workspace:*",
+    "@aethroxis/session-reference": "workspace:*",
+    "@aethroxis/settings": "workspace:*",
+    "@aethroxis/subagent": "workspace:*",
+    "@aethroxis/typert-protocol": "workspace:*",
+    "@aethroxis/user-approval": "workspace:*",
+    "@aethroxis/user-questions": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
     "zod": "4.4.3",
-    "@deepseek-ai/dsh-command-feedback": "workspace:*",
-    "@deepseek-ai/dsh-api-terminal-controller": "workspace:*",
-    "@deepseek-ai/dsh-plugin-manager": "workspace:*",
-    "@deepseek-ai/dsh-plugin-market": "workspace:*",
-    "@deepseek-ai/dsh-client-ui-plugin-manager": "workspace:*",
-    "@deepseek-ai/dsh-office-to-pdf": "workspace:*",
-    "@deepseek-ai/dsh-api-account-controller": "workspace:*",
-    "@deepseek-ai/dsh-deepseek-account": "workspace:*",
-    "@deepseek-ai/dsh-client-product-analytics": "workspace:*"
+    "@aethroxis/command-feedback": "workspace:*",
+    "@aethroxis/api-terminal-controller": "workspace:*",
+    "@aethroxis/plugin-manager": "workspace:*",
+    "@aethroxis/plugin-market": "workspace:*",
+    "@aethroxis/client-ui-plugin-manager": "workspace:*",
+    "@aethroxis/office-to-pdf": "workspace:*",
+    "@aethroxis/api-account-controller": "workspace:*",
+    "@aethroxis/deepseek-account": "workspace:*",
+    "@aethroxis/client-product-analytics": "workspace:*"
   }
 }

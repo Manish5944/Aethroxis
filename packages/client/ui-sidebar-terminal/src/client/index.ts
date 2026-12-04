@@ -1,16 +1,16 @@
 /** Register interactive terminal tabs and explicit process cleanup with the sidebar. */
-import type { ShortcutCommandId } from '@deepseek-ai/dsh-client-shortcuts/client'
-import type { Context } from '@deepseek-ai/cordis'
-import type { WebTerminalId } from '@deepseek-ai/dsh-api-terminal-controller/types'
-import type { SidebarRightTabParamsMap, TabId } from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type {} from '@deepseek-ai/dsh-api-terminal-controller/client'
-import type {} from '@deepseek-ai/dsh-client-ui-sidebar-right/client'
-import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
-import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type {} from '@deepseek-ai/dsh-client-ui-session/client'
-import type { ThemeSnapshot } from '@deepseek-ai/dsh-client-ui-theme/client'
-import { PluginArtworkTerminal } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { ShortcutCommandId } from '@aethroxis/client-shortcuts/client'
+import type { Context } from '@aethroxis/cordis'
+import type { WebTerminalId } from '@aethroxis/api-terminal-controller/types'
+import type { SidebarRightTabParamsMap, TabId } from '@aethroxis/client-ui-sidebar-right/client'
+import type { SessionId } from '@aethroxis/session/types'
+import type {} from '@aethroxis/api-terminal-controller/client'
+import type {} from '@aethroxis/client-ui-sidebar-right/client'
+import type {} from '@aethroxis/client-ui-renderer/client'
+import type {} from '@aethroxis/client-locale/client'
+import type {} from '@aethroxis/client-ui-session/client'
+import type { ThemeSnapshot } from '@aethroxis/client-ui-theme/client'
+import { PluginArtworkTerminal } from '@aethroxis/client-ui-primitives'
 import { TerminalGuide, type TerminalGuideInjected } from './TerminalGuide.tsx'
 import { LazyTerminalBody } from './LazyTerminalBody.tsx'
 import { TerminalTitle } from './TerminalTitle.tsx'
@@ -37,7 +37,7 @@ export const inject = ['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'w
  */
 export function apply(ctx: Context): void {
   if (typeof window !== 'undefined') {
-    (window as unknown as { __DSH_BOTTOM_PANEL__?: typeof bottomPanelStore }).__DSH_BOTTOM_PANEL__ = bottomPanelStore
+    (window as unknown as { __AETHROXIS_BOTTOM_PANEL__?: typeof bottomPanelStore }).__AETHROXIS_BOTTOM_PANEL__ = bottomPanelStore
   }
   ctx.effect(() => {
     const sync = (): void => { ctx.webTerminals.retainTabs(ctx.sidebarRight.openTabs.getSnapshot().filter(tab => tab.kind === 'terminal')) }
@@ -58,7 +58,7 @@ export function apply(ctx: Context): void {
       params !== undefined && 'shellPath' in params ? params.shellPath : undefined)
   }
   const namespace = 'sidebarTerminal'
-  const id = '@deepseek-ai/dsh-client-ui-sidebar-terminal'
+  const id = '@aethroxis/client-ui-sidebar-terminal'
   const t = ctx.locale.bind(namespace)
   /** Session catalog, read lazily: the Session Controller provides it after this entry activates. */
   const sessions = () => ctx.get('sessions')?.list.getSnapshot()

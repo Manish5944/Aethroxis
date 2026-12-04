@@ -44,7 +44,7 @@ function packedRelease(versions: readonly string[]): { directory: string; packag
   const directory = mkdtempSync(join(tmpdir(), 'dsh-publish-channel-'))
   onTestFinished(() => { rmSync(directory, { recursive: true, force: true }) })
   const packages = versions.map((version, index) => {
-    const name = `@deepseek-ai/release-fixture-${String(index)}`
+    const name = `@aethroxis/release-fixture-${String(index)}`
     const path = join(directory, `${String(index)}.tgz`)
     const bytes = Buffer.from(`${name}@${version}\n`)
     writeFileSync(path, bytes)
@@ -111,10 +111,10 @@ describe('release publication channels', () => {
   it.each([
     ['vendor', '1.0.6', undefined],
     ['vendor', '1.0.6-alpha.1', 'next'],
-    ['dsh', '0.2.1', undefined],
-    ['dsh', '0.2.1-alpha.1', 'alpha'],
-    ['dsh', '0.2.1-canary.1', 'canary'],
-    ['dsh', '0.2.1-rc.1', 'next'],
+    ['aethroxis', '0.2.1', undefined],
+    ['aethroxis', '0.2.1-alpha.1', 'alpha'],
+    ['aethroxis', '0.2.1-canary.1', 'canary'],
+    ['aethroxis', '0.2.1-rc.1', 'next'],
   ] as const)('uses the default %s channel for %s when no override is supplied', async (family, version, tag) => {
     const fixture = packedRelease([version])
     const [entry] = fixture.packages
@@ -154,7 +154,7 @@ describe('release publication channels', () => {
     const fixture = packedRelease(['0.2.1-alpha.1'])
     registry()
 
-    await publishRelease('dsh', fixture.directory, CHANNEL)
+    await publishRelease('aethroxis', fixture.directory, CHANNEL)
 
     expect(attemptEchoed).toHaveBeenCalledExactlyOnceWith('npm', ['publish', fixture.packages[0]!.path, '--tag', CHANNEL])
   })

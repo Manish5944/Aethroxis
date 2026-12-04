@@ -1,12 +1,12 @@
 /**
  * Shared path resolution and regular-file validation for model-facing read tools.
- * @module @deepseek-ai/dsh-tool-fs/src/read-target
+ * @module @aethroxis/tool-fs/src/read-target
  */
 
-import type { Context } from '@deepseek-ai/cordis'
-import { FsError } from '@deepseek-ai/dsh-fs'
-import type { FsInfo, FsTarget } from '@deepseek-ai/dsh-fs'
-import type { ToolExecution } from '@deepseek-ai/dsh-tools'
+import type { Context } from '@aethroxis/cordis'
+import { FsError } from '@aethroxis/fs'
+import type { FsInfo, FsTarget } from '@aethroxis/fs'
+import type { ToolExecution } from '@aethroxis/tools'
 import { sessionResolveOptions } from './session-cwd.ts'
 
 /**

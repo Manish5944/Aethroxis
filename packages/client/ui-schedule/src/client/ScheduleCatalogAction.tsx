@@ -7,10 +7,10 @@ import {
   IconTrashOutlineRegular,
   useAnchoredPosition,
   useDismissOnOutsidePointer,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
-import type { ScheduleId } from '@deepseek-ai/dsh-schedule/client'
+} from '@aethroxis/client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime } from '@aethroxis/client-ui-slots'
+import type {} from '@aethroxis/client-ui-conversation/client'
+import type { ScheduleId } from '@aethroxis/schedule/client'
 import type { CatalogInjected } from './catalog-source.ts'
 import { NS } from './locales.ts'
 import {

@@ -5,14 +5,14 @@
  * patch overlays to apply, and the config dumps — and hands **everything after
  * its own flags** to the booted tree verbatim, where injected app plugins parse
  * their own flag families and print their own `--help` (see
- * `@deepseek-ai/dsh-cmdline`). Launcher flags therefore come first: the first
+ * `@aethroxis/cmdline`). Launcher flags therefore come first: the first
  * token this parser does not recognize starts the inner arguments, so
  * `dsh --profile tui --resume abc` boots the tui profile with `--resume abc`,
  * and `dsh --profile web -h` prints the web app's help, not this one's.
  *
  * `dsh <name>` abbreviates `dsh --profile <name>`; `plugin` manages a profile's
  * plugin dependencies by forwarding to pnpm.
- * @module @deepseek-ai/dsh/args
+ * @module @aethroxis/cli/args
  */
 
 import { Command, CommanderError, InvalidArgumentError } from 'commander'
@@ -149,15 +149,15 @@ export function parseDshArgs(argv: readonly string[], version: string, manageDes
   const first = argv[0]
   let resolved: DshInvocation | undefined
   const scriptName = process.argv[1]?.toLowerCase() ?? ''
-  const isExplicitDsh = Boolean(process.env.VITEST) ||
-    process.env.DSH_COMMAND_NAME === 'dsh' ||
+  const isExplicitDsh =
+    process.env.AETHROXIS_COMMAND_NAME === 'dsh' ||
     process.env.npm_lifecycle_event === 'dsh' ||
     scriptName.endsWith('\\dsh') ||
     scriptName.endsWith('/dsh') ||
     scriptName.endsWith('\\dsh.js') ||
     scriptName.endsWith('/dsh.js')
-  const commandName = process.env.DSH_COMMAND_NAME ?? (isExplicitDsh ? 'dsh' : 'aethroxis')
-  process.env.DSH_COMMAND_NAME = commandName
+  const commandName = process.env.AETHROXIS_COMMAND_NAME ?? (isExplicitDsh ? 'dsh' : 'aethroxis')
+  process.env.AETHROXIS_COMMAND_NAME = commandName
   const description = commandName === 'dsh'
     ? 'dsh: boot a Aethroxis profile — an ordered stack of plugin-bundle patch layers under your own overrides.'
     : 'aethroxis: boot an Aethroxis profile — an ordered stack of plugin-bundle patch layers under your own overrides.'
@@ -181,7 +181,7 @@ export function parseDshArgs(argv: readonly string[], version: string, manageDes
     .passThroughOptions()
     .enablePositionalOptions()
     .argument('[args...]', `arguments for the booted profile's app (see: ${commandName} --profile <name> --help)`)
-    .option('--profile <name>', 'the profile under $DSH_HOME/profiles to boot', selectProfile)
+    .option('--profile <name>', 'the profile under $AETHROXIS_HOME/profiles to boot', selectProfile)
     .option('--from-default-profile <name>', 'replace a custom profile with a fresh copy of a shipped profile template')
     .option('--patch <path>', 'extra patch-list overlay applied after the profile layer (repeatable)', collect)
     .option('--dump-config', 'print the composed profile tree and exit')

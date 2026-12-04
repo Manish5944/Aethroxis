@@ -73,7 +73,7 @@ export const zh = {
   mcpDeleteServer: '移除服务',
   delete: '删除',
   mcpConfirmDelete: '确定移除 MCP 服务 "{name}" 吗？',
-  mcpConfigSnippetHint: '此配置遵循 @deepseek-ai/dsh-mcp-client 规范，可直接应用或复制到 cordis.yml。',
+  mcpConfigSnippetHint: '此配置遵循 @aethroxis/mcp-client 规范，可直接应用或复制到 cordis.yml。',
 
   restartNotice: '请重启 DSH 使更改生效。{reason}',
   restartReasonNoHmr: '这个 profile 只在启动时应用更改。',
@@ -406,7 +406,7 @@ export const en = {
   mcpDeleteServer: 'Remove Server',
   delete: 'Delete',
   mcpConfirmDelete: 'Are you sure you want to remove MCP server "{name}"?',
-  mcpConfigSnippetHint: 'This configuration follows @deepseek-ai/dsh-mcp-client specifications.',
+  mcpConfigSnippetHint: 'This configuration follows @aethroxis/mcp-client specifications.',
   restartNotice: 'Restart DSH to apply the change. {reason}',
   restartReasonNoHmr: 'This profile applies changes only at startup.',
   restartReasonPackageMoved: 'An installed package now resolves to another directory, or the change replaces a package the DSH installation provides. Uninstall a package before installing it from another location.',

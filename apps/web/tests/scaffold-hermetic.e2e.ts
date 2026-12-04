@@ -2,9 +2,9 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
-import type {} from '@deepseek-ai/dsh-skill'
-import { SessionId } from '@deepseek-ai/dsh-session'
-import type {} from '@deepseek-ai/dsh-agent-preset-registry'
+import type {} from '@aethroxis/skill'
+import { SessionId } from '@aethroxis/session'
+import type {} from '@aethroxis/agent-preset-registry'
 import { launchWebScaffold, type WebScaffold } from './scaffold.ts'
 
 async function writeSkill(root: string, name: string): Promise<void> {
@@ -30,12 +30,12 @@ it('isolates replay skill discovery from every ambient host root', async () => {
     writeSkill(bundled, 'ambient-bundled'),
   ])
 
-  const originalDshHome = process.env.DSH_HOME
-  const originalAgentsHome = process.env.DSH_AGENTS_HOME
-  const originalBundled = process.env.DSH_BUNDLED_SKILL_DIR
-  process.env.DSH_HOME = dshHome
-  process.env.DSH_AGENTS_HOME = agentsHome
-  process.env.DSH_BUNDLED_SKILL_DIR = bundled
+  const originalDshHome = process.env.AETHROXIS_HOME
+  const originalAgentsHome = process.env.AETHROXIS_AGENTS_HOME
+  const originalBundled = process.env.AETHROXIS_BUNDLED_SKILL_DIR
+  process.env.AETHROXIS_HOME = dshHome
+  process.env.AETHROXIS_AGENTS_HOME = agentsHome
+  process.env.AETHROXIS_BUNDLED_SKILL_DIR = bundled
   let scaffold: WebScaffold | undefined
   try {
     scaffold = await launchWebScaffold()
@@ -62,12 +62,12 @@ it('isolates replay skill discovery from every ambient host root', async () => {
     try {
       await scaffold?.close()
     } finally {
-      if (originalDshHome === undefined) delete process.env.DSH_HOME
-      else process.env.DSH_HOME = originalDshHome
-      if (originalAgentsHome === undefined) delete process.env.DSH_AGENTS_HOME
-      else process.env.DSH_AGENTS_HOME = originalAgentsHome
-      if (originalBundled === undefined) delete process.env.DSH_BUNDLED_SKILL_DIR
-      else process.env.DSH_BUNDLED_SKILL_DIR = originalBundled
+      if (originalDshHome === undefined) delete process.env.AETHROXIS_HOME
+      else process.env.AETHROXIS_HOME = originalDshHome
+      if (originalAgentsHome === undefined) delete process.env.AETHROXIS_AGENTS_HOME
+      else process.env.AETHROXIS_AGENTS_HOME = originalAgentsHome
+      if (originalBundled === undefined) delete process.env.AETHROXIS_BUNDLED_SKILL_DIR
+      else process.env.AETHROXIS_BUNDLED_SKILL_DIR = originalBundled
       await rm(ambient, { recursive: true, force: true })
     }
   }

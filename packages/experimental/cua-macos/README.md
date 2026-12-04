@@ -3,7 +3,7 @@ description: "Inspect and operate native macOS applications through scoped app a
 kind: "package-reference"
 ---
 
-# @deepseek-ai/dsh-experimental-cua-macos
+# @aethroxis/experimental-cua-macos
 
 English | [中文](README.zh.md)
 
@@ -30,7 +30,7 @@ Enable this experimental provider through explicit source composition on macOS 1
 ```sh
 swift build --package-path packages/experimental/cua-macos/native --configuration release
 cua_native_root="$PWD/packages/experimental/cua-macos/native"
-export DSH_CUA_HELPER="$cua_native_root/.build/release/dsh-cua-native"
+export AETHROXIS_CUA_HELPER="$cua_native_root/.build/release/dsh-cua-native"
 pnpm dsh headless --patch packages/experimental/cua-macos/examples/macos.cordis.yml --dump-config
 ```
 
@@ -78,7 +78,7 @@ Native preparation serializes compiler checks and publication with the shared fi
 To run through persistent PTC, add `--patch packages/experimental/cua-macos/examples/persistent-ptc.cordis.yml` after the macOS overlay. This provider keeps variables for the live Agent and applies the selected file sandbox policy. The caller imports the bridge and supplies the current authorized `tools.cua` binding. Persistent PTC receives an installation-owned bridge file URL in its CUA instructions, so the project does not need to install this package. The example below is for an external host that resolves the package from its own installation and supplies `tools`; the package does not install a global object or keep variables alive:
 
 ```javascript
-import { connectCua } from '@deepseek-ai/dsh-cua/bridge'
+import { connectCua } from '@aethroxis/cua/bridge'
 const cua = connectCua(() => tools.cua, text => console.log(text))
 const app = await cua.getApp("com.apple.TextEdit")
 void await app.getScreenshot()

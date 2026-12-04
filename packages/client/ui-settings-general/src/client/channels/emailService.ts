@@ -101,14 +101,14 @@ class EmailChannelService {
   } | undefined {
     if (typeof window === 'undefined') return undefined
     return (window as Window & {
-      __DSH_EMAIL__?: {
+      __AETHROXIS_EMAIL__?: {
         poll?: (credentials: Record<string, string>, lastUid: number | null) => Promise<{ messages?: InboundEmailRecord[] } | null>
         send?: (
           credentials: Record<string, string>,
           payload: { to: string; subject: string; body: string; inReplyTo?: string; references?: string },
         ) => Promise<void>
       }
-    }).__DSH_EMAIL__
+    }).__AETHROXIS_EMAIL__
   }
 
   private async checkMailbox(credentials: Record<string, string>): Promise<void> {

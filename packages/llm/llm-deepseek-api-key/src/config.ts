@@ -1,10 +1,10 @@
 /** API-key configuration resolved together with one Messages endpoint generation. */
-import type { Volatile } from '@deepseek-ai/cordis'
-import z from '@deepseek-ai/schemastery'
-import { credentialRef, type CredentialRef } from '@deepseek-ai/dsh-credentials'
-import type { LaunchEnvironmentSnapshot } from '@deepseek-ai/dsh-launch-environment'
-import { deepSeekConfigFields, type Config as ProtocolConfig, plainOptions as protocolOptions, resolveAdapterOptions as resolveProtocolOptions } from '@deepseek-ai/dsh-llm-deepseek'
-import type { Options as ProtocolOptions, DeepSeekConnectionOptions } from '@deepseek-ai/dsh-llm-deepseek'
+import type { Volatile } from '@aethroxis/cordis'
+import z from '@aethroxis/schemastery'
+import { credentialRef, type CredentialRef } from '@aethroxis/credentials'
+import type { LaunchEnvironmentSnapshot } from '@aethroxis/launch-environment'
+import { deepSeekConfigFields, type Config as ProtocolConfig, plainOptions as protocolOptions, resolveAdapterOptions as resolveProtocolOptions } from '@aethroxis/llm-deepseek'
+import type { Options as ProtocolOptions, DeepSeekConnectionOptions } from '@aethroxis/llm-deepseek'
 
 /** Messages configuration with a per-request API-key reference. */
 export interface Config extends ProtocolConfig {

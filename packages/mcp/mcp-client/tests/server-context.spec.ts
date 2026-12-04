@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import SystemPrompt, { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
-import ToolRuntime from '@deepseek-ai/dsh-tools'
-import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import McpResources from '@deepseek-ai/dsh-mcp-resources'
-import { createScope } from '@deepseek-ai/dsh-scope'
+import { Context } from '@aethroxis/cordis'
+import SystemPrompt, { renderPrompt } from '@aethroxis/system-prompt'
+import ToolRuntime from '@aethroxis/tools'
+import { ToolCallId } from '@aethroxis/llm'
+import McpResources from '@aethroxis/mcp-resources'
+import { createScope } from '@aethroxis/scope'
 import { registerServerContext } from '../src/server-context.ts'
 
 const roots: Context[] = []

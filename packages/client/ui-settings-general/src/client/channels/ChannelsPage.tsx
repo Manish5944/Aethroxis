@@ -1,6 +1,6 @@
 import { useMemo, useState, useSyncExternalStore, type ReactElement } from 'react'
 import clsx from 'clsx'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@aethroxis/client-ui-slots'
 import type { ChannelDefinition, ChannelId, ChannelStatus } from './types.ts'
 import { CHANNEL_DEFINITIONS } from './definitions.ts'
 import { channelStore } from './channelStore.ts'

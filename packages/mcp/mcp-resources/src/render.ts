@@ -1,11 +1,11 @@
 /**
  * Resource-result projection keeps binary payloads out of model history.
  *
- * @module @deepseek-ai/dsh-mcp-resources
+ * @module @aethroxis/mcp-resources
  */
 
-import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import type { JsonValue } from '@deepseek-ai/dsh-util-values'
+import type { ContentBlock } from '@aethroxis/llm'
+import type { JsonValue } from '@aethroxis/util-values'
 
 /**
  * Render resource JSON while retaining raw binary data only for programmatic callers.

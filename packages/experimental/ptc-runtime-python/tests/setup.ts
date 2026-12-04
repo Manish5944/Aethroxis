@@ -1,9 +1,9 @@
-import { Context } from '@deepseek-ai/cordis'
-import Sandbox from '@deepseek-ai/dsh-sandbox-local'
-import SandboxPolicy from '@deepseek-ai/dsh-sandbox-policy'
-import SessionProjections from '@deepseek-ai/dsh-session-projection'
+import { Context } from '@aethroxis/cordis'
+import Sandbox from '@aethroxis/sandbox-local'
+import SandboxPolicy from '@aethroxis/sandbox-policy'
+import SessionProjections from '@aethroxis/session-projection'
 import { onTestFinished } from 'vitest'
-import type { SandboxMode } from '@deepseek-ai/dsh-sandbox'
+import type { SandboxMode } from '@aethroxis/sandbox'
 
 /** Mount the Python runtime's policy and confinement providers with owned teardown. */
 export async function createRuntimeContext(policy: { mode?: SandboxMode; workspaceRoot?: string } = {}): Promise<Context> {

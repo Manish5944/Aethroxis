@@ -1,6 +1,6 @@
 /** Origin-scoped boot, native directory selection, host paths of picked files, and update presentation with native confirmation actions. */
 
-import type { DesktopShortcutInput, ShortcutConfigSnapshot, ShortcutSaveResult } from '@deepseek-ai/dsh-client-shortcuts/protocol'
+import type { DesktopShortcutInput, ShortcutConfigSnapshot, ShortcutSaveResult } from '@aethroxis/client-shortcuts/protocol'
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { DESKTOP_IPC, SCHEME, type DshDesktopProductApi, type DesktopUpdatePresentation } from './ipc.ts'
 import { PLATFORM_IPC } from './platform-ipc.ts'
@@ -73,7 +73,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
   })
   syncWindowsAppearance()
   if (process.platform === 'win32') installMandatoryUpdateOverlay()
-  contextBridge.exposeInMainWorld('__DSH_DIRECTORY_PICKER__', {
+  contextBridge.exposeInMainWorld('__AETHROXIS_DIRECTORY_PICKER__', {
     pick: () => ipcRenderer.invoke(DESKTOP_IPC.directoryPick) as Promise<string | null>,
     list: (path?: string) => ipcRenderer.invoke(DESKTOP_IPC.directoryList, path) as Promise<{
       path: string
@@ -82,7 +82,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
     }>,
     home: () => ipcRenderer.invoke(DESKTOP_IPC.directoryHome) as Promise<string>,
   })
-  contextBridge.exposeInMainWorld('__DSH_EMAIL__', {
+  contextBridge.exposeInMainWorld('__AETHROXIS_EMAIL__', {
     verify: (creds: Record<string, string>) => ipcRenderer.invoke(DESKTOP_IPC.emailVerify, creds),
     poll: (creds: Record<string, string>, lastSeenUid?: number) => ipcRenderer.invoke(DESKTOP_IPC.emailPoll, creds, lastSeenUid),
     send: (
@@ -90,7 +90,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
       message: { to: string; subject: string; body: string; inReplyTo?: string; references?: string },
     ) => ipcRenderer.invoke(DESKTOP_IPC.emailSend, creds, message),
   })
-  contextBridge.exposeInMainWorld('__DSH_WHATSAPP__', {
+  contextBridge.exposeInMainWorld('__AETHROXIS_WHATSAPP__', {
     startPairing: (allowedUsers?: string) => ipcRenderer.invoke(DESKTOP_IPC.whatsappStart, allowedUsers),
     getStatus: () => ipcRenderer.invoke(DESKTOP_IPC.whatsappStatus),
     restartPairing: (pairingId?: string) => ipcRenderer.invoke(DESKTOP_IPC.whatsappRestartPairing, pairingId),
@@ -103,7 +103,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
     renderQr: (value: string, pairingCode?: string) =>
       ipcRenderer.invoke(DESKTOP_IPC.whatsappRenderQr, value, pairingCode),
   })
-  contextBridge.exposeInMainWorld('__DSH_INSTRUCTIONS__', {
+  contextBridge.exposeInMainWorld('__AETHROXIS_INSTRUCTIONS__', {
     read: () => ipcRenderer.invoke(DESKTOP_IPC.instructionsRead) as Promise<string>,
     write: (content: string) => ipcRenderer.invoke(DESKTOP_IPC.instructionsWrite, content) as Promise<{
       success: boolean
@@ -118,7 +118,7 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
   // The composer cites dropped, picked, and pasted files and folders that
   // have a real path as `@path` references instead of uploading them; a
   // File without one (pasted bytes) answers '' and uploads as before.
-  contextBridge.exposeInMainWorld('__DSH_HOST_PATHS__', {
+  contextBridge.exposeInMainWorld('__AETHROXIS_HOST_PATHS__', {
     pathFor: (file: File) => webUtils.getPathForFile(file),
   })
   contextBridge.exposeInMainWorld('dshDesktopBoot', {
@@ -139,7 +139,7 @@ syncNativeTheme()
 contextBridge.exposeInMainWorld('dshDesktop', location.protocol === `${SCHEME}:` && location.hostname === 'app' && process.isMainFrame ? createProductApi() : { protocolVersion: 1 })
 
 if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
-  contextBridge.exposeInMainWorld('__DSH_LOCALE__', {
+  contextBridge.exposeInMainWorld('__AETHROXIS_LOCALE__', {
     read: () => ipcRenderer.invoke(DESKTOP_IPC.localeBootstrap),
     onChange: (locale: string) => { ipcRenderer.send(DESKTOP_IPC.localeChanged, locale) },
   })

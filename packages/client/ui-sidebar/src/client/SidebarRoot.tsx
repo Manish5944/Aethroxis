@@ -20,9 +20,9 @@ import { useEffect, useRef, useState } from 'react'
 import clsx from 'clsx'
 import {
   IconNewChatOutlineRegular, IconPanelLeftOutlineRegular, isDarwinDesktop, ShortcutKeys, Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { MainPanelId } from '@deepseek-ai/dsh-client-ui-layout/client'
+} from '@aethroxis/client-ui-primitives'
+import type { InjectFace, PropsRenderSlots, PropsRuntime } from '@aethroxis/client-ui-slots'
+import type { MainPanelId } from '@aethroxis/client-ui-layout/client'
 import type {
   SidebarPanelMetadata, SidebarRootComponentProps, SidebarRootInjected, SidebarSectionOwnerProps,
 } from './contract/slots.ts'

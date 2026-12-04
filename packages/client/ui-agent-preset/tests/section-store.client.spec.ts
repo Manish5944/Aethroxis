@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AgentPresetSectionController } from '../src/client/section-store.ts'
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { ConfigFormSnapshot } from '@deepseek-ai/dsh-client-ui-settings/client'
-import type { AgentPresetRow } from '@deepseek-ai/dsh-agent-preset-registry/types'
+import { createSnapshotStore } from '@aethroxis/client-store'
+import type { ConfigFormSnapshot } from '@aethroxis/client-ui-settings/client'
+import type { AgentPresetRow } from '@aethroxis/agent-preset-registry/types'
 import { en } from '../src/client/locales.ts'
 
 function fixture() {

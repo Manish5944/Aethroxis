@@ -1,6 +1,6 @@
 /**
  * WhatsApp Channel Service modeled on n8n-io/nod's WhatsApp integration.
- * - Supports Linked Device (Baileys QR pairing via Desktop IPC bridge `window.__DSH_WHATSAPP__`).
+ * - Supports Linked Device (Baileys QR pairing via Desktop IPC bridge `window.__AETHROXIS_WHATSAPP__`).
  * - Supports Meta WhatsApp Cloud API verification & outbound messaging via Graph API v21.0.
  * - Routes incoming WhatsApp messages through `channelSessionBridge` into Aethroxis sessions
  *   titled "whatsapp · <sender>" and delivers assistant replies back to WhatsApp.
@@ -53,13 +53,13 @@ export interface DesktopWhatsAppBridge {
 
 declare global {
   interface Window {
-    __DSH_WHATSAPP__?: DesktopWhatsAppBridge | undefined
+    __AETHROXIS_WHATSAPP__?: DesktopWhatsAppBridge | undefined
   }
 }
 
 export function getDesktopWhatsAppBridge(): DesktopWhatsAppBridge | undefined {
   if (typeof window === 'undefined') return undefined
-  return window.__DSH_WHATSAPP__
+  return window.__AETHROXIS_WHATSAPP__
 }
 
 export async function verifyWhatsAppCloudCredentials(

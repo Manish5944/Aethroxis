@@ -17,10 +17,10 @@ import {
   IconLightOutlineMedium,
   IconChevronDownOutlineRegular,
   IconCloseOutlineRegular,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { DirectoryListing } from '@deepseek-ai/dsh-host-directory-picker/types'
+} from '@aethroxis/client-ui-primitives'
+import type { SessionListState } from '@aethroxis/api-session-controller/client'
+import type { SessionId } from '@aethroxis/session/types'
+import type { DirectoryListing } from '@aethroxis/host-directory-picker/types'
 import css from './OmniSearchModal.module.css'
 
 export type OmniTab = 'all' | 'actions' | 'chats' | 'files' | 'text'
@@ -97,8 +97,8 @@ interface DesktopDirectoryPickerBridge {
 }
 
 function getDesktopPicker(): DesktopDirectoryPickerBridge | undefined {
-  const globalAny = globalThis as unknown as { __DSH_DIRECTORY_PICKER__?: DesktopDirectoryPickerBridge }
-  return globalAny.__DSH_DIRECTORY_PICKER__
+  const globalAny = globalThis as unknown as { __AETHROXIS_DIRECTORY_PICKER__?: DesktopDirectoryPickerBridge }
+  return globalAny.__AETHROXIS_DIRECTORY_PICKER__
 }
 
 export function OmniSearchModal({

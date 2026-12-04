@@ -12,12 +12,12 @@
  * Host-effective default again.
  */
 
-import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { Context as ClientContext } from '@aethroxis/cordis'
 // Type-only: pulls the ctx.remote merge into this program.
-import type {} from '@deepseek-ai/dsh-api-remotes/client'
-import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import { createSnapshotStore, type SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type {} from '@deepseek-ai/dsh-agent-preset-registry/types'
+import type {} from '@aethroxis/api-remotes/client'
+import type { SessionSummary } from '@aethroxis/api-session-controller/client'
+import { createSnapshotStore, type SnapshotStore } from '@aethroxis/client-store'
+import type {} from '@aethroxis/agent-preset-registry/types'
 import { presetOptions, readRoster } from './settings-store.ts'
 import type { AgentPresetOption } from './settings-store.ts'
 

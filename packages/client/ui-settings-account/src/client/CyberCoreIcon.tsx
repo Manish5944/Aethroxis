@@ -1,8 +1,8 @@
 /** CyberCore shield icon used in the Account Menu, Overlay Pill, and Sidebar entry. */
 import type { ReactNode } from 'react'
-import { SHIELD_OUTLINE_PATH } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type {} from '@deepseek-ai/dsh-client-ui-sidebar/client'
+import { SHIELD_OUTLINE_PATH } from '@aethroxis/client-ui-primitives'
+import type { PropsRuntime } from '@aethroxis/client-ui-slots'
+import type {} from '@aethroxis/client-ui-sidebar/client'
 
 /** Inline 16px shield emblem for menu rows and pills. */
 export function CyberCoreShieldGlyph({ size = 16, active = false }: { size?: number; active?: boolean }): ReactNode {

@@ -5,12 +5,12 @@
  */
 
 import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
-import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type { Context as ClientContext } from '@aethroxis/cordis'
 import {
   Button, IconChevronDownOutlineRegular,
   IconSearchOutlineRegular, StateDot, Toast,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRuntime, PropsStore, StoredEntry } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@aethroxis/client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRuntime, PropsStore, StoredEntry } from '@aethroxis/client-ui-slots'
 import type { createNavigationStore } from './navigation-store.ts'
 import { rowConfigKey, type OfficialItem } from './config-ledger.ts'
 import {
@@ -36,11 +36,11 @@ const VISIBLE_TOOL_ITEMS = new Set([
 ])
 
 const VISIBLE_TOOL_PACKAGES = new Set([
-  '@deepseek-ai/dsh-experimental-voice-input-bundle',
-  '@deepseek-ai/dsh-experimental-agent-team-profile',
-  '@deepseek-ai/dsh-experimental-tool-worktree',
-  '@deepseek-ai/dsh-experimental-terminal-bundle',
-  '@deepseek-ai/dsh-experimental-session-search',
+  '@aethroxis/experimental-voice-input-bundle',
+  '@aethroxis/experimental-agent-team-profile',
+  '@aethroxis/experimental-tool-worktree',
+  '@aethroxis/experimental-terminal-bundle',
+  '@aethroxis/experimental-session-search',
 ])
 
 function toastHoldMs(text: string): number {

@@ -4,24 +4,24 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import AgentRegistry from '@deepseek-ai/dsh-agent'
-import SessionStore, { SESSION_FORMAT_VERSION, SessionId, SessionLogOffset, SessionSeq } from '@deepseek-ai/dsh-session'
-import type { SessionHeader } from '@deepseek-ai/dsh-session'
-import type { SessionPersistenceSnapshot } from '@deepseek-ai/dsh-session-persistence'
-import * as JsonlSessionPersistence from '@deepseek-ai/dsh-session-persistence-jsonl'
-import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
+import { Context } from '@aethroxis/cordis'
+import AgentRegistry from '@aethroxis/agent'
+import SessionStore, { SESSION_FORMAT_VERSION, SessionId, SessionLogOffset, SessionSeq } from '@aethroxis/session'
+import type { SessionHeader } from '@aethroxis/session'
+import type { SessionPersistenceSnapshot } from '@aethroxis/session-persistence'
+import * as JsonlSessionPersistence from '@aethroxis/session-persistence-jsonl'
+import SessionProjectionRegistry from '@aethroxis/session-projection'
 import SessionProjectionCache, {
   checkpointRecord,
   projectionCacheDomainSpec,
   type CheckpointRecord,
-} from '@deepseek-ai/dsh-session-projection-cache'
-import { titleProjectionDefinition } from '@deepseek-ai/dsh-session-title'
-import Storage from '@deepseek-ai/dsh-storage'
-import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
-import * as StorageJson from '@deepseek-ai/dsh-storage-json'
-import { subagentCatalogProjectionDefinition } from '@deepseek-ai/dsh-subagent/src/catalog.ts'
-import { RemoteError } from '@deepseek-ai/dsh-typert-protocol'
+} from '@aethroxis/session-projection-cache'
+import { titleProjectionDefinition } from '@aethroxis/session-title'
+import Storage from '@aethroxis/storage'
+import * as StorageDomain from '@aethroxis/storage-domain'
+import * as StorageJson from '@aethroxis/storage-json'
+import { subagentCatalogProjectionDefinition } from '@aethroxis/subagent/src/catalog.ts'
+import { RemoteError } from '@aethroxis/typert-protocol'
 import { createSessionTestController } from './test-remote.ts'
 
 const contexts: Context[] = []

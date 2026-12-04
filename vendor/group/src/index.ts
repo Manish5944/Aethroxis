@@ -1,3 +1,3 @@
-import { Group } from '@deepseek-ai/cordis-plugin-loader'
+import { Group } from '@aethroxis/cordis-plugin-loader'
 
 export default Group

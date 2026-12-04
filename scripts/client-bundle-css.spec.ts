@@ -14,11 +14,11 @@ interface BundlePlugin {
   load?: (this: { addWatchFile(id: string): void }, id: string) => Promise<string | null>
 }
 
-function bundlePlugin(name: 'dsh-css-modules-inline' | 'dsh-css-global-inline' | 'dsh-css-text-inline' | 'dsh-image-inline'): BundlePlugin {
+function bundlePlugin(name: 'aethroxis-css-modules-inline' | 'aethroxis-css-global-inline' | 'aethroxis-css-text-inline' | 'aethroxis-image-inline'): BundlePlugin {
   const configs = clientBundle(
     join(import.meta.dirname, '../packages/client/ui-sidebar'),
     ['lib/types/index.js'],
-  )({ env: { DSH_BUILD_FACE: 'client' } })
+  )({ env: { AETHROXIS_BUILD_FACE: 'client' } })
   const client = configs.find(config => config.platform === 'browser')
   if (client === undefined) throw new Error('client config missing')
   const plugins = (client as { plugins: BundlePlugin[] }).plugins
@@ -34,7 +34,7 @@ describe('client bundle CSS Modules', () => {
       const stylesheet = join(root, 'Fixture.module.css')
       const importer = join(root, 'index.ts')
       await writeFile(stylesheet, '.root { color: red; }\n')
-      const plugin = bundlePlugin('dsh-css-modules-inline')
+      const plugin = bundlePlugin('aethroxis-css-modules-inline')
       const virtualId = plugin.resolveId?.('./Fixture.module.css', importer)
       if (typeof virtualId !== 'string' || plugin.load === undefined) {
         throw new Error('CSS Modules plugin hooks are incomplete')
@@ -58,7 +58,7 @@ describe('client bundle global CSS', () => {
       const stylesheet = join(root, 'base.css')
       const importer = join(root, 'index.ts')
       await writeFile(stylesheet, 'body { color: red; }\n')
-      const plugin = bundlePlugin('dsh-css-global-inline')
+      const plugin = bundlePlugin('aethroxis-css-global-inline')
       const virtualId = plugin.resolveId?.('./base.css', importer)
       if (typeof virtualId !== 'string' || plugin.load === undefined) {
         throw new Error('global CSS plugin hooks are incomplete')
@@ -81,7 +81,7 @@ describe('client bundle global CSS', () => {
       const stylesheet = join(root, 'base.css')
       const importer = join(root, 'index.ts')
       await writeFile(stylesheet, 'body { color: red; }\n')
-      const plugin = bundlePlugin('dsh-css-text-inline')
+      const plugin = bundlePlugin('aethroxis-css-text-inline')
       const virtualId = plugin.resolveId?.('./base.css?inline', importer)
       if (typeof virtualId !== 'string' || plugin.load === undefined) {
         throw new Error('inline CSS plugin hooks are incomplete')
@@ -106,7 +106,7 @@ describe('client bundle images', () => {
       const image = join(root, 'preview.svg')
       const importer = join(root, 'index.ts')
       await writeFile(image, '<svg/>')
-      const plugin = bundlePlugin('dsh-image-inline')
+      const plugin = bundlePlugin('aethroxis-image-inline')
       const id = plugin.resolveId?.('./preview.svg', importer)
       if (typeof id !== 'string' || plugin.load === undefined) throw new Error('image plugin hooks are incomplete')
       const watched: string[] = []

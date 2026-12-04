@@ -2,25 +2,25 @@
 
 import { Readable } from 'node:stream'
 import { afterEach, describe, expect, it } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import { brandString } from '@deepseek-ai/dsh-brand'
-import AgentRegistry from '@deepseek-ai/dsh-agent'
+import { Context } from '@aethroxis/cordis'
+import { brandString } from '@aethroxis/brand'
+import AgentRegistry from '@aethroxis/agent'
 import type {
   Agent,
   AgentHandle,
   AssistantStreamFrame,
   CreateAgentOptions,
   ResumeAgentOptions,
-} from '@deepseek-ai/dsh-agent'
-import AgentDefaultModelConfig from '@deepseek-ai/dsh-agent-default-model'
-import { LlmAttemptId, ToolCallId, createAssistantMessage, createToolResultMessage, createUserMessage, type MessageId, type StreamChunk } from '@deepseek-ai/dsh-llm'
-import SessionStore from '@deepseek-ai/dsh-session'
-import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import type { Session, SessionId, UserMessage } from '@deepseek-ai/dsh-session'
-import { SessionQueryError } from '@deepseek-ai/dsh-session-query'
-import { createInboxStub, provideWorkingDirectoryFixture } from '@deepseek-ai/dsh-agent-loop-testkit'
+} from '@aethroxis/agent'
+import AgentDefaultModelConfig from '@aethroxis/agent-default-model'
+import { LlmAttemptId, ToolCallId, createAssistantMessage, createToolResultMessage, createUserMessage, type MessageId, type StreamChunk } from '@aethroxis/llm'
+import SessionStore from '@aethroxis/session'
+import SessionProjectionRegistry from '@aethroxis/session-projection'
+import type { Session, SessionId, UserMessage } from '@aethroxis/session'
+import { SessionQueryError } from '@aethroxis/session-query'
+import { createInboxStub, provideWorkingDirectoryFixture } from '@aethroxis/agent-loop-testkit'
 import { apply, Config } from '../src/index.ts'
-import SubagentRuntime from '@deepseek-ai/dsh-subagent'
+import SubagentRuntime from '@aethroxis/subagent'
 import { internals } from '../src/runner-internals.ts'
 
 const originalInternals = { ...internals }

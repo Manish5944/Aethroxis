@@ -162,7 +162,7 @@ interface DesktopEmailBridge {
 
 declare global {
   interface Window {
-    __DSH_EMAIL__?: DesktopEmailBridge | undefined
+    __AETHROXIS_EMAIL__?: DesktopEmailBridge | undefined
   }
 }
 
@@ -321,7 +321,7 @@ async function verifyChannelCredentials(
       if (!password || password.length < 4) {
         return { valid: false, error: 'Invalid mailbox password or app password' }
       }
-      const emailBridge = typeof window !== 'undefined' ? window.__DSH_EMAIL__ : undefined
+      const emailBridge = typeof window !== 'undefined' ? window.__AETHROXIS_EMAIL__ : undefined
       if (emailBridge?.verify) {
         try {
           const timeoutPromise = new Promise<{ valid: boolean; error: string }>((_, reject) => {

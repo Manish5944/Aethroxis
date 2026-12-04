@@ -4,9 +4,9 @@
  * choices.
  */
 import { useMemo } from 'react'
-import type { PropsLocale, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
-import { IconChevronDownOutlineRegular } from '@deepseek-ai/dsh-client-ui-primitives'
-import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+import type { PropsLocale, PropsRuntime, PropsStore } from '@aethroxis/client-ui-slots'
+import { IconChevronDownOutlineRegular } from '@aethroxis/client-ui-primitives'
+import type {} from '@aethroxis/client-ui-settings/client'
 import { ianaZones, type createTimezoneRowStore } from './timezone-store.ts'
 import css from './TimezoneRow.module.css'
 

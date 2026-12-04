@@ -1,5 +1,5 @@
 {
-  "name": "@deepseek-ai/dsh-web-search-exa",
+  "name": "@aethroxis/web-search-exa",
   "description": "Exa-backed search provider for the Aethroxis web capability seam (ctx.web)",
   "version": "0.2.1-rc.2",
   "publishConfig": {
@@ -27,17 +27,17 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@deepseek-ai/dsh-launch-environment": "workspace:*",
-    "@deepseek-ai/dsh-web": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~"
+    "@aethroxis/launch-environment": "workspace:*",
+    "@aethroxis/web": "workspace:*",
+    "@aethroxis/cordis": "workspace:~"
   },
   "dependencies": {
-    "@deepseek-ai/schemastery": "workspace:~"
+    "@aethroxis/schemastery": "workspace:~"
   },
   "devDependencies": {
-    "@deepseek-ai/dsh-launch-environment": "workspace:*",
-    "@deepseek-ai/dsh-web": "workspace:*",
-    "@deepseek-ai/cordis": "workspace:~",
-    "@deepseek-ai/dsh-http-proxy": "workspace:*"
+    "@aethroxis/launch-environment": "workspace:*",
+    "@aethroxis/web": "workspace:*",
+    "@aethroxis/cordis": "workspace:~",
+    "@aethroxis/http-proxy": "workspace:*"
   }
 }

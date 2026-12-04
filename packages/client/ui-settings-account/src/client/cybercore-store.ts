@@ -47,7 +47,7 @@ export interface CyberCoreStoreHandle {
 }
 
 interface TransportGlobal {
-  __DSH_TRANSPORT__?: { streamBaseUrl?: string }
+  __AETHROXIS_TRANSPORT__?: { streamBaseUrl?: string }
 }
 
 const DEFAULT_STATUS: CyberCoreStatusSnapshot = {
@@ -63,7 +63,7 @@ const DEFAULT_STATUS: CyberCoreStatusSnapshot = {
 
 function resolveHostBaseUrl(): string {
   if (typeof window !== 'undefined' && window.location.protocol === 'file:') {
-    const transport = (globalThis as typeof globalThis & TransportGlobal).__DSH_TRANSPORT__
+    const transport = (globalThis as typeof globalThis & TransportGlobal).__AETHROXIS_TRANSPORT__
     const streamBase = transport?.streamBaseUrl
     if (typeof streamBase === 'string' && streamBase.length > 0) {
       try {

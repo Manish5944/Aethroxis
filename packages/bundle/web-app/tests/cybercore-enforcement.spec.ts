@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
+import { Context } from '@aethroxis/cordis'
 import {
   ToolRuntime,
   evaluateCyberCoreSyncGuard,
   setCyberCoreEmergencyStop,
-} from '@deepseek-ai/dsh-tools'
+} from '@aethroxis/tools'
 import { evaluateNativeToolPostExecute, evaluateNativeToolPreExecute } from '../src/cybercore-bridge.ts'
 
 describe('CyberCore mandatory enforcement for Aethroxis native tools', () => {

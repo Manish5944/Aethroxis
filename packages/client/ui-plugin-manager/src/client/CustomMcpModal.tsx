@@ -1,6 +1,6 @@
 /**
  * Modal dialog for configuring and adding a custom Model Context Protocol (MCP) server.
- * Connects external stdio commands or Streamable HTTP servers conforming to @deepseek-ai/dsh-mcp-client.
+ * Connects external stdio commands or Streamable HTTP servers conforming to @aethroxis/mcp-client.
  */
 
 import { useId, useMemo, useState, type ReactNode } from 'react'
@@ -14,7 +14,7 @@ import {
   IconTrashOutlineRegular,
   Modal,
   Switch,
-} from '@deepseek-ai/dsh-client-ui-primitives'
+} from '@aethroxis/client-ui-primitives'
 import {
   formatMcpYaml,
   type CustomMcpServerConfig,

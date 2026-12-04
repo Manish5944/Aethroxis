@@ -9,10 +9,10 @@ import {
   IconCloseFillRegular,
   IconSearchOutlineRegular,
   Switch,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
-import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
-import type { ModelCatalogModel } from '@deepseek-ai/dsh-api-session-controller/types'
+} from '@aethroxis/client-ui-primitives'
+import type { PropsRuntime } from '@aethroxis/client-ui-slots'
+import type { SnapshotStore } from '@aethroxis/client-store'
+import type { ModelCatalogModel } from '@aethroxis/api-session-controller/types'
 import type { ModelCatalogState } from './catalog.ts'
 import { loadDisabledModelIds, saveDisabledModelIds } from './model-visibility.ts'
 import type { ModelKey } from './locales.ts'

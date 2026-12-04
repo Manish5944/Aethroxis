@@ -1,12 +1,12 @@
 /** Execution-time authority checks for the model-facing goal tools. */
 
-import type { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { GoalView } from '@deepseek-ai/dsh-goal'
-import { HarnessError } from '@deepseek-ai/dsh-llm'
-import type { SessionEvent, SessionSeq } from '@deepseek-ai/dsh-session'
-import type { ToolRunContext } from '@deepseek-ai/dsh-tools'
-import type {} from '@deepseek-ai/dsh-session-projection'
+import type { Context } from '@aethroxis/cordis'
+import type { Agent } from '@aethroxis/agent'
+import type { GoalView } from '@aethroxis/goal'
+import { HarnessError } from '@aethroxis/llm'
+import type { SessionEvent, SessionSeq } from '@aethroxis/session'
+import type { ToolRunContext } from '@aethroxis/tools'
+import type {} from '@aethroxis/session-projection'
 
 /** The calling agent plus the immutable event cut and open-turn start seq used for authority checks. */
 export interface GoalToolExecution {

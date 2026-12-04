@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import WebRuntime from '@deepseek-ai/dsh-web'
-import { DeepSeekFetchApiProvider, type DeepSeekFetchApiOptions } from '@deepseek-ai/dsh-web-deepseek-api'
-import * as webApiPlugin from '@deepseek-ai/dsh-web-deepseek-api'
+import { Context } from '@aethroxis/cordis'
+import WebRuntime from '@aethroxis/web'
+import { DeepSeekFetchApiProvider, type DeepSeekFetchApiOptions } from '@aethroxis/web-deepseek-api'
+import * as webApiPlugin from '@aethroxis/web-deepseek-api'
 const fetchProvider = (options: DeepSeekFetchApiOptions) => new DeepSeekFetchApiProvider(() => options)
 const options = { apiKey: 'ds-key', baseURL: 'https://api.deepseek.test/api/v1/tools' }
 function jsonResponse(body: unknown, init: ResponseInit = {}): Response {

@@ -4,9 +4,9 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import clsx from 'clsx'
-import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceSnapshot, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { SessionListState, SessionSummary } from '@aethroxis/api-session-controller/client'
+import type { WorkspaceSnapshot, WorkspaceView } from '@aethroxis/api-workspace-controller/client'
+import type { PropsLocale, PropsRuntime } from '@aethroxis/client-ui-slots'
 import {
   IconArchiveOutlineMedium,
   IconCheckOutlineRegular,
@@ -18,8 +18,8 @@ import {
   IconSearchOutlineRegular,
   IconTrashOutlineRegular,
   Tooltip,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { SessionId } from '@deepseek-ai/dsh-session/types'
+} from '@aethroxis/client-ui-primitives'
+import type { SessionId } from '@aethroxis/session/types'
 import css from './ArchivedChatsSection.module.css'
 
 export interface ArchivedChatsSectionInjected {

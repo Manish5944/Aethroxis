@@ -4,18 +4,18 @@
  * window.__ModuleLoader__.load, resolves externals through the injected
  * require, returns the exports (apply + inject), and a mounted apply
  * registers the view tab into a real SlotRegistry ring. Skips when dist/ is
- * not built (`pnpm --filter @deepseek-ai/dsh-client-ui-trajectory bundle`).
+ * not built (`pnpm --filter @aethroxis/client-ui-trajectory bundle`).
  */
-import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
+import { createSnapshotStore } from '@aethroxis/client-store'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { Context } from '@deepseek-ai/cordis'
-import { stubConfigForm } from '@deepseek-ai/dsh-client-test-runtime'
+import { Context } from '@aethroxis/cordis'
+import { stubConfigForm } from '@aethroxis/client-test-runtime'
 import { afterEach, describe, expect, it, onTestFinished } from 'vitest'
-import { UiConversation } from '@deepseek-ai/dsh-client-ui-conversation/client'
-import { SlotRegistry } from '@deepseek-ai/dsh-client-ui-renderer/client'
+import { UiConversation } from '@aethroxis/client-ui-conversation/client'
+import { SlotRegistry } from '@aethroxis/client-ui-renderer/client'
 
-const PLUGIN_ID = '@deepseek-ai/dsh-client-ui-trajectory'
+const PLUGIN_ID = '@aethroxis/client-ui-trajectory'
 
 interface Handoff { id: string; factory: (require: (spec: string) => unknown) => Record<string, unknown> }
 type Win = { __ModuleLoader__?: { load(h: Handoff): void } }
@@ -51,9 +51,9 @@ describe('tsdown client artifact', () => {
       ['react/jsx-runtime', await import('react/jsx-runtime')],
       ['react-dom', await import('react-dom')],
       ['@tanstack/react-virtual', await import('@tanstack/react-virtual')],
-      ['@deepseek-ai/dsh-client-store', await import('@deepseek-ai/dsh-client-store')],
-      ['@deepseek-ai/dsh-client-ui-conversation/client', await import('@deepseek-ai/dsh-client-ui-conversation/client')],
-      ['@deepseek-ai/dsh-client-ui-primitives', await import('@deepseek-ai/dsh-client-ui-primitives')],
+      ['@aethroxis/client-store', await import('@aethroxis/client-store')],
+      ['@aethroxis/client-ui-conversation/client', await import('@aethroxis/client-ui-conversation/client')],
+      ['@aethroxis/client-ui-primitives', await import('@aethroxis/client-ui-primitives')],
     ])
     const exports = handoff!.factory((spec) => {
       if (!modules.has(spec)) throw new Error(`unexpected require: ${spec}`)
@@ -93,7 +93,7 @@ describe('tsdown client artifact', () => {
     ctx.provide('connection', { api: { settings: {} }, isLoopback: false } as never)
     ctx.provide('remote', { $on: () => () => {} } as never)
     ctx.provide('configForms', { developerTools: { enabled: createSnapshotStore(true) }, get: () => stubConfigForm().scope } as never)
-    const locale = await import('@deepseek-ai/dsh-client-locale/client')
+    const locale = await import('@aethroxis/client-locale/client')
     await ctx.plugin({ inject: [...locale.inject], apply: locale.apply })
     const fiber = ctx.plugin(exports as { apply: (ctx: Context) => void })
     await fiber.await()

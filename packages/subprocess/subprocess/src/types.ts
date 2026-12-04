@@ -10,10 +10,10 @@
 import type { Duplex, Readable, Writable } from 'node:stream'
 
 /** Namespace prefix reserved for Aethroxis-managed child environment facts. */
-export const DSH_ENV_PREFIX = 'DSH_' as const
+export const AETHROXIS_ENV_PREFIX = 'AETHROXIS_' as const
 
-/** One environment key inside the managed {@link DSH_ENV_PREFIX} namespace. */
-export type DshEnvironmentKey = `${typeof DSH_ENV_PREFIX}${string}`
+/** One environment key inside the managed {@link AETHROXIS_ENV_PREFIX} namespace. */
+export type DshEnvironmentKey = `${typeof AETHROXIS_ENV_PREFIX}${string}`
 
 /** Trusted Aethroxis variables for one child-process execution. */
 export type DshEnvironment = Readonly<Record<DshEnvironmentKey, string>>
@@ -197,7 +197,7 @@ export interface SubprocessHandle {
 
 /**
  * Signals supported by the terminal-process primitive. Kept member-identical
- * to `TerminalSignal` in `@deepseek-ai/dsh-terminal` without a cross-seam dependency;
+ * to `TerminalSignal` in `@aethroxis/terminal` without a cross-seam dependency;
  * change both together.
  */
 export type SubprocessTerminalSignal = 'SIGINT' | 'SIGTERM' | 'SIGKILL' | 'SIGTSTP' | 'SIGHUP'

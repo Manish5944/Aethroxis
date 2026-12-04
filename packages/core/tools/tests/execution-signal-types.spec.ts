@@ -1,13 +1,13 @@
 import { describe, expectTypeOf, it } from 'vitest'
-import type { Context } from '@deepseek-ai/cordis'
-import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { defineTool } from '@deepseek-ai/dsh-tools'
+import type { Context } from '@aethroxis/cordis'
+import { ToolCallId } from '@aethroxis/llm'
+import { defineTool } from '@aethroxis/tools'
 import type {
   ToolDispatchExecution,
   ToolExecution,
   ToolExecutionInput,
   ToolRunContext,
-} from '@deepseek-ai/dsh-tools'
+} from '@aethroxis/tools'
 
 function inputAndExecutionContracts(
   input: ToolExecutionInput,

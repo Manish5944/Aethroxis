@@ -1,17 +1,17 @@
 /**
  * Host service backing platform integrations: durable state persistence, real Agent Skills
  * registration on ctx.skills, live authenticated platform API execution tools on ctx.tools,
- * and live MCP server supervision via @deepseek-ai/dsh-mcp-client.
+ * and live MCP server supervision via @aethroxis/mcp-client.
  */
 
-import type { Context, Fiber } from '@deepseek-ai/cordis'
-import * as mcpClient from '@deepseek-ai/dsh-mcp-client'
-import type { Config as McpClientConfig } from '@deepseek-ai/dsh-mcp-client'
-import type { Domain } from '@deepseek-ai/dsh-storage-domain'
-import { defineDomain, domainTable, type KvTable } from '@deepseek-ai/dsh-storage-domain'
-import type {} from '@deepseek-ai/dsh-skill'
-import { defineTool } from '@deepseek-ai/dsh-tools'
-import { Remote, RemoteError, TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
+import type { Context, Fiber } from '@aethroxis/cordis'
+import * as mcpClient from '@aethroxis/mcp-client'
+import type { Config as McpClientConfig } from '@aethroxis/mcp-client'
+import type { Domain } from '@aethroxis/storage-domain'
+import { defineDomain, domainTable, type KvTable } from '@aethroxis/storage-domain'
+import type {} from '@aethroxis/skill'
+import { defineTool } from '@aethroxis/tools'
+import { Remote, RemoteError, TypertRemoteService } from '@aethroxis/typert-protocol'
 import { z } from 'zod'
 import { PLATFORMS_CATALOG, type PlatformCatalogItem } from './client/platforms-catalog.ts'
 import { resolvePlatformSystemSpec, type PlatformSystemSpec } from './shared/platform-system-specs.ts'
@@ -26,7 +26,7 @@ import type {
   SyncPlatformStateInput,
 } from './shared/platform-integrations-types.ts'
 
-declare module '@deepseek-ai/cordis' {
+declare module '@aethroxis/cordis' {
   interface Context {
     /** Host service managing platform credentials, live skills, MCP bridges, and API execution. */
     platformIntegrations: PlatformIntegrationsService

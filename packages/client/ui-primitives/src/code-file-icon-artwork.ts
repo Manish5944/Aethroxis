@@ -5,7 +5,7 @@
 import type { CodeFileType } from './code-file-types.ts'
 
 /** Placeholder replaced with one React-instance id before SVG insertion. */
-export const CODE_FILE_ICON_ID_TOKEN = '__DSH_CODE_ICON_INSTANCE__'
+export const CODE_FILE_ICON_ID_TOKEN = '__AETHROXIS_CODE_ICON_INSTANCE__'
 
 /** Validated inner SVG markup for the established detailed code categories. */
 export const CODE_FILE_ARTWORK = Object.freeze({

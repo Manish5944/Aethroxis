@@ -10,7 +10,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { PluginInstallFailureKind, Registry } from '@deepseek-ai/dsh-api-remotes/client'
+import type { PluginInstallFailureKind, Registry } from '@aethroxis/api-remotes/client'
 import {
   Button, IconCheckCircleFillRegular, IconChevronDownOutlineRegular, IconChevronLeftOutlineMedium,
   IconChevronRightOutlineRegular, IconCloseOutlineMedium,
@@ -21,8 +21,8 @@ import {
   PluginArtworkDefault, PluginArtworkLoop, PluginArtworkSubagent,
   SegmentedTabs, StateDot, Switch, Tag, TerminalBlock, Toast, Tooltip, useAnchoredPosition, useDismissOnOutsidePointer,
   type IconProps, type StateDotState, type TerminalBlockLabels,
-} from '@deepseek-ai/dsh-client-ui-primitives'
-import type { InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore } from '@deepseek-ai/dsh-client-ui-slots'
+} from '@aethroxis/client-ui-primitives'
+import type { InjectFace, PropsLocale, PropsRenderSlots, PropsRuntime, PropsStore } from '@aethroxis/client-ui-slots'
 import type { createNavigationStore } from './navigation-store.ts'
 import { rowConfigKey, type OfficialItem } from './config-ledger.ts'
 import { INSTALL_GIT_EXAMPLE, INSTALL_PATH_EXAMPLE, type PluginManagerLocaleKey } from './locales.ts'
@@ -167,32 +167,32 @@ const HIGHLIGHT_MS = 2_400
 
 /** Built-in profile bundles stay out of this page even when the profile declares them as dependencies. */
 export const BUILTIN_PROFILE_BUNDLES = new Set([
-  '@deepseek-ai/dsh-base',
-  '@deepseek-ai/dsh-web-app',
-  '@deepseek-ai/dsh-headless',
-  '@deepseek-ai/dsh-sdk-app',
-  '@deepseek-ai/dsh-acp-app',
-  '@deepseek-ai/dsh-sdk-minimal',
+  '@aethroxis/base',
+  '@aethroxis/web-app',
+  '@aethroxis/headless',
+  '@aethroxis/sdk-app',
+  '@aethroxis/acp-app',
+  '@aethroxis/sdk-minimal',
 ])
 
 /** The optional bundles the main list always holds, in this order; new bundles join the main list. */
 const EXTENSION_BUNDLES = [
-  '@deepseek-ai/dsh-experimental-agent-team-profile',
-  '@deepseek-ai/dsh-experimental-voice-input-bundle',
-  '@deepseek-ai/dsh-experimental-auto-review',
-  '@deepseek-ai/dsh-experimental-inspector-profile',
+  '@aethroxis/experimental-agent-team-profile',
+  '@aethroxis/experimental-voice-input-bundle',
+  '@aethroxis/experimental-auto-review',
+  '@aethroxis/experimental-inspector-profile',
 ]
 /** The optional bundles the main list holds back until the profile picks them; the More list shows them from the start. */
 export const MORE_BUNDLES = [
-  '@deepseek-ai/dsh-experimental-tool-worktree',
-  '@deepseek-ai/dsh-experimental-cot-translation-bundle',
-  '@deepseek-ai/dsh-experimental-terminal-bundle',
-  '@deepseek-ai/dsh-experimental-session-search',
-  '@deepseek-ai/dsh-experimental-session-titles-bundle',
-  '@deepseek-ai/dsh-experimental-badge-skill-bundle',
-  '@deepseek-ai/dsh-experimental-ralph-bundle',
-  '@deepseek-ai/dsh-subagent-codex',
-  '@deepseek-ai/dsh-subagent-claude-code',
+  '@aethroxis/experimental-tool-worktree',
+  '@aethroxis/experimental-cot-translation-bundle',
+  '@aethroxis/experimental-terminal-bundle',
+  '@aethroxis/experimental-session-search',
+  '@aethroxis/experimental-session-titles-bundle',
+  '@aethroxis/experimental-badge-skill-bundle',
+  '@aethroxis/experimental-ralph-bundle',
+  '@aethroxis/subagent-codex',
+  '@aethroxis/subagent-claude-code',
 ]
 /**
  * Whether the main list shows an official optional bundle: the always-held ones, and any held-back one the profile enabled.
@@ -228,8 +228,8 @@ export function orderOptionalBundles(packages: readonly PackageView[]): PackageV
 
 /** Feature previews of official bundles, shown on their detail pages and selected by UI language. */
 const BUNDLE_PREVIEWS = new Map<string, Readonly<Record<'en' | 'zh', string>>>([
-  ['@deepseek-ai/dsh-experimental-badge-skill-bundle', { en: badgeSkillPreview, zh: badgeSkillPreviewZh }],
-  ['@deepseek-ai/dsh-experimental-voice-input-bundle', { en: voiceInputPreview, zh: voiceInputPreviewZh }],
+  ['@aethroxis/experimental-badge-skill-bundle', { en: badgeSkillPreview, zh: badgeSkillPreviewZh }],
+  ['@aethroxis/experimental-voice-input-bundle', { en: voiceInputPreview, zh: voiceInputPreviewZh }],
 ])
 
 /** How long a toast holds: long enough to read a failure that names what broke. */
@@ -309,11 +309,11 @@ const ITEM_ARTWORK = new Map<string, (props: IconProps) => ReactNode>([
 
 /** Custom vector artwork for official bundles. */
 export const PACKAGE_ARTWORK: Record<string, (props: IconProps) => ReactNode> = {
-  '@deepseek-ai/dsh-experimental-voice-input-bundle': ToolArtworkVoice,
-  '@deepseek-ai/dsh-experimental-session-search': ToolArtworkSessionSearch,
-  '@deepseek-ai/dsh-experimental-tool-worktree': ToolArtworkWorktree,
-  '@deepseek-ai/dsh-experimental-terminal-bundle': ToolArtworkPersistentTerminal,
-  '@deepseek-ai/dsh-experimental-agent-team-profile': ToolArtworkAgentTeam,
+  '@aethroxis/experimental-voice-input-bundle': ToolArtworkVoice,
+  '@aethroxis/experimental-session-search': ToolArtworkSessionSearch,
+  '@aethroxis/experimental-tool-worktree': ToolArtworkWorktree,
+  '@aethroxis/experimental-terminal-bundle': ToolArtworkPersistentTerminal,
+  '@aethroxis/experimental-agent-team-profile': ToolArtworkAgentTeam,
 }
 
 /** An official plugin's card and page artwork; plugins without their own get the default. */

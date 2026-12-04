@@ -2,18 +2,18 @@ import { mountWorkingDirectoryFixture } from '../../subagent/tests/working-direc
 /** Default-off settings and per-session model-selection decisions. */
 
 import { describe, expect, it, vi } from 'vitest'
-import { Context } from '@deepseek-ai/cordis'
-import { assembleContextFor } from '@deepseek-ai/dsh-agent'
-import { ToolCallId } from '@deepseek-ai/dsh-llm'
-import { Session, SESSION_FORMAT_VERSION, SessionId } from '@deepseek-ai/dsh-session'
-import type { SessionEvent } from '@deepseek-ai/dsh-session'
-import { bindScopeParent, createScope, scopeOf, scopeTarget } from '@deepseek-ai/dsh-scope'
+import { Context } from '@aethroxis/cordis'
+import { assembleContextFor } from '@aethroxis/agent'
+import { ToolCallId } from '@aethroxis/llm'
+import { Session, SESSION_FORMAT_VERSION, SessionId } from '@aethroxis/session'
+import type { SessionEvent } from '@aethroxis/session'
+import { bindScopeParent, createScope, scopeOf, scopeTarget } from '@aethroxis/scope'
 import { liveConfig } from '../../../settings/settings/tests/live-config.ts'
-import AgentLoop from '@deepseek-ai/dsh-agent-loop'
-import { mountAgentLoopTestDependencies } from '@deepseek-ai/dsh-agent-loop-testkit'
-import SessionProjectionRegistry from '@deepseek-ai/dsh-session-projection'
-import SubagentRuntime from '@deepseek-ai/dsh-subagent'
-import * as SubagentSpawn from '@deepseek-ai/dsh-subagent-spawn-in-process'
+import AgentLoop from '@aethroxis/agent-loop'
+import { mountAgentLoopTestDependencies } from '@aethroxis/agent-loop-testkit'
+import SessionProjectionRegistry from '@aethroxis/session-projection'
+import SubagentRuntime from '@aethroxis/subagent'
+import * as SubagentSpawn from '@aethroxis/subagent-spawn-in-process'
 import * as tool from '../src/index.ts'
 import SubagentModelSelectionConfig from '../src/model-selection-settings.ts'
 import {
@@ -373,7 +373,7 @@ describe('SubagentModelSelectionConfig', () => {
       provider: 'missing',
       modelSelectionSettings: true,
       maxDepth: 'provider-managed',
-    })).rejects.toThrow('requires @deepseek-ai/dsh-tool-subagent/model-selection-settings')
+    })).rejects.toThrow('requires @aethroxis/tool-subagent/model-selection-settings')
     await withoutSettings.fiber.dispose()
 
     const withoutAgent = await boot(false)
