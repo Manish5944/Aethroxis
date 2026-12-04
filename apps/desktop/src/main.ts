@@ -28,6 +28,7 @@ import { DesktopHostFatalError, DesktopHostProcess, DesktopHostUncleanExitError 
 import { DesktopPlatformView, PLATFORM_IPC, platformBounds } from './platform-view.ts'
 import { installDesktopDirectoryPicker } from './directory-picker.ts'
 import { installDesktopEmailChannel } from './email-channel.ts'
+import { installDesktopWhatsAppChannel } from './whatsapp-channel.ts'
 import { installMicrophonePermissions } from './microphone-permissions.ts'
 import { DesktopBackendController } from './backend-controller.ts'
 import { DESKTOP_IPC, SCHEME, assertDesktopSender, type DesktopUpdateState } from './ipc.ts'
@@ -752,10 +753,14 @@ async function main(): Promise<void> {
 
   installDesktopDirectoryPicker(() => mainWindow)
   installDesktopEmailChannel()
+  const whatsappChannel = installDesktopWhatsAppChannel(app.getPath('userData'))
   installMicrophonePermissions(session.defaultSession, () => getFocusedOrMainWindow()?.webContents)
   const shortcuts = installDesktopShortcuts(() => getFocusedOrMainWindow(), app.getPath('userData'),
     process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux', () => { refreshApplicationMenu() }, window => updateOverlays.input(window))
-  app.on('will-quit', () => { shortcuts.dispose() })
+  app.on('will-quit', () => {
+    shortcuts.dispose()
+    void whatsappChannel.dispose()
+  })
 
   ipcMain.handle(DESKTOP_IPC.boot, async (event) => {
     assertDesktopSender(event, ['app'])

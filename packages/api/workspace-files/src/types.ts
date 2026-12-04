@@ -154,6 +154,8 @@ declare module '@deepseek-ai/dsh-typert-protocol' {
   interface RemoteErrorDetailsMap {
     /** The filesystem provider cannot initialize a watch for this target. */
     'workspace-file/watch-unsupported': { readonly path: string }
+    /** The target path resolves to a protected credential or keystore file. */
+    'workspace-file/forbidden-sensitive-path': { readonly path: string }
     /** No entry exists at that path inside the workspace. */
     'workspace-file/not-found': { readonly path: string }
     /** The directory listing or watch path resolves outside the Session's workspace root. */

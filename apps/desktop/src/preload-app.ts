@@ -90,6 +90,19 @@ if (location.protocol === `${SCHEME}:` && location.hostname === 'app') {
       message: { to: string; subject: string; body: string; inReplyTo?: string; references?: string },
     ) => ipcRenderer.invoke(DESKTOP_IPC.emailSend, creds, message),
   })
+  contextBridge.exposeInMainWorld('__DSH_WHATSAPP__', {
+    startPairing: (allowedUsers?: string) => ipcRenderer.invoke(DESKTOP_IPC.whatsappStart, allowedUsers),
+    getStatus: () => ipcRenderer.invoke(DESKTOP_IPC.whatsappStatus),
+    restartPairing: (pairingId?: string) => ipcRenderer.invoke(DESKTOP_IPC.whatsappRestartPairing, pairingId),
+    cancelPairing: (pairingId?: string) => ipcRenderer.invoke(DESKTOP_IPC.whatsappCancelPairing, pairingId),
+    disconnect: () => ipcRenderer.invoke(DESKTOP_IPC.whatsappDisconnect),
+    poll: () => ipcRenderer.invoke(DESKTOP_IPC.whatsappPoll),
+    send: (threadId: string, text: string, replyToMessageId?: string) =>
+      ipcRenderer.invoke(DESKTOP_IPC.whatsappSend, threadId, text, replyToMessageId),
+    sendPresence: (threadId: string) => ipcRenderer.invoke(DESKTOP_IPC.whatsappPresence, threadId),
+    renderQr: (value: string, pairingCode?: string) =>
+      ipcRenderer.invoke(DESKTOP_IPC.whatsappRenderQr, value, pairingCode),
+  })
   contextBridge.exposeInMainWorld('__DSH_INSTRUCTIONS__', {
     read: () => ipcRenderer.invoke(DESKTOP_IPC.instructionsRead) as Promise<string>,
     write: (content: string) => ipcRenderer.invoke(DESKTOP_IPC.instructionsWrite, content) as Promise<{

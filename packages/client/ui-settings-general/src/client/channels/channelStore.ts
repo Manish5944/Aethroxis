@@ -7,6 +7,7 @@ import { dingtalkBotService } from './dingtalkService.ts'
 import { emailChannelService } from './emailService.ts'
 import { imessageService } from './imessageService.ts'
 import { yuanbaoService } from './yuanbaoService.ts'
+import { verifyWhatsAppCloudCredentials, whatsappChannelService } from './whatsappService.ts'
 
 const STORAGE_KEY = 'dsh.channels.connections.v1'
 const DEFAULT_CHANNEL_KEY = 'dsh.channels.default.v1'
@@ -120,6 +121,14 @@ function syncBackgroundServices(): void {
     yuanbaoService.start(yuanbao.credentials)
   } else {
     yuanbaoService.stop()
+  }
+
+  // 8. WhatsApp (Linked Device via Baileys or Meta Cloud API)
+  const whatsapp = state.connections.whatsapp
+  if (whatsapp.status === 'connected') {
+    whatsappChannelService.start(whatsapp.credentials)
+  } else {
+    whatsappChannelService.stop()
   }
 }
 
@@ -343,6 +352,10 @@ async function verifyChannelCredentials(
       return { valid: true }
     }
 
+    case 'whatsapp': {
+      return await verifyWhatsAppCloudCredentials(credentials)
+    }
+
     default:
       return { valid: true }
   }
@@ -446,6 +459,10 @@ export const channelStore = {
   },
 
   disconnect(channelId: ChannelId): void {
+    const previous = state.connections[channelId]
+    if (channelId === 'whatsapp' && previous.credentials.mode === 'linked') {
+      void whatsappChannelService.disconnectLinked()
+    }
     state = {
       ...state,
       connections: {
@@ -456,6 +473,30 @@ export const channelStore = {
           credentials: {},
           lastError: undefined,
           connectedAt: undefined,
+        },
+      },
+    }
+    persistState()
+    notify()
+  },
+
+  setWhatsAppLinkedState(
+    nextStatus: ChannelStatus,
+    credentials: Record<string, string>,
+    metadata?: Record<string, unknown>,
+    lastError?: string,
+  ): void {
+    state = {
+      ...state,
+      connections: {
+        ...state.connections,
+        whatsapp: {
+          channelId: 'whatsapp',
+          status: nextStatus,
+          credentials,
+          metadata,
+          lastError,
+          connectedAt: nextStatus === 'connected' ? new Date().toISOString() : undefined,
         },
       },
     }

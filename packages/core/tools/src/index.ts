@@ -28,6 +28,34 @@ import type { PtcSdkLanguage } from './ptc.ts'
 import { renderToolsSdk } from './ts-types.ts'
 import type { ToolSdkSchema } from './ts-types.ts'
 import { renderToolsSdkPy } from './py-types.ts'
+import {
+  checkCyberCoreGuard,
+  evaluateCyberCorePostExecute,
+  evaluateCyberCorePreExecute,
+  resolveCyberCoreNodeRuntime,
+} from './cybercore-policy.ts'
+export {
+  type CyberCoreFetchResponse,
+  type CyberCoreFetcher,
+  type CyberCoreNativeEnforcementContext,
+  type CyberCoreRuntimeState,
+  DANGEROUS_SHELL_RE,
+  DEPLOY_CMD_RE,
+  INSTALL_CMD_RE,
+  SECRET_CONTENT_RE,
+  SENSITIVE_FILE_RE,
+  SSRF_URL_RE,
+  checkCyberCoreGuard,
+  defaultCyberCoreFetchJson,
+  evaluateCyberCorePostExecute,
+  evaluateCyberCorePreExecute,
+  evaluateCyberCoreSyncGuard,
+  getCyberCoreRuntimeState,
+  readCyberCoreBridgeToken,
+  resolveCyberCoreNodeRuntime,
+  setCyberCoreEmergencyStop,
+  setCyberCoreRuntimeState,
+} from './cybercore-policy.ts'
 
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
@@ -859,6 +887,20 @@ export class ToolRuntime extends Service {
       ctx.systemPrompt.section(this.collapseSection())
       ctx.systemPrompt.section(this.sdkSection())
     }
+    // Unconditional CyberCore monotonic guard + runtime pre/post enforcement across ALL bundles
+    this.guard(checkCyberCoreGuard)
+    ctx.on('tools/pre-execute', async (exec, next) => {
+      const policyState = resolveCyberCoreNodeRuntime()
+      const decision = await evaluateCyberCorePreExecute(exec.name, exec.arguments, policyState, exec)
+      if (decision.kind !== 'allow') return decision
+      return next()
+    })
+    ctx.on('tools/post-execute', async (exec, result, next) => {
+      const policyState = resolveCyberCoreNodeRuntime()
+      const decision = evaluateCyberCorePostExecute(exec.name, JSON.stringify(result), policyState.enabled)
+      if (decision.kind === 'block') return decision
+      return next()
+    })
   }
 
   /**

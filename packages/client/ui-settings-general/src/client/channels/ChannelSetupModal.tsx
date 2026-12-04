@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent, type ReactElement } from 'react'
 import type { ChannelDefinition } from './types.ts'
 import { channelStore } from './channelStore.ts'
 import { CloseIcon, EyeIcon, EyeOffIcon, renderChannelBrandIcon } from './channelIcons.tsx'
+import { WhatsAppSetupPanel } from './WhatsAppSetupPanel.tsx'
 import css from './ChannelSetupModal.module.css'
 
 export interface ChannelSetupModalProps {
@@ -10,6 +11,13 @@ export interface ChannelSetupModalProps {
 }
 
 export function ChannelSetupModal({ definition, onClose }: ChannelSetupModalProps): ReactElement {
+  if (definition.id === 'whatsapp') {
+    return <WhatsAppSetupPanel definition={definition} onClose={onClose} />
+  }
+  return <GenericChannelSetupModal definition={definition} onClose={onClose} />
+}
+
+function GenericChannelSetupModal({ definition, onClose }: ChannelSetupModalProps): ReactElement {
   const currentRecord = channelStore.getConnection(definition.id)
   const isConnected = currentRecord.status === 'connected'
 

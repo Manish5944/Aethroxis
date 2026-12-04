@@ -32,3 +32,50 @@
 }
 
 .signedOutMenu [role='menuitem'] > span:first-child:not(:last-child) svg { width: 16px; height: 16px; }
+
+.cybercoreMenuRow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+/* Matches @deepseek-ai/dsh-client-ui-primitives Switch.module.css tokens without nesting <button>. */
+.cybercoreSwitch {
+  box-sizing: border-box;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  border-radius: 999px;
+  corner-shape: round;
+  background: var(--dsw-alias-border-l3);
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.cybercoreSwitch[data-checked='true'] {
+  background: var(--dsw-alias-brand-primary);
+}
+
+.cybercoreSwitch[data-disabled='true'] {
+  opacity: 0.5;
+}
+
+.cybercoreSwitchThumb {
+  display: block;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  corner-shape: round;
+  background: var(--dsw-alias-switch-thumb);
+  transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.cybercoreSwitch[data-checked='true'] .cybercoreSwitchThumb {
+  background: var(--dsw-alias-label-primary-foreground);
+  transform: translateX(16px);
+}

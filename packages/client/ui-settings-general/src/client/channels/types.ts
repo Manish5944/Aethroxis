@@ -1,5 +1,6 @@
 export type ChannelId =
   | 'telegram'
+  | 'whatsapp'
   | 'discord'
   | 'imessage'
   | 'lark'

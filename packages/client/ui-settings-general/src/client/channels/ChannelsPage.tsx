@@ -12,6 +12,8 @@ function channelIconWrapperClass(channelId: ChannelId): string {
   switch (channelId) {
     case 'telegram':
       return `${css.iconWrapper} ${css.iconTelegram}`
+    case 'whatsapp':
+      return `${css.iconWrapper} ${css.iconWhatsApp}`
     case 'discord':
       return `${css.iconWrapper} ${css.iconDiscord}`
     case 'imessage':
