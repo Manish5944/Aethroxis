@@ -55,8 +55,6 @@ import { CustomMcpModal } from './CustomMcpModal.tsx'
 import {
   ConnectedPlatformDetail,
   ConnectedPlatformModal,
-  IconThreeDots,
-  IconTryChat,
   PlatformCatalogSections,
   usePlatformIntegrationsState,
 } from './platforms-shared.tsx'
@@ -99,7 +97,7 @@ export function IconMcpOutlineRegular({ size = 16 }: { readonly size?: number })
   )
 }
 
-export { IconThreeDots, IconTryChat }
+export { IconThreeDots, IconTryChat } from './platforms-shared.tsx'
 
 /** The primary action installs; the adjacent menu offers every add-plugin path. */
 function AddPluginMenu({ t, disabled, openInstall, renderSlot, onAddCustomMcp }: {
@@ -1674,10 +1672,31 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const {
     installedPlatforms,
     disabledPlatformIds,
-    openMenuId,
-    setOpenMenuId,
     togglePlatformEnabled,
   } = platforms
+
+  const [disabledBuiltinTools, setDisabledBuiltinTools] = useState<readonly string[]>(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem('dsh_disabled_builtin_tools') : null
+      if (saved) {
+        const parsed: unknown = JSON.parse(saved)
+        if (Array.isArray(parsed)) {
+          return parsed.filter((x): x is string => typeof x === 'string')
+        }
+      }
+    } catch { /* ignore storage errors */ }
+    return []
+  })
+
+  const handleToggleBuiltinTool = (id: string, enabled: boolean): void => {
+    setDisabledBuiltinTools((prev) => {
+      const next = enabled ? prev.filter(x => x !== id) : [...prev, id]
+      try {
+        localStorage.setItem('dsh_disabled_builtin_tools', JSON.stringify(next))
+      } catch { /* ignore storage errors */ }
+      return next
+    })
+  }
 
   const handleSaveCustomMcp = (newServer: CustomMcpServerConfig): void => {
     const updated = saveCustomMcpServer(newServer)
@@ -1816,138 +1835,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     window.addEventListener('mouseup', onMouseUp)
   }
 
-  const handleLaunchPackage = (pkg: PackageView): void => {
-    const { title } = packageText(pkg, resolveText)
-    const starterPrompt = `help me use ${title}`
-    const clipboardText = `@${title}`
-    const text = `${clipboardText} ${starterPrompt}`
-    const iconUri = pkg.meta?.icon || 'data:image/svg+xml;utf8,<svg viewBox="0 0 24 24" fill="none" stroke="%232563eb" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>'
-    const draft = {
-      text,
-      references: [
-        {
-          source: 'platform',
-          ref: `@${pkg.name}`,
-          offset: 0,
-          length: clipboardText.length,
-          label: title,
-          appearance: 'platform' as const,
-          iconUri,
-          clipboardText,
-        },
-      ],
-    }
-    if (typeof props.startSession === 'function') {
-      props.startSession({ prompt: draft, clearPreviousDraft: true })
-      return
-    }
-    props.selectPanel?.(null)
-  }
-
-  const renderPackageCardAsPlatform = (pkg: PackageView): ReactNode => {
-    const { title, description } = packageText(pkg, resolveText)
-    const desc = description ?? pkg.description ?? ''
-    return (
-      <div
-        key={pkg.name}
-        className={css.platformCard}
-        onClick={() => {
-          setView({ kind: 'package', name: pkg.name })
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            setView({ kind: 'package', name: pkg.name })
-          }
-        }}
-        title={title}
-      >
-        <div className={css.platformCardLeft}>
-          <div className={css.platformLogoWrap}>
-            <PackageArtwork
-              pkgName={pkg.name}
-              key={pkg.meta?.icon}
-              src={pkg.meta?.icon}
-              size={26}
-            />
-          </div>
-          <div className={css.platformCardMeta}>
-            <div className={css.platformNameRow}>
-              <span className={css.platformName}>{title}</span>
-            </div>
-            <span className={css.platformDesc}>{desc}</span>
-          </div>
-        </div>
-        <div className={css.platformCardRight} onClick={(e) => { e.stopPropagation() }}>
-          <button
-            type="button"
-            className={css.platformDotsBtn}
-            aria-label={`Options for ${title}`}
-            aria-haspopup="menu"
-            aria-expanded={openMenuId === pkg.name}
-            onClick={(e) => {
-              e.stopPropagation()
-              setOpenMenuId(prev => prev === pkg.name ? null : pkg.name)
-            }}
-          >
-            <IconThreeDots size={16} />
-          </button>
-
-          {openMenuId === pkg.name && (
-            <div
-              className={css.platformContextMenu}
-              role="menu"
-              onClick={(e) => { e.stopPropagation() }}
-            >
-              <button
-                type="button"
-                className={css.contextMenuItem}
-                role="menuitem"
-                onClick={() => {
-                  setOpenMenuId(null)
-                  handleLaunchPackage(pkg)
-                }}
-              >
-                <IconTryChat size={16} className={css.contextMenuIcon} />
-                <span>Try now</span>
-              </button>
-
-              <button
-                type="button"
-                className={css.contextMenuItem}
-                role="menuitem"
-                onClick={() => {
-                  setOpenMenuId(null)
-                  setView({ kind: 'package', name: pkg.name })
-                }}
-              >
-                <IconSettingsOutlineRegular size={16} className={css.contextMenuIcon} />
-                <span>Configure</span>
-              </button>
-
-              <div className={css.contextMenuDivider} />
-
-              <button
-                type="button"
-                className={`${css.contextMenuItem} ${css.contextMenuItemDanger}`}
-                role="menuitem"
-                onClick={() => {
-                  setOpenMenuId(null)
-                  props.uninstall(pkg.name)
-                }}
-              >
-                <IconTrashOutlineRegular size={16} className={css.contextMenuIcon} />
-                <span>Uninstall</span>
-              </button>
-            </div>
-          )}
-        </div>
-      </div>
-    )
-  }
-
   const [searchQuery, setSearchQuery] = useState('')
   const query = searchQuery.trim().toLowerCase()
   const matchesQuery = (name?: string, title?: string, desc?: string): boolean => {
@@ -1968,7 +1855,30 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
 
   const isAppRuntime = typeof (props as Record<string, unknown>).startSession === 'function'
   const visibleExtensions = extensions.filter(packageMatches)
+  const visibleOfficialTools = ordered.filter(packageMatches)
   const visibleMine = mine.filter(packageMatches)
+
+  const ledgerItemIds = new Set(ledger.items.map(item => item.id))
+  const allToolItems = [
+    ...ledger.items,
+    ...BUILTIN_PLATFORMS.filter(item => !ledgerItemIds.has(item.id)),
+  ]
+  const appBasicCards = allToolItems.filter(itemMatches).map(item => (
+    <ItemCard
+      key={`item:${item.id}`}
+      item={item}
+      t={t}
+      renderSlot={renderSlot}
+      enabled={!disabledBuiltinTools.includes(item.id)}
+      onSetEnabled={(enabled) => { handleToggleBuiltinTool(item.id, enabled) }}
+      onOpen={() => { setView({ kind: 'item', id: item.id }) }}
+    />
+  ))
+  const allToolCards: ReactNode[] = [
+    ...appBasicCards,
+    ...visibleOfficialTools.map(packageCard),
+    ...visibleMine.map(packageCard),
+  ]
 
   const basicCards = ledger.items.filter(itemMatches).map(item => (
     <ItemCard
@@ -2620,41 +2530,38 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                   <PlatformCatalogSections
                     platforms={platforms}
                     searchQuery={searchQuery}
+                    hideEmpty={allToolCards.length > 0}
                     t={t}
                     onOpenPlatform={(id) => { setView({ kind: 'platform', id, from: 'public' }) }}
-                    leadingSearchCards={searchQuery
-                      ? userInstalled
-                        .filter((pkg) => {
-                          const normalized = searchQuery.trim().toLowerCase()
-                          const tInfo = packageText(pkg, resolveText)
-                          return pkg.name.toLowerCase().includes(normalized) ||
-                            tInfo.title.toLowerCase().includes(normalized) ||
-                            (tInfo.description?.toLowerCase().includes(normalized) ?? false) ||
-                            (pkg.description?.toLowerCase().includes(normalized) ?? false)
-                        })
-                        .map(renderPackageCardAsPlatform)
-                      : undefined}
-                    leadingCategorySection={!searchQuery && userInstalled.length > 0 ? (
-                      <div className={css.platformCategorySection}>
+                    leadingSearchSection={searchQuery && allToolCards.length > 0 ? (
+                      <div className={css.platformCategorySection} data-plugins-tools-section>
+                        <div className={css.platformCategoryHead}>
+                          <h3 className={css.platformCategoryTitle}>{t('toolsHeading')}</h3>
+                        </div>
+                        <ul className={css.toolsCardsGrid} data-plugins-tools-grid>
+                          {allToolCards}
+                        </ul>
+                      </div>
+                    ) : undefined}
+                    leadingCategorySection={!searchQuery && allToolCards.length > 0 ? (
+                      <div className={css.platformCategorySection} data-plugins-tools-section>
                         <button
                           type="button"
                           className={css.platformCategoryHead}
-                          onClick={() => { platforms.toggleCategory('__installed__') }}
-                          aria-expanded={userInstalled.length <= 6 || !!platforms.expandedCategories['__installed__']}
+                          onClick={() => { platforms.toggleCategory('__tools__') }}
+                          aria-expanded={allToolCards.length <= 6 || !!platforms.expandedCategories['__tools__']}
                         >
-                          <h3 className={css.platformCategoryTitle}>
-                            {t('platformInstalledPluginsHeading', { count: userInstalled.length })}
-                          </h3>
-                          {userInstalled.length > 6 && (
+                          <h3 className={css.platformCategoryTitle}>{t('toolsHeading')}</h3>
+                          {allToolCards.length > 6 && (
                             <IconChevronRightOutlineRegular
-                              className={`${css.platformCategoryChevron}${platforms.expandedCategories['__installed__'] ? ` ${css.platformCategoryChevronExpanded}` : ''}`}
+                              className={`${css.platformCategoryChevron}${platforms.expandedCategories['__tools__'] ? ` ${css.platformCategoryChevronExpanded}` : ''}`}
                               aria-hidden="true"
                             />
                           )}
                         </button>
-                        <div className={css.platformGrid}>
-                          {(platforms.expandedCategories['__installed__'] ? userInstalled : userInstalled.slice(0, 6)).map(renderPackageCardAsPlatform)}
-                        </div>
+                        <ul className={css.toolsCardsGrid} data-plugins-tools-grid>
+                          {platforms.expandedCategories['__tools__'] ? allToolCards : allToolCards.slice(0, 6)}
+                        </ul>
                       </div>
                     ) : undefined}
                   />

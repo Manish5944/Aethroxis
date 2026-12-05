@@ -392,21 +392,6 @@ describe('SettingsPanel navigation', () => {
     expect(glyphs[5]).toBe(glyphs[0])
   })
 
-  it('gives the tools section its own wrench nav glyph distinct from plugins and general', () => {
-    mount({
-      rows: [
-        { id: 'general', order: 0, label: 'General' },
-        { id: 'plugin-manager', order: 35, label: 'Plugins' },
-        { id: 'tools', order: 40, label: 'Tools' },
-      ],
-    })
-    openPanel()
-    const glyphs = ['General', 'Plugins', 'Tools']
-      .map(name => screen.getByRole('button', { name }).querySelector('svg')?.innerHTML)
-    expect(glyphs.every(glyph => glyph !== undefined && glyph !== '')).toBe(true)
-    expect(new Set(glyphs).size).toBe(3)
-  })
-
   it('switches the rendered section on nav click', () => {
     mount()
     openPanel()

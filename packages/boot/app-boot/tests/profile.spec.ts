@@ -419,7 +419,12 @@ describe('loadProfile', () => {
     writeFileSync(join(dir, 'package.json'), JSON.stringify({
       name: 'dsh-profile-desktop',
       private: true,
-      dependencies: { 'third-party-plugin': '1.0.0' },
+      dependencies: {
+        'third-party-plugin': '1.0.0',
+        '@deepseek-ai/dsh-subagent-codex': 'link:../subagent-codex',
+        '@aethroxis/subagent-claude-code': 'link:../subagent-claude-code',
+        '@deepseek-ai/dsh-subagent-claude-code': 'link:../legacy-claude-code',
+      },
       dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', '@deepseek-ai/dsh-web-app', 'third-party-plugin'] } },
     }))
     writeFileSync(
@@ -440,6 +445,11 @@ describe('loadProfile', () => {
     ])
     const saved = readProfileManifest('t', dir) as Record<string, unknown>
     expect(saved.dsh).toBeUndefined()
+    expect(saved.dependencies).toEqual({
+      'third-party-plugin': '1.0.0',
+      '@aethroxis/subagent-codex': 'link:../subagent-codex',
+      '@aethroxis/subagent-claude-code': 'link:../subagent-claude-code',
+    })
     expect(saved.aethroxis).toEqual({
       profile: { bundles: ['@aethroxis/base', '@aethroxis/web-app', 'third-party-plugin'] },
     })

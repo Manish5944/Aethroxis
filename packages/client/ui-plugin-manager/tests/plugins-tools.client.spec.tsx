@@ -1,0 +1,201 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { allowAllAccess, bindSnapshotSelector } from '@aethroxis/client-test-runtime'
+import type { GlobalStandardProps } from '@aethroxis/client-ui-slots'
+import { PluginManagerPage, type PluginManagerPageProps } from '../src/client/PluginManagerPage.tsx'
+import { createNavigationStore } from '../src/client/navigation-store.ts'
+import type { ConfigLedger } from '../src/client/config-ledger.ts'
+import type { InstallState, PackageView, PluginManagerState } from '../src/client/manager-store.ts'
+import type { PluginTab } from '../src/client/tab-ledger.ts'
+import { en, type PluginManagerLocaleKey } from '../src/client/locales.ts'
+
+const unusedStandardHook = (): never => {
+  throw new Error('Plugin manager tools fixture does not provide layout/session state')
+}
+
+const t: PluginManagerPageProps['t'] = ((key: PluginManagerLocaleKey, params?: Record<string, string | number>): string =>
+  Object.entries(params ?? {}).reduce(
+    (text, [name, value]) => text.replaceAll(`{${name}}`, String(value)),
+    en[key],
+  )) as PluginManagerPageProps['t']
+
+function makeStore<T>(value: T) {
+  return {
+    getSnapshot: () => value,
+    subscribe: () => () => {},
+  }
+}
+
+const IDLE_INSTALL: InstallState = {
+  open: false,
+  spec: '',
+  registries: null,
+  registry: { kind: 'offered', registry: null },
+  registryOpen: false,
+  registryError: false,
+  attempts: null,
+  phase: 'idle',
+  inputError: null,
+  subject: null,
+  runs: [],
+  detailsOpen: false,
+  installed: null,
+  installedVersion: null,
+  restartRequired: false,
+  failure: null,
+  approvedBuilds: [],
+  enabling: false,
+}
+
+function makePkg(name: string, overrides: Partial<PackageView> = {}): PackageView {
+  return {
+    name,
+    installed: true,
+    enabled: true,
+    official: true,
+    optional: true,
+    availability: 'installation',
+    removable: false,
+    rows: [],
+    ...overrides,
+  }
+}
+
+type ConfigurationsSnapshot = Parameters<Parameters<PluginManagerPageProps['useConfigurations']>[0]>[0]
+
+function renderPluginsWithTools() {
+  const nav = createNavigationStore().create()
+  const pluginManagerState: PluginManagerState = {
+    status: 'ready',
+    refreshStatus: 'idle',
+    packages: [
+      makePkg('@aethroxis/experimental-agent-team-profile'),
+      makePkg('@aethroxis/experimental-voice-input-bundle'),
+      makePkg('@aethroxis/experimental-auto-review'),
+      makePkg('@aethroxis/experimental-inspector-profile'),
+      makePkg('@aethroxis/experimental-tool-worktree'),
+      makePkg('@aethroxis/experimental-terminal-bundle'),
+      makePkg('@aethroxis/experimental-session-search'),
+      makePkg('@aethroxis/subagent-codex', { enabled: false }),
+      makePkg('@aethroxis/subagent-claude-code', { enabled: false }),
+      makePkg('custom-user-tool', { official: false, optional: false, removable: true }),
+    ],
+    busy: [],
+    notice: null,
+    install: IDLE_INSTALL,
+    confirm: null,
+    highlight: null,
+  }
+  const ledger: ConfigLedger = {
+    items: [
+      { id: 'shell', label: 'Shell' },
+      { id: 'agent-loop', label: 'Agent loop' },
+      { id: 'subagent', label: 'Subagents' },
+      { id: 'web-search', label: 'Web search' },
+    ],
+    bundles: new Set(),
+    rows: new Set(),
+  }
+  const configSnapshot: ConfigurationsSnapshot = {
+    status: 'ready',
+    error: null,
+    view: { writable: true, hasDocument: true, namespaces: [] },
+  }
+  const standard: Pick<
+    GlobalStandardProps,
+    'useResource' | 'usePanelInfo' | 'useSessionStatus' | 'useSessionRetainInfo' | 'useSessions' | 'useWorkspaces'
+  > = {
+    useResource: unusedStandardHook,
+    usePanelInfo: unusedStandardHook,
+    useSessionStatus: unusedStandardHook,
+    useSessionRetainInfo: unusedStandardHook,
+    useSessions: unusedStandardHook,
+    useWorkspaces: unusedStandardHook,
+  }
+
+  return render(
+    <PluginManagerPage
+      t={t}
+      resolveText={text => typeof text === 'string' ? text : (text.en ?? text.zh ?? '')}
+      ensure={vi.fn()}
+      refresh={vi.fn()}
+      dismissNotice={vi.fn()}
+      setEnabled={vi.fn()}
+      setRowEnabled={vi.fn()}
+      uninstall={vi.fn()}
+      update={vi.fn()}
+      openInstall={vi.fn()}
+      closeInstall={vi.fn()}
+      editInstallSpec={vi.fn()}
+      runInstall={vi.fn()}
+      cancelInstall={vi.fn()}
+      reconcileInstall={vi.fn()}
+      toggleInstallDetails={vi.fn()}
+      enableInstalled={vi.fn()}
+      approveBuildsAndRetry={vi.fn()}
+      installFrom={vi.fn()}
+      toggleRegistryOptions={vi.fn()}
+      chooseRegistry={vi.fn()}
+      changeRegistry={vi.fn()}
+      useGithubMirror={vi.fn()}
+      clearHighlight={vi.fn()}
+      confirm={vi.fn()}
+      cancelConfirm={vi.fn()}
+      configForm={unusedStandardHook}
+      renderSlot={() => null}
+      usePluginManager={bindSnapshotSelector(makeStore(pluginManagerState))}
+      useConfigLedger={bindSnapshotSelector(makeStore(ledger))}
+      useConfigurations={bindSnapshotSelector(makeStore(configSnapshot))}
+      usePluginTabs={bindSnapshotSelector(makeStore([] as readonly PluginTab[]))}
+      useStore={bindSnapshotSelector(nav)}
+      actions={nav.actions}
+      startSession={vi.fn()}
+      {...standard}
+      {...allowAllAccess}
+    />,
+  )
+}
+
+describe('Plugins page collapsible Tools section', () => {
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shows 6 tools by default under the top Tools toggle with on/off switches and expands all on click', () => {
+    renderPluginsWithTools()
+
+    const toolsSection = document.querySelector<HTMLElement>('[data-plugins-tools-section]')!
+    expect(toolsSection).toBeTruthy()
+    const toolsGrid = toolsSection.querySelector<HTMLElement>('[data-plugins-tools-grid]')!
+    expect(toolsGrid.children).toHaveLength(6)
+    expect(within(toolsGrid).getByRole('switch', { name: 'Shell' })).toBeTruthy()
+    expect(screen.queryByText(/Installed Plugins/)).toBeNull()
+
+    const toggleButton = within(toolsSection).getByRole('button', { name: en.toolsHeading })
+    expect(toggleButton.getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(toggleButton)
+
+    expect(toggleButton.getAttribute('aria-expanded')).toBe('true')
+    expect(toolsGrid.children).toHaveLength(14)
+    expect(within(toolsGrid).getByRole('button', { name: en.openDetail.replace('{name}', 'custom-user-tool') })).toBeTruthy()
+  })
+
+  it('filters both tools with switches and platform results when searching', () => {
+    renderPluginsWithTools()
+
+    const search = screen.getByRole('searchbox', { name: en.searchPlugins })
+    fireEvent.change(search, { target: { value: 'codex' } })
+
+    const toolsSection = document.querySelector<HTMLElement>('[data-plugins-tools-section]')!
+    const toolsGrid = toolsSection.querySelector<HTMLElement>('[data-plugins-tools-grid]')!
+    expect(within(toolsGrid).getByRole('button', { name: en.openDetail.replace('{name}', '@aethroxis/subagent-codex') })).toBeTruthy()
+
+    fireEvent.change(search, { target: { value: 'GitHub' } })
+    expect(document.querySelector('[data-platform-card="github"]')).toBeTruthy()
+  })
+})

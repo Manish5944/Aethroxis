@@ -557,7 +557,7 @@ export function PlatformCatalogSections({
   platforms,
   searchQuery,
   hideEmpty = false,
-  leadingSearchCards,
+  leadingSearchSection,
   leadingCategorySection,
   t,
   onOpenPlatform,
@@ -565,7 +565,7 @@ export function PlatformCatalogSections({
   readonly platforms: PlatformIntegrationsState
   readonly searchQuery: string
   readonly hideEmpty?: boolean | undefined
-  readonly leadingSearchCards?: readonly ReactNode[] | undefined
+  readonly leadingSearchSection?: ReactNode | undefined
   readonly leadingCategorySection?: ReactNode | undefined
   readonly t: Translate
   readonly onOpenPlatform: (platformId: string) => void
@@ -603,22 +603,24 @@ export function PlatformCatalogSections({
       {searchQuery ? (
         (() => {
           const filteredPlatforms = filterPlatformCatalog(searchQuery)
-          const extraCount = leadingSearchCards?.length ?? 0
-          if (filteredPlatforms.length === 0 && extraCount === 0) {
-            return hideEmpty ? null : <p className={css.empty}>{t('partsFilterEmpty')}</p>
-          }
           return (
-            <div className={css.platformCategorySection}>
-              <div className={css.platformCategoryHead}>
-                <h3 className={css.platformCategoryTitle}>
-                  {t('platformResultsHeading', { count: filteredPlatforms.length + extraCount })}
-                </h3>
-              </div>
-              <div className={css.platformGrid}>
-                {leadingSearchCards}
-                {filteredPlatforms.map(renderCard)}
-              </div>
-            </div>
+            <>
+              {leadingSearchSection}
+              {filteredPlatforms.length === 0 ? (
+                hideEmpty ? null : <p className={css.empty}>{t('partsFilterEmpty')}</p>
+              ) : (
+                <div className={css.platformCategorySection}>
+                  <div className={css.platformCategoryHead}>
+                    <h3 className={css.platformCategoryTitle}>
+                      {t('platformResultsHeading', { count: filteredPlatforms.length })}
+                    </h3>
+                  </div>
+                  <div className={css.platformGrid}>
+                    {filteredPlatforms.map(renderCard)}
+                  </div>
+                </div>
+              )}
+            </>
           )
         })()
       ) : (

@@ -689,8 +689,8 @@ function readLegacyDshSection(manifest: ProfileManifest): ProfileManifest['aethr
 }
 
 /**
- * Migrate pre-rebrand `dsh.profile` manifests and `@deepseek-ai/dsh*` bundle names
- * to `aethroxis.profile` and `@aethroxis/*`, writing back only when changes are needed.
+ * Migrate pre-rebrand `dsh.profile` manifests, `dependencies` keys, and `@deepseek-ai/dsh*`
+ * bundle names to `aethroxis.profile` and `@aethroxis/*`, writing back only when changes are needed.
  */
 function migrateLegacyProfileManifest(dir: string, manifest: ProfileManifest): ProfileManifest {
   const legacyDsh = readLegacyDshSection(manifest)
@@ -701,8 +701,24 @@ function migrateLegacyProfileManifest(dir: string, manifest: ProfileManifest): P
     : undefined
   const bundlesChanged = rawBundles !== undefined && migratedBundles !== undefined
     && !sameBundles(rawBundles, migratedBundles)
+  const rawDependencies = manifest.dependencies
+  let dependenciesChanged = false
+  const migratedDependencies: Record<string, string> | undefined = rawDependencies === undefined ? undefined : {}
+  if (rawDependencies !== undefined && migratedDependencies !== undefined) {
+    for (const [depName, depSpec] of Object.entries(rawDependencies)) {
+      const nextName = rewriteLegacyDshPackageName(depName)
+      if (nextName !== depName) {
+        dependenciesChanged = true
+        if (!(nextName in rawDependencies) && !(nextName in migratedDependencies)) {
+          migratedDependencies[nextName] = depSpec
+        }
+      } else {
+        migratedDependencies[depName] = depSpec
+      }
+    }
+  }
   const needsSectionMove = manifest.aethroxis === undefined && legacyDsh !== undefined
-  if (!needsSectionMove && !bundlesChanged) return manifest
+  if (!needsSectionMove && !bundlesChanged && !dependenciesChanged) return manifest
   const nextSection = {
     ...sourceSection,
     ...(migratedBundles === undefined ? {} : {
@@ -716,6 +732,7 @@ function migrateLegacyProfileManifest(dir: string, manifest: ProfileManifest): P
   delete rest.dsh
   const migrated: ProfileManifest = {
     ...rest,
+    ...(migratedDependencies === undefined ? {} : { dependencies: migratedDependencies }),
     aethroxis: nextSection,
   }
   writeProfileManifest(dir, migrated)
