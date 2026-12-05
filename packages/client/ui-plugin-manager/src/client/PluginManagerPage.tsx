@@ -18,7 +18,6 @@ import {
   IconPlusOutlineRegular, IconRefreshOutlineRegular,
   IconSearchOutlineRegular, IconSettingsOutlineRegular, IconTrashOutlineRegular,
   IconWarningOutlineRegular, Input, Menu, MenuItemButton, Modal, pointerModality,
-  PluginArtworkDefault, PluginArtworkLoop, PluginArtworkSubagent,
   SegmentedTabs, StateDot, Switch, Tag, TerminalBlock, Toast, Tooltip, useAnchoredPosition, useDismissOnOutsidePointer,
   type IconProps, type StateDotState, type TerminalBlockLabels,
 } from '@aethroxis/client-ui-primitives'
@@ -258,14 +257,25 @@ export interface RowConfigure {
 const ROW_FILTER_THRESHOLD = 10
 
 import {
+  ToolArtworkAgentLoop,
+  ToolArtworkAgentTeam,
+  ToolArtworkAutoReview,
+  ToolArtworkBadgeSkill,
+  ToolArtworkClaudeCode,
+  ToolArtworkCodex,
+  ToolArtworkCube,
+  ToolArtworkInspector,
+  ToolArtworkMarketplace,
+  ToolArtworkPersistentTerminal,
+  ToolArtworkRalph,
+  ToolArtworkSearch,
+  ToolArtworkSessionSearch,
+  ToolArtworkSessionTitles,
   ToolArtworkShell,
   ToolArtworkSubagent,
-  ToolArtworkSearch,
+  ToolArtworkTranslation,
   ToolArtworkVoice,
-  ToolArtworkSessionSearch,
   ToolArtworkWorktree,
-  ToolArtworkPersistentTerminal,
-  ToolArtworkAgentTeam,
 } from './ToolArtworks.tsx'
 
 /** The size the 36-viewBox plugin artwork renders at inside a card's 48px frame. */
@@ -277,23 +287,33 @@ const ROW_ARTWORK_SIZE = 30
 /** The artwork of the official plugins that registered their configuration, by registration id. */
 const ITEM_ARTWORK = new Map<string, (props: IconProps) => ReactNode>([
   ['shell', ToolArtworkShell],
-  ['agent-loop', PluginArtworkLoop],
+  ['agent-loop', ToolArtworkAgentLoop],
   ['subagent', ToolArtworkSubagent],
   ['web-search', ToolArtworkSearch],
 ])
 
-/** Custom vector artwork for official bundles. */
+/** Custom Apple-inspired vector artwork for all official tools and bundles. */
 export const PACKAGE_ARTWORK: Record<string, (props: IconProps) => ReactNode> = {
-  '@aethroxis/experimental-voice-input-bundle': ToolArtworkVoice,
-  '@aethroxis/experimental-session-search': ToolArtworkSessionSearch,
-  '@aethroxis/experimental-tool-worktree': ToolArtworkWorktree,
-  '@aethroxis/experimental-terminal-bundle': ToolArtworkPersistentTerminal,
   '@aethroxis/experimental-agent-team-profile': ToolArtworkAgentTeam,
+  '@aethroxis/experimental-voice-input-bundle': ToolArtworkVoice,
+  '@aethroxis/experimental-auto-review': ToolArtworkAutoReview,
+  '@aethroxis/experimental-inspector-profile': ToolArtworkInspector,
+  '@aethroxis/experimental-tool-worktree': ToolArtworkWorktree,
+  '@aethroxis/experimental-cot-translation-bundle': ToolArtworkTranslation,
+  '@aethroxis/experimental-terminal-bundle': ToolArtworkPersistentTerminal,
+  '@aethroxis/experimental-session-search': ToolArtworkSessionSearch,
+  '@aethroxis/experimental-session-titles-bundle': ToolArtworkSessionTitles,
+  '@aethroxis/experimental-badge-skill-bundle': ToolArtworkBadgeSkill,
+  '@aethroxis/skill-badge': ToolArtworkBadgeSkill,
+  '@aethroxis/experimental-ralph-bundle': ToolArtworkRalph,
+  '@aethroxis/subagent-codex': ToolArtworkCodex,
+  '@aethroxis/subagent-claude-code': ToolArtworkClaudeCode,
+  '@aethroxis/experimental-plugin-market-bundle': ToolArtworkMarketplace,
 }
 
-/** An official plugin's card and page artwork; plugins without their own get the default. */
+/** An official plugin's card and page artwork; plugins without their own get the monochrome cube glyph. */
 export function itemArtwork(id: string, size = CARD_ARTWORK_SIZE): ReactNode {
-  const Artwork = ITEM_ARTWORK.get(id) ?? PluginArtworkDefault
+  const Artwork = ITEM_ARTWORK.get(id) ?? ToolArtworkCube
   return <Artwork size={size} />
 }
 
@@ -306,7 +326,7 @@ export const BUILTIN_PLATFORMS: readonly OfficialItem[] = [
 ]
 
 
-/** Manifest images remain isolated from the page DOM; a failed decode keeps the position's default artwork. */
+/** Manifest images remain isolated from the page DOM; a failed or absent source renders the wireframe cube icon. */
 function PackageArtwork({ pkgName, src, row = false, size = row ? ROW_ARTWORK_SIZE : CARD_ARTWORK_SIZE }: {
   readonly pkgName?: string | undefined
   readonly src: string | undefined
@@ -318,9 +338,8 @@ function PackageArtwork({ pkgName, src, row = false, size = row ? ROW_ARTWORK_SI
     return <CustomArt size={size} />
   }
   const [failedSource, setFailedSource] = useState<string>()
-  const Fallback = row ? PluginArtworkSubagent : PluginArtworkDefault
   return src === undefined || src === failedSource
-    ? <Fallback size={size} />
+    ? <ToolArtworkCube size={size} />
     : <img className={css.packageImage} src={src} width={size} height={size} alt="" onError={() => { setFailedSource(src) }} />
 }
 

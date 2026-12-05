@@ -1,1 +1,12 @@
-<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="14.9893" y="15.1877" width="12.2365" height="12.2365" rx="2" fill="url(#dsh_plugin_art_R0a)" fill-opacity="0.8"></rect><rect x="8.87109" y="9.0697" width="12.2365" height="12.2365" rx="2" fill="url(#dsh_plugin_art_R0b)" fill-opacity="0.8"></rect><defs><linearGradient id="dsh_plugin_art_R0a" x1="21.1075" y1="15.1877" x2="21.1075" y2="27.4243" gradientUnits="userSpaceOnUse"><stop stop-color="#45E7A4"></stop><stop offset="1" stop-color="#05909D"></stop></linearGradient><linearGradient id="dsh_plugin_art_R0b" x1="14.9894" y1="9.0697" x2="14.9894" y2="21.3063" gradientUnits="userSpaceOnUse"><stop stop-color="#69B9FF"></stop><stop offset="1" stop-color="#324DE2"></stop></linearGradient></defs></svg>
+<svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect width="36" height="36" rx="9" fill="url(#claude-bg)" />
+  <rect x="0.5" y="0.5" width="35" height="35" rx="8.5" stroke="#FFFFFF" stroke-opacity="0.2" />
+  <path d="M18 9.2V26.8M9.2 18H26.8M11.8 11.8L24.2 24.2M24.2 11.8L11.8 24.2" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" />
+  <circle cx="18" cy="18" r="2.8" fill="#EA580C" stroke="#FFFFFF" stroke-width="1.5" />
+  <defs>
+    <linearGradient id="claude-bg" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#EA580C" />
+      <stop offset="1" stop-color="#9A3412" />
+    </linearGradient>
+  </defs>
+</svg>

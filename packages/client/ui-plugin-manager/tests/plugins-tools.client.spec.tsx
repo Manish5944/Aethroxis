@@ -3,7 +3,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { allowAllAccess, bindSnapshotSelector } from '@aethroxis/client-test-runtime'
 import type { GlobalStandardProps } from '@aethroxis/client-ui-slots'
-import { PluginManagerPage, type PluginManagerPageProps } from '../src/client/PluginManagerPage.tsx'
+import { PluginManagerPage, PACKAGE_ARTWORK, type PluginManagerPageProps } from '../src/client/PluginManagerPage.tsx'
+import { ToolArtworkCube } from '../src/client/ToolArtworks.tsx'
 import { createNavigationStore } from '../src/client/navigation-store.ts'
 import type { ConfigLedger } from '../src/client/config-ledger.ts'
 import type { InstallState, PackageView, PluginManagerState } from '../src/client/manager-store.ts'
@@ -240,5 +241,23 @@ describe('Plugins page collapsible Tools section', () => {
       if (origClientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', origClientWidth)
       else delete (HTMLElement.prototype as { clientWidth?: unknown }).clientWidth
     }
+  })
+
+  it('renders monochrome wireframe cube fallback for bundle components and Apple-style squircles for official tools', () => {
+    const toolKeys = Object.keys(PACKAGE_ARTWORK)
+    expect(toolKeys.length).toBeGreaterThanOrEqual(14)
+
+    const { container } = render(<ToolArtworkCube size={30} />)
+    const svg = container.querySelector('svg')
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 36 36')
+    expect(svg?.querySelectorAll('path[stroke="currentColor"]')).toHaveLength(2)
+
+    renderPluginsWithTools()
+    const toolsSection = document.querySelector<HTMLElement>('[data-plugins-tools-section]')!
+    const toggleButton = within(toolsSection).getByRole('button', { name: en.toolsHeading })
+    fireEvent.click(toggleButton)
+    const customToolBtn = within(toolsSection).getByRole('button', { name: en.openDetail.replace('{name}', 'custom-user-tool') })
+    const customCard = customToolBtn.closest('li')!
+    expect(customCard.querySelector('svg path[stroke="currentColor"]')).toBeTruthy()
   })
 })
