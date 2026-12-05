@@ -1,7 +1,7 @@
 /**
  * Global tools management: grouped cards for built-in capabilities,
- * extensions, and bundles, with on/off toggle switches, search filtering,
- * and individual detail pages.
+ * extensions, bundles, and the full catalog of connected/available platforms
+ * with logos, switches, connect/action buttons, search filtering, and detail pages.
  */
 
 import { Fragment, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react'
@@ -26,22 +26,17 @@ import {
   ItemDetail, ListSkeleton, PackageCard, PackageDetail, RowDetail,
   orderOptionalBundles, type RenderConfig, type RowConfigure,
 } from './PluginManagerPage.tsx'
+import { PLATFORMS_CATALOG } from './platforms-catalog.ts'
+import {
+  ConnectedPlatformDetail,
+  ConnectedPlatformModal,
+  PlatformCatalogSections,
+  filterPlatformCatalog,
+  usePlatformIntegrationsState,
+} from './platforms-shared.tsx'
 import css from './PluginManagerPage.module.css'
 
-/** User-facing tools visible on the Tools page; other infrastructural tools stay active in the background. */
-const VISIBLE_TOOL_ITEMS = new Set([
-  'subagent',
-  'web-search',
-  'shell',
-])
-
-const VISIBLE_TOOL_PACKAGES = new Set([
-  '@aethroxis/experimental-voice-input-bundle',
-  '@aethroxis/experimental-agent-team-profile',
-  '@aethroxis/experimental-tool-worktree',
-  '@aethroxis/experimental-terminal-bundle',
-  '@aethroxis/experimental-session-search',
-])
+const STORAGE_DISABLED_BUILTIN_TOOLS = 'dsh_disabled_builtin_tools'
 
 function toastHoldMs(text: string): number {
   return Math.min(8_000, Math.max(3_000, text.length * 80))
@@ -112,7 +107,13 @@ export type ToolsPageProps =
     readonly locale?: ClientContext['locale'] | undefined
   }
 
-/** Render the Tools page: built-in capabilities, extensions, bundles, on/off switches, and details. */
+/**
+ * Render the Tools page: all built-in capabilities, extensions, bundles, and
+ * curated Platforms catalog with brand logos, switches, connect/menu buttons,
+ * search filtering, and detail pages.
+ * @param props - Locale, injected manager face, navigation store, and slot runtime helpers.
+ * @returns Tools settings section element tree.
+ */
 export function ToolsPage(props: ToolsPageProps): ReactNode {
   const { t, ensure, resolveText } = props
   const state = props.usePluginManager(snapshot => snapshot)
@@ -121,6 +122,16 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
   const { setView } = props.actions
   const [, setActivation] = useState<string | null>(null)
   const [searchQuery, setSearchQuery] = useState('')
+  const [platformToast, setPlatformToast] = useState<string | null>(null)
+  const hostIntegrations = props.platformIntegrations
+
+  const platforms = usePlatformIntegrationsState({
+    hostIntegrations,
+    startSession: props.startSession,
+    selectPanel: () => { props.selectPanel?.(null) },
+    t,
+    onToast: setPlatformToast,
+  })
 
   useEffect(() => { ensure() }, [ensure])
 
@@ -204,7 +215,6 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
   const noticeLine = state.notice === null || state.notice.kind === 'refresh-failed' ? null : noticeText(state.notice, t)
 
   const listed = state.packages.filter(pkg => !BUILTIN_PROFILE_BUNDLES.has(pkg.name)
-    && VISIBLE_TOOL_PACKAGES.has(pkg.name)
     && (pkg.installed || pkg.official || pkg.error !== undefined))
   const mine = listed.filter(pkg => !pkg.official)
   const official = listed.filter(pkg => pkg.official)
@@ -233,14 +243,14 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
 
   const [disabledBuiltinTools, setDisabledBuiltinTools] = useState<readonly string[]>(() => {
     try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('dsh_disabled_builtin_tools') : null
+      const saved = typeof window !== 'undefined' ? localStorage.getItem(STORAGE_DISABLED_BUILTIN_TOOLS) : null
       if (saved) {
         const parsed: unknown = JSON.parse(saved)
         if (Array.isArray(parsed)) {
           return parsed.filter((x): x is string => typeof x === 'string')
         }
       }
-    } catch { /* ignore */ }
+    } catch { /* ignore storage errors */ }
     return []
   })
 
@@ -248,14 +258,17 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
     setDisabledBuiltinTools((prev) => {
       const next = enabled ? prev.filter(x => x !== id) : [...prev, id]
       try {
-        localStorage.setItem('dsh_disabled_builtin_tools', JSON.stringify(next))
-      } catch { /* ignore */ }
+        localStorage.setItem(STORAGE_DISABLED_BUILTIN_TOOLS, JSON.stringify(next))
+      } catch { /* ignore storage errors */ }
       return next
     })
   }
 
-  const allItems = (ledger.items.length > 0 ? ledger.items : BUILTIN_PLATFORMS)
-    .filter(item => VISIBLE_TOOL_ITEMS.has(item.id))
+  const ledgerItemIds = new Set(ledger.items.map(item => item.id))
+  const allItems = [
+    ...ledger.items,
+    ...BUILTIN_PLATFORMS.filter(item => !ledgerItemIds.has(item.id)),
+  ]
   const basicCards = allItems.filter(itemMatches).map(item => (
     <ItemCard
       key={`item:${item.id}`}
@@ -304,12 +317,16 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
   const openRow = view.kind === 'row' && openPkg !== undefined
     ? openPkg.rows.find(row => row.rowId === view.rowId)
     : undefined
+  const openPlatform = view.kind === 'platform'
+    ? PLATFORMS_CATALOG.find(p => p.id === view.id)
+    : undefined
 
   const allCards: ReactNode[] = [
     ...basicCards,
     ...visibleExtensions.map(packageCard),
     ...visibleMine.map(packageCard),
   ]
+  const matchingPlatforms = filterPlatformCatalog(searchQuery)
 
   return (
     <section className={`${css.page} ${css.inSettings}`} data-plugin-panel aria-busy={state.status === 'loading' || refreshing}>
@@ -356,6 +373,17 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
         />
       ) : null}
 
+      {openPlatform !== undefined ? (
+        <ConnectedPlatformDetail
+          platform={openPlatform}
+          platforms={platforms}
+          hostIntegrations={hostIntegrations}
+          t={t}
+          onBack={() => { setView({ kind: 'list' }) }}
+          onUninstalled={() => { setView({ kind: 'list' }) }}
+        />
+      ) : null}
+
       {view.kind === 'more' ? (
         <div className={css.installedPanel}>
           <div className={css.detailTop} data-window-drag>
@@ -373,7 +401,7 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
         </div>
       ) : null}
 
-      {openPkg === undefined && openItem === undefined && view.kind !== 'more' ? (
+      {openPkg === undefined && openItem === undefined && openPlatform === undefined && view.kind !== 'more' ? (
         <>
           <header className={css.pageHead} data-window-drag>
             <div className={css.pageHeading}>
@@ -398,13 +426,23 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
           <div className={css.installedPanel}>
             {state.status === 'loading' ? (
               <ListSkeleton label={t('toolsTab')} />
-            ) : allCards.length === 0 ? (
-              <p className={css.empty}>{searchQuery ? t('partsFilterEmpty') : t('toolsEmpty')}</p>
             ) : (
-              <ul className={css.toolsCardsGrid}>
-                {allCards}
-              </ul>
+              allCards.length > 0 ? (
+                <ul className={css.toolsCardsGrid} data-tools-grid>
+                  {allCards}
+                </ul>
+              ) : null
             )}
+            {(allCards.length > 0 || state.status === 'loading') && matchingPlatforms.length > 0 ? (
+              <div className={css.groupDivider} />
+            ) : null}
+            <PlatformCatalogSections
+              platforms={platforms}
+              searchQuery={searchQuery}
+              hideEmpty={allCards.length > 0}
+              t={t}
+              onOpenPlatform={(id) => { setView({ kind: 'platform', id, from: 'settings' }) }}
+            />
           </div>
         </>
       ) : null}
@@ -430,6 +468,14 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
         />
       )}
 
+      {platformToast !== null ? (
+        <Toast
+          text={platformToast}
+          tone="success"
+          onDone={() => { setPlatformToast(null) }}
+        />
+      ) : null}
+
       {noticeLine !== null ? (
         <Toast
           text={noticeLine}
@@ -437,6 +483,8 @@ export function ToolsPage(props: ToolsPageProps): ReactNode {
           onDone={props.dismissNotice}
         />
       ) : null}
+
+      <ConnectedPlatformModal platforms={platforms} t={t} />
     </section>
   )
 }
@@ -451,7 +499,11 @@ export type ToolsSectionProps =
   }>
   & PropsStore<ReturnType<typeof createNavigationStore>>
 
-/** Section component mounted in settings.section for Tools. */
+/**
+ * Section component mounted in `settings.section` for Tools.
+ * @param props - Slot runtime, locale, injected face, and navigation store.
+ * @returns Tools page element tree.
+ */
 export function ToolsSection(props: ToolsSectionProps): ReactNode {
   return <ToolsPage {...props} slots={props.slots} locale={props.locale} />
 }

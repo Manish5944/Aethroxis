@@ -14,8 +14,8 @@ import type { PluginInstallFailureKind, Registry } from '@aethroxis/api-remotes/
 import {
   Button, IconCheckCircleFillRegular, IconChevronDownOutlineRegular, IconChevronLeftOutlineMedium,
   IconChevronRightOutlineRegular, IconCloseOutlineMedium,
-  IconDownloadOutlineRegular, IconInfoOutlineRegular, IconNewChatOutlineRegular,
-  IconPlusOutlineMedium, IconPlusOutlineRegular, IconRefreshOutlineRegular,
+  IconDownloadOutlineRegular, IconInfoOutlineRegular,
+  IconPlusOutlineRegular, IconRefreshOutlineRegular,
   IconSearchOutlineRegular, IconSettingsOutlineRegular, IconTrashOutlineRegular,
   IconWarningOutlineRegular, Input, Menu, MenuItemButton, Modal, pointerModality,
   PluginArtworkDefault, PluginArtworkLoop, PluginArtworkSubagent,
@@ -49,25 +49,17 @@ import voiceInputPreview from './assets/voice-input-preview.svg'
 import voiceInputPreviewZh from './assets/voice-input-preview.zh.svg'
 import {
   PLATFORMS_CATALOG,
-  PLATFORM_CATEGORIES,
-  createPlatformDraft,
   isPluginCategory,
-  type PlatformCatalogItem,
 } from './platforms-catalog.ts'
 import { CustomMcpModal } from './CustomMcpModal.tsx'
-import { ConnectPlatformModal } from './ConnectPlatformModal.tsx'
-import { PlatformDetail } from './PlatformDetail.tsx'
-import type {
-  PlatformIntegrationsSnapshot,
-  RedactedPlatformState,
-  SyncPlatformStateInput,
-} from '../shared/platform-integrations-types.ts'
 import {
-  loadPlatformCredentials,
-  removePlatformCredential,
-  savePlatformCredential,
-  type PlatformCredentialRecord,
-} from './platform-credentials-store.ts'
+  ConnectedPlatformDetail,
+  ConnectedPlatformModal,
+  IconThreeDots,
+  IconTryChat,
+  PlatformCatalogSections,
+  usePlatformIntegrationsState,
+} from './platforms-shared.tsx'
 import {
   deleteCustomMcpServer,
   loadCustomMcpServers,
@@ -107,21 +99,7 @@ export function IconMcpOutlineRegular({ size = 16 }: { readonly size?: number })
   )
 }
 
-/** Three horizontal dots icon for the platform card more options button. */
-export function IconThreeDots({ size = 16, className }: { readonly size?: number; readonly className?: string | undefined }): ReactNode {
-  return (
-    <svg width={size} height={size} viewBox="0 0 16 16" fill="currentColor" className={className} aria-hidden="true">
-      <circle cx="3" cy="8" r="1.5" />
-      <circle cx="8" cy="8" r="1.5" />
-      <circle cx="13" cy="8" r="1.5" />
-    </svg>
-  )
-}
-
-/** New chat / task icon for the "Try now" menu action. */
-export function IconTryChat({ size = 16, className }: { readonly size?: number; readonly className?: string | undefined }): ReactNode {
-  return <IconNewChatOutlineRegular size={size} className={className} />
-}
+export { IconThreeDots, IconTryChat }
 
 /** The primary action installs; the adjacent menu offers every add-plugin path. */
 function AddPluginMenu({ t, disabled, openInstall, renderSlot, onAddCustomMcp }: {
@@ -1682,61 +1660,31 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const [customMcpOpen, setCustomMcpOpen] = useState(false)
   const [customMcpServers, setCustomMcpServers] = useState<readonly CustomMcpServerConfig[]>(() => loadCustomMcpServers())
   const [mcpToast, setMcpToast] = useState<string | null>(null)
-  const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({})
-
-  const toggleCategory = (categoryKey: string): void => {
-    setExpandedCategories(prev => ({
-      ...prev,
-      [categoryKey]: !prev[categoryKey],
-    }))
-  }
-
-  const [hostPlatformStates, setHostPlatformStates] = useState<Readonly<Record<string, RedactedPlatformState>>>({})
   const hostIntegrations = props.platformIntegrations
 
-  const applyHostSnapshot = (snap: PlatformIntegrationsSnapshot): void => {
-    const map: Record<string, RedactedPlatformState> = {}
-    const hostInstalled: string[] = []
-    const hostDisabled: string[] = []
-    for (const p of snap.platforms) {
-      map[p.platformId] = p
-      if (p.installed) {
-        hostInstalled.push(p.platformId)
-        if (!p.enabled) hostDisabled.push(p.platformId)
-      }
-    }
-    setHostPlatformStates(map)
-    if (hostInstalled.length > 0) {
-      setInstalledPlatformIds((prev) => {
-        const merged = [...new Set([...prev, ...hostInstalled])]
-        try { localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(merged)) } catch { /* ignore */ }
-        return merged
-      })
-      setDisabledPlatformIds((prev) => {
-        const next = prev.filter(id => !(id in map))
-        for (const id of hostDisabled) {
-          if (!next.includes(id)) next.push(id)
-        }
-        try { localStorage.setItem('dsh_disabled_platform_ids', JSON.stringify(next)) } catch { /* ignore */ }
-        return next
-      })
-    }
-    if (snap.customMcps.length > 0) {
-      setCustomMcpServers(snap.customMcps.map(m => m.config))
-    }
-  }
+  const platforms = usePlatformIntegrationsState({
+    hostIntegrations,
+    startSession: props.startSession,
+    selectPanel: () => { props.selectPanel?.(null) },
+    t,
+    onToast: setMcpToast,
+    onCustomMcpsSnapshot: (servers) => { setCustomMcpServers(servers) },
+  })
 
-  const syncPlatformToHost = (input: SyncPlatformStateInput): void => {
-    if (!hostIntegrations) return
-    void hostIntegrations.syncPlatformState(input).then(applyHostSnapshot).catch(() => undefined)
-  }
+  const {
+    installedPlatforms,
+    disabledPlatformIds,
+    openMenuId,
+    setOpenMenuId,
+    togglePlatformEnabled,
+  } = platforms
 
   const handleSaveCustomMcp = (newServer: CustomMcpServerConfig): void => {
     const updated = saveCustomMcpServer(newServer)
     setCustomMcpServers(updated)
     setMcpToast(t('mcpServerAddedToast', { name: newServer.serverName }))
     if (hostIntegrations) {
-      void hostIntegrations.saveCustomMcp(newServer).then(applyHostSnapshot).catch(() => undefined)
+      void hostIntegrations.saveCustomMcp(newServer).then(platforms.applyHostSnapshot).catch(() => undefined)
     }
   }
 
@@ -1744,7 +1692,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     const updated = deleteCustomMcpServer(id)
     setCustomMcpServers(updated)
     if (hostIntegrations) {
-      void hostIntegrations.deleteCustomMcp(id).then(applyHostSnapshot).catch(() => undefined)
+      void hostIntegrations.deleteCustomMcp(id).then(platforms.applyHostSnapshot).catch(() => undefined)
     }
   }
 
@@ -1752,7 +1700,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     const updated = toggleCustomMcpServer(id, enabled)
     setCustomMcpServers(updated)
     if (hostIntegrations) {
-      void hostIntegrations.toggleCustomMcp(id, enabled).then(applyHostSnapshot).catch(() => undefined)
+      void hostIntegrations.toggleCustomMcp(id, enabled).then(platforms.applyHostSnapshot).catch(() => undefined)
     }
   }
 
@@ -1791,131 +1739,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const openSettings = (): void => {
     setInSettingsView(true)
   }
-
-  const [installedPlatformIds, setInstalledPlatformIds] = useState<string[]>(() => {
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('dsh_installed_platform_ids') : null
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved)
-        if (Array.isArray(parsed)) {
-          return parsed.filter((x): x is string => typeof x === 'string')
-        }
-      }
-    } catch { /* ignore */ }
-    const creds = loadPlatformCredentials()
-    return Object.keys(creds)
-  })
-
-  const [platformCredentials, setPlatformCredentials] = useState<Record<string, PlatformCredentialRecord>>(() => {
-    return loadPlatformCredentials()
-  })
-
-  const [disabledPlatformIds, setDisabledPlatformIds] = useState<string[]>(() => {
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem('dsh_disabled_platform_ids') : null
-      if (saved) {
-        const parsed: unknown = JSON.parse(saved)
-        if (Array.isArray(parsed)) {
-          return parsed.filter((x): x is string => typeof x === 'string')
-        }
-      }
-    } catch { /* ignore */ }
-    return []
-  })
-
-  const togglePlatformEnabled = (platformId: string, enabled?: boolean): void => {
-    setDisabledPlatformIds((prev) => {
-      const isCurrentlyDisabled = prev.includes(platformId)
-      const shouldBeDisabled = enabled !== undefined ? !enabled : !isCurrentlyDisabled
-      const next = shouldBeDisabled
-        ? (isCurrentlyDisabled ? prev : [...prev, platformId])
-        : prev.filter(id => id !== platformId)
-      try {
-        localStorage.setItem('dsh_disabled_platform_ids', JSON.stringify(next))
-      } catch { /* ignore */ }
-      syncPlatformToHost({
-        platformId,
-        installed: installedPlatformIds.includes(platformId) || platformCredentials[platformId] !== undefined,
-        enabled: !shouldBeDisabled,
-      })
-      return next
-    })
-  }
-
-  const [connectModalPlatform, setConnectModalPlatform] = useState<PlatformCatalogItem | null>(null)
-
-  const toggleInstallPlatform = (platformId: string): void => {
-    setInstalledPlatformIds((prev) => {
-      const isCurrentlyInstalled = prev.includes(platformId)
-      const next = isCurrentlyInstalled
-        ? prev.filter(id => id !== platformId)
-        : [...prev, platformId]
-      try {
-        localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(next))
-      } catch { /* ignore */ }
-      if (isCurrentlyInstalled) {
-        removePlatformCredential(platformId)
-        setPlatformCredentials((curr) => {
-          if (!curr[platformId]) return curr
-          const { [platformId]: _, ...remaining } = curr
-          return remaining
-        })
-        if (hostIntegrations) {
-          void hostIntegrations.removePlatform(platformId).then(applyHostSnapshot).catch(() => undefined)
-        }
-      } else {
-        const existingCred = platformCredentials[platformId]
-        syncPlatformToHost({
-          platformId,
-          installed: true,
-          enabled: !disabledPlatformIds.includes(platformId),
-          ...(existingCred ? {
-            credential: {
-              apiKey: existingCred.apiKey,
-              secondaryKey: existingCred.secondaryKey,
-              fields: existingCred.fields ?? {},
-            },
-          } : {}),
-        })
-      }
-      return next
-    })
-  }
-
-  useEffect(() => {
-    if (!hostIntegrations) return
-    const controller = new AbortController()
-    const isAborted = (): boolean => controller.signal.aborted
-    void hostIntegrations.getState().then(async (snap) => {
-      if (isAborted()) return
-      applyHostSnapshot(snap)
-      const known = new Set(snap.platforms.map(p => p.platformId))
-      for (const id of installedPlatformIds) {
-        if (known.has(id)) continue
-        const cred = platformCredentials[id]
-        const nextSnap = await hostIntegrations.syncPlatformState({
-          platformId: id,
-          installed: true,
-          enabled: !disabledPlatformIds.includes(id),
-          ...(cred ? {
-            credential: {
-              apiKey: cred.apiKey,
-              secondaryKey: cred.secondaryKey,
-              fields: cred.fields ?? {},
-            },
-          } : {}),
-        }).catch(() => null)
-        if (!isAborted() && nextSnap !== null) {
-          applyHostSnapshot(nextSnap)
-        }
-      }
-    }).catch(() => undefined)
-    return () => { controller.abort() }
-  }, [hostIntegrations])
-
-  const installedPlatforms = installedPlatformIds
-    .map(id => PLATFORMS_CATALOG.find(p => p.id === id))
-    .filter((p): p is PlatformCatalogItem => p !== undefined)
 
   const iconsRowRef = useRef<HTMLDivElement>(null)
   const trackRef = useRef<HTMLDivElement>(null)
@@ -1993,35 +1816,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     window.addEventListener('mouseup', onMouseUp)
   }
 
-  const [openMenuId, setOpenMenuId] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (openMenuId === null) return
-    const handleOutsideClick = (): void => {
-      setOpenMenuId(null)
-    }
-    const timer = setTimeout(() => {
-      window.addEventListener('click', handleOutsideClick)
-    }, 0)
-    return () => {
-      clearTimeout(timer)
-      window.removeEventListener('click', handleOutsideClick)
-    }
-  }, [openMenuId])
-
-  const handleLaunchPlatform = (item: PlatformCatalogItem, customPrompt?: string): void => {
-    const draft = createPlatformDraft(item, customPrompt)
-    if (typeof props.startSession === 'function') {
-      props.startSession({ prompt: draft, clearPreviousDraft: true })
-      return
-    }
-
-    const anyProps = props as { selectPanel?: ((id: string | null) => void) | undefined }
-    if (typeof anyProps.selectPanel === 'function') {
-      anyProps.selectPanel(null)
-    }
-  }
-
   const handleLaunchPackage = (pkg: PackageView): void => {
     const { title } = packageText(pkg, resolveText)
     const starterPrompt = `help me use ${title}`
@@ -2047,131 +1841,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       props.startSession({ prompt: draft, clearPreviousDraft: true })
       return
     }
-
-    const anyProps = props as { selectPanel?: ((id: string | null) => void) | undefined }
-    if (typeof anyProps.selectPanel === 'function') {
-      anyProps.selectPanel(null)
-    }
-  }
-
-  const renderPlatformCard = (item: PlatformCatalogItem): ReactNode => {
-    const isInstalled = installedPlatformIds.includes(item.id)
-    return (
-      <div
-        key={item.id}
-        className={css.platformCard}
-        onClick={() => {
-          setView({ kind: 'platform', id: item.id, from: 'public' })
-        }}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            setView({ kind: 'platform', id: item.id, from: 'public' })
-          }
-        }}
-        title={item.name}
-      >
-        <div className={css.platformCardLeft}>
-          <div className={css.platformLogoWrap}>
-            <img
-              src={item.iconUri}
-              alt=""
-              className={css.platformLogoImg}
-            />
-          </div>
-          <div className={css.platformCardMeta}>
-            <div className={css.platformNameRow}>
-              <span className={css.platformName}>{item.name}</span>
-            </div>
-            <span className={css.platformDesc}>{item.description}</span>
-          </div>
-        </div>
-        <div className={css.platformCardRight} onClick={(e) => { e.stopPropagation() }}>
-          {isInstalled ? (
-            <>
-              <button
-                type="button"
-                className={css.platformDotsBtn}
-                aria-label={`Options for ${item.name}`}
-                aria-haspopup="menu"
-                aria-expanded={openMenuId === item.id}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setOpenMenuId(prev => prev === item.id ? null : item.id)
-                }}
-              >
-                <IconThreeDots size={16} />
-              </button>
-
-              {openMenuId === item.id && (
-                <div
-                  className={css.platformContextMenu}
-                  role="menu"
-                  onClick={(e) => { e.stopPropagation() }}
-                >
-                  <button
-                    type="button"
-                    className={css.contextMenuItem}
-                    role="menuitem"
-                    onClick={() => {
-                      setOpenMenuId(null)
-                      handleLaunchPlatform(item)
-                    }}
-                  >
-                    <IconTryChat size={16} className={css.contextMenuIcon} />
-                    <span>Try now</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    className={css.contextMenuItem}
-                    role="menuitem"
-                    onClick={() => {
-                      setOpenMenuId(null)
-                      setView({ kind: 'platform', id: item.id, from: 'public' })
-                    }}
-                  >
-                    <IconSettingsOutlineRegular size={16} className={css.contextMenuIcon} />
-                    <span>Configure</span>
-                  </button>
-
-                  <div className={css.contextMenuDivider} />
-
-                  <button
-                    type="button"
-                    className={`${css.contextMenuItem} ${css.contextMenuItemDanger}`}
-                    role="menuitem"
-                    onClick={() => {
-                      toggleInstallPlatform(item.id)
-                      setOpenMenuId(null)
-                    }}
-                  >
-                    <IconTrashOutlineRegular size={16} className={css.contextMenuIcon} />
-                    <span>Uninstall</span>
-                  </button>
-                </div>
-              )}
-            </>
-          ) : (
-            <button
-              type="button"
-              className={css.platformPlusBtn}
-              aria-label={`Connect ${item.name}`}
-              title={`Connect ${item.name}`}
-              onClick={(e) => {
-                e.stopPropagation()
-                toggleInstallPlatform(item.id)
-                setMcpToast(t('platformConnectionSuccess'))
-              }}
-            >
-              <IconPlusOutlineMedium size={18} className={css.platformPlusIcon} />
-            </button>
-          )}
-        </div>
-      </div>
-    )
+    props.selectPanel?.(null)
   }
 
   const renderPackageCardAsPlatform = (pkg: PackageView): ReactNode => {
@@ -2328,9 +1998,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     )
   }
 
-  const connectedPlatforms = installedPlatformIds
-    .map(id => PLATFORMS_CATALOG.find(p => p.id === id))
-    .filter((p): p is PlatformCatalogItem => p !== undefined)
+  const connectedPlatforms = installedPlatforms
 
   const connectedPluginsList = connectedPlatforms.filter(p => isPluginCategory(p.category))
   const connectedAppsList = connectedPlatforms.filter(p => !isPluginCategory(p.category))
@@ -2531,12 +2199,10 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         : null}
       {onInstalled && loaded && openPlatform !== undefined
         ? (
-          <PlatformDetail
+          <ConnectedPlatformDetail
             platform={openPlatform}
-            credential={platformCredentials[openPlatform.id] ?? null}
-            isEnabled={!disabledPlatformIds.includes(openPlatform.id)}
-            isInstalled={installedPlatformIds.includes(openPlatform.id)}
-            liveState={hostPlatformStates[openPlatform.id]}
+            platforms={platforms}
+            hostIntegrations={hostIntegrations}
             t={t}
             onBack={() => {
               if ('from' in view && view.from === 'settings') {
@@ -2544,61 +2210,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
               }
               setView({ kind: 'list' })
             }}
-            onToggleEnabled={(enabled) => {
-              togglePlatformEnabled(openPlatform.id, enabled)
-            }}
-            onToggleMcp={(mcpEnabled) => {
-              syncPlatformToHost({
-                platformId: openPlatform.id,
-                installed: true,
-                enabled: !disabledPlatformIds.includes(openPlatform.id),
-                mcpEnabled,
-              })
-            }}
-            onOpenSettings={() => {
-              setConnectModalPlatform(openPlatform)
-            }}
-            onInstall={() => {
-              if (!installedPlatformIds.includes(openPlatform.id)) {
-                toggleInstallPlatform(openPlatform.id)
-              }
-              setMcpToast(t('platformConnectionSuccess'))
-            }}
-            onTryNow={(promptText) => {
-              handleLaunchPlatform(openPlatform, promptText)
-            }}
-            onDisconnect={() => {
-              removePlatformCredential(openPlatform.id)
-              setPlatformCredentials((prev) => {
-                const { [openPlatform.id]: _, ...remaining } = prev
-                return remaining
-              })
-              if (hostIntegrations) {
-                syncPlatformToHost({
-                  platformId: openPlatform.id,
-                  installed: installedPlatformIds.includes(openPlatform.id),
-                  enabled: !disabledPlatformIds.includes(openPlatform.id),
-                })
-              }
-              setMcpToast(t('platformDisconnectBtn'))
-            }}
-            onTestConnection={hostIntegrations ? () => hostIntegrations.testPlatformConnection(openPlatform.id) : undefined}
-            onUninstall={() => {
-              removePlatformCredential(openPlatform.id)
-              setPlatformCredentials((prev) => {
-                const { [openPlatform.id]: _, ...remaining } = prev
-                return remaining
-              })
-              setInstalledPlatformIds((prev) => {
-                const next = prev.filter(id => id !== openPlatform.id)
-                try {
-                  localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(next))
-                } catch { /* ignore */ }
-                return next
-              })
-              if (hostIntegrations) {
-                void hostIntegrations.removePlatform(openPlatform.id).then(applyHostSnapshot).catch(() => undefined)
-              }
+            onUninstalled={() => {
               if ('from' in view && view.from === 'settings') {
                 setInSettingsView(true)
               }
@@ -3005,91 +2617,47 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                     </div>
                   </div>
 
-                  <div className={css.platformsCatalogWrapper}>
-                    {searchQuery ? (
-                      (() => {
-                        const normalized = searchQuery.trim().toLowerCase()
-                        const filteredPlatforms = PLATFORMS_CATALOG.filter(item =>
-                          item.name.toLowerCase().includes(normalized) ||
-                          item.category.toLowerCase().includes(normalized) ||
-                          item.description.toLowerCase().includes(normalized),
-                        )
-                        const filteredPackages = userInstalled.filter((pkg) => {
+                  <PlatformCatalogSections
+                    platforms={platforms}
+                    searchQuery={searchQuery}
+                    t={t}
+                    onOpenPlatform={(id) => { setView({ kind: 'platform', id, from: 'public' }) }}
+                    leadingSearchCards={searchQuery
+                      ? userInstalled
+                        .filter((pkg) => {
+                          const normalized = searchQuery.trim().toLowerCase()
                           const tInfo = packageText(pkg, resolveText)
                           return pkg.name.toLowerCase().includes(normalized) ||
                             tInfo.title.toLowerCase().includes(normalized) ||
                             (tInfo.description?.toLowerCase().includes(normalized) ?? false) ||
                             (pkg.description?.toLowerCase().includes(normalized) ?? false)
                         })
-                        if (filteredPlatforms.length === 0 && filteredPackages.length === 0) {
-                          return <p className={css.empty}>{t('partsFilterEmpty')}</p>
-                        }
-                        return (
-                          <div className={css.platformCategorySection}>
-                            <div className={css.platformCategoryHead}>
-                              <h3 className={css.platformCategoryTitle}>
-                                Results ({filteredPlatforms.length + filteredPackages.length})
-                              </h3>
-                            </div>
-                            <div className={css.platformGrid}>
-                              {filteredPackages.map(renderPackageCardAsPlatform)}
-                              {filteredPlatforms.map(renderPlatformCard)}
-                            </div>
-                          </div>
-                        )
-                      })()
-                    ) : (
-                      <>
-                        {userInstalled.length > 0 && (
-                          <div className={css.platformCategorySection}>
-                            <button
-                              type="button"
-                              className={css.platformCategoryHead}
-                              onClick={() => { toggleCategory('__installed__') }}
-                              aria-expanded={userInstalled.length <= 6 || !!expandedCategories['__installed__']}
-                            >
-                              <h3 className={css.platformCategoryTitle}>Installed Plugins ({userInstalled.length})</h3>
-                              {userInstalled.length > 6 && (
-                                <IconChevronRightOutlineRegular
-                                  className={`${css.platformCategoryChevron}${expandedCategories['__installed__'] ? ` ${css.platformCategoryChevronExpanded}` : ''}`}
-                                  aria-hidden="true"
-                                />
-                              )}
-                            </button>
-                            <div className={css.platformGrid}>
-                              {(expandedCategories['__installed__'] ? userInstalled : userInstalled.slice(0, 6)).map(renderPackageCardAsPlatform)}
-                            </div>
-                          </div>
-                        )}
-                        {/* Categories */}
-                        {PLATFORM_CATEGORIES.map((category) => {
-                          const items = PLATFORMS_CATALOG.filter(p => p.category === category)
-                          if (items.length === 0) return null
-                          const isExpanded = !!expandedCategories[category]
-                          const visibleItems = isExpanded ? items : items.slice(0, 6)
-                          return (
-                            <div key={category} className={css.platformCategorySection}>
-                              <button
-                                type="button"
-                                className={css.platformCategoryHead}
-                                onClick={() => { toggleCategory(category) }}
-                                aria-expanded={isExpanded}
-                              >
-                                <h3 className={css.platformCategoryTitle}>{category}</h3>
-                                <IconChevronRightOutlineRegular
-                                  className={`${css.platformCategoryChevron}${isExpanded ? ` ${css.platformCategoryChevronExpanded}` : ''}`}
-                                  aria-hidden="true"
-                                />
-                              </button>
-                              <div className={css.platformGrid}>
-                                {visibleItems.map(renderPlatformCard)}
-                              </div>
-                            </div>
-                          )
-                        })}
-                      </>
-                    )}
-                  </div>
+                        .map(renderPackageCardAsPlatform)
+                      : undefined}
+                    leadingCategorySection={!searchQuery && userInstalled.length > 0 ? (
+                      <div className={css.platformCategorySection}>
+                        <button
+                          type="button"
+                          className={css.platformCategoryHead}
+                          onClick={() => { platforms.toggleCategory('__installed__') }}
+                          aria-expanded={userInstalled.length <= 6 || !!platforms.expandedCategories['__installed__']}
+                        >
+                          <h3 className={css.platformCategoryTitle}>
+                            {t('platformInstalledPluginsHeading', { count: userInstalled.length })}
+                          </h3>
+                          {userInstalled.length > 6 && (
+                            <IconChevronRightOutlineRegular
+                              className={`${css.platformCategoryChevron}${platforms.expandedCategories['__installed__'] ? ` ${css.platformCategoryChevronExpanded}` : ''}`}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                        <div className={css.platformGrid}>
+                          {(platforms.expandedCategories['__installed__'] ? userInstalled : userInstalled.slice(0, 6)).map(renderPackageCardAsPlatform)}
+                        </div>
+                      </div>
+                    ) : undefined}
+                  />
                 </>
               )}
               {state.status === 'error' && !refreshing ? (
@@ -3184,83 +2752,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         t={t}
         onSave={handleSaveCustomMcp}
       />
-      <ConnectPlatformModal
-        open={connectModalPlatform !== null}
-        platform={connectModalPlatform}
-        existingCredential={connectModalPlatform ? (platformCredentials[connectModalPlatform.id] ?? null) : null}
-        onClose={() => { setConnectModalPlatform(null) }}
-        onSave={(cred) => {
-          if (connectModalPlatform) {
-            savePlatformCredential(connectModalPlatform.id, cred)
-            const resolvedApiKey = cred.apiKey ||
-              cred.fields['apiKey'] ||
-              cred.fields['token'] ||
-              cred.fields['apiToken'] ||
-              cred.fields['password'] ||
-              cred.fields['authToken'] ||
-              Object.values(cred.fields)[0] ||
-              ''
-            const resolvedSecondary = cred.secondaryKey ||
-              cred.fields['projectUrl'] ||
-              cred.fields['host'] ||
-              cred.fields['instanceUrl'] ||
-              cred.fields['baseUrl'] ||
-              undefined
-
-            setPlatformCredentials(prev => ({
-              ...prev,
-              [connectModalPlatform.id]: {
-                apiKey: resolvedApiKey,
-                ...(resolvedSecondary ? { secondaryKey: resolvedSecondary } : {}),
-                fields: cred.fields,
-                connectedAt: Date.now(),
-              },
-            }))
-            if (!installedPlatformIds.includes(connectModalPlatform.id)) {
-              setInstalledPlatformIds((prev) => {
-                const next = [...prev, connectModalPlatform.id]
-                try {
-                  localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(next))
-                } catch { /* ignore */ }
-                return next
-              })
-            }
-            syncPlatformToHost({
-              platformId: connectModalPlatform.id,
-              installed: true,
-              enabled: !disabledPlatformIds.includes(connectModalPlatform.id),
-              credential: {
-                apiKey: resolvedApiKey,
-                ...(resolvedSecondary ? { secondaryKey: resolvedSecondary } : {}),
-                fields: cred.fields,
-              },
-            })
-            setMcpToast(t('platformConnectionSuccess'))
-          }
-          setConnectModalPlatform(null)
-        }}
-        onDisconnect={() => {
-          if (connectModalPlatform) {
-            removePlatformCredential(connectModalPlatform.id)
-            setPlatformCredentials((prev) => {
-              const { [connectModalPlatform.id]: _, ...remaining } = prev
-              return remaining
-            })
-            setInstalledPlatformIds((prev) => {
-              const next = prev.filter(id => id !== connectModalPlatform.id)
-              try {
-                localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(next))
-              } catch { /* ignore */ }
-              return next
-            })
-            if (hostIntegrations) {
-              void hostIntegrations.removePlatform(connectModalPlatform.id).then(applyHostSnapshot).catch(() => undefined)
-            }
-          }
-          setConnectModalPlatform(null)
-        }}
-        t={t}
-      />
+      <ConnectedPlatformModal platforms={platforms} t={t} />
     </section>
   )
 }

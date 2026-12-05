@@ -18,6 +18,7 @@ import {
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
   IconSettingsOutlineMedium, IconUserOutlineMedium, IconLightOutlineMedium,
   IconSearchOutlineRegular, IconKeyboardOutlineMedium, IconPluginPinwheelOutlineMedium,
+  IconWrenchOutlineMedium,
 } from '@aethroxis/client-ui-primitives'
 import type { ConnectionIndicatorState } from '@aethroxis/client-ui-primitives'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
@@ -40,6 +41,7 @@ function navIcon(id: string) {
   if (id === 'archived-sessions') return <IconArchiveOutlineMedium className={css.navIcon} size={20} />
   if (id === 'shortcuts') return <IconKeyboardOutlineMedium className={css.navIcon} size={20} />
   if (id === 'plugin-manager') return <IconPluginPinwheelOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'tools') return <IconWrenchOutlineMedium className={css.navIcon} size={20} />
   return <IconSettingsOutlineMedium className={css.navIcon} size={20} />
 }
 
@@ -394,7 +396,7 @@ export function SettingsRoot(props: SettingsRootComponentProps) {
         {portalTarget && createPortal(
           <div className={css.mainScrollArea}>
             <div className={css.mainContentInner}>
-              {active !== 'general' && active !== 'appearance' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && (
+              {active !== 'general' && active !== 'appearance' && active !== 'models' && active !== 'shortcuts' && active !== 'archived-sessions' && active !== 'plugin-manager' && active !== 'tools' && (
                 <div className={css.mainContentHeader}>
                   <div className={css.mainContentActions}>
                     {renderSlot('settings.action', {})}
