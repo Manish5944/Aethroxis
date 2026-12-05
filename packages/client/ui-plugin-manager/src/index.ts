@@ -10,11 +10,9 @@ export { PlatformIntegrationsService } from './platform-integrations-service.ts'
 export type {
   CustomMcpServerConfig,
   McpLiveStatus,
-  PlatformConnectionTestResult,
   PlatformIntegrationsSnapshot,
   RedactedCustomMcpState,
   RedactedPlatformState,
-  StoredPlatformCredential,
   SyncPlatformStateInput,
 } from './shared/platform-integrations-types.ts'
 

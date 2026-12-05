@@ -1,17 +1,16 @@
 /**
- * Client-side RPC wrapper and shared UI face for Host-backed platform integrations.
+ * Client-side RPC wrapper and shared UI face for Host-backed platform state and custom MCP servers.
  * Degrades cleanly when running in an isolated viewer harness without a mounted Host bridge.
  */
 
 import type { RemoteResult } from '@aethroxis/typert-protocol'
 import type {
   CustomMcpServerConfig,
-  PlatformConnectionTestResult,
   PlatformIntegrationsSnapshot,
   SyncPlatformStateInput,
 } from '../shared/platform-integrations-types.ts'
 
-/** Minimal Host Remote namespace surface for platform integrations. */
+/** Minimal Host Remote namespace surface for platform state and custom MCPs. */
 export interface PlatformIntegrationsRemoteApi {
   readonly getState: () => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
   readonly syncPlatformState: (raw: SyncPlatformStateInput) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
@@ -19,16 +18,15 @@ export interface PlatformIntegrationsRemoteApi {
   readonly saveCustomMcp: (raw: CustomMcpServerConfig) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
   readonly toggleCustomMcp: (id: string, enabled: boolean) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
   readonly deleteCustomMcp: (id: string) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
-  readonly testPlatformConnection: (platformId: string) => Promise<RemoteResult<PlatformConnectionTestResult>>
 }
 
-/** Injected UI face allowing PluginManagerPage to persist and verify Host platform integrations. */
+/** Injected UI face allowing PluginManagerPage to persist Host platform state and custom MCPs. */
 export interface PlatformIntegrationsFace {
-  /** Load the redacted integration snapshot held by the Host. */
+  /** Load the current snapshot held by the Host. */
   readonly getState: () => Promise<PlatformIntegrationsSnapshot>
-  /** Persist credentials, enabled status, and MCP state on the Host. */
+  /** Persist installed and enabled status on the Host. */
   readonly syncPlatformState: (input: SyncPlatformStateInput) => Promise<PlatformIntegrationsSnapshot>
-  /** Remove credentials, live skills, and MCP bridges for a platform on the Host. */
+  /** Remove a platform entry from the Host. */
   readonly removePlatform: (platformId: string) => Promise<PlatformIntegrationsSnapshot>
   /** Save or update a custom MCP server on the Host. */
   readonly saveCustomMcp: (server: CustomMcpServerConfig) => Promise<PlatformIntegrationsSnapshot>
@@ -36,8 +34,6 @@ export interface PlatformIntegrationsFace {
   readonly toggleCustomMcp: (id: string, enabled: boolean) => Promise<PlatformIntegrationsSnapshot>
   /** Remove a custom MCP server from the Host. */
   readonly deleteCustomMcp: (id: string) => Promise<PlatformIntegrationsSnapshot>
-  /** Probe a platform API or live MCP endpoint from the Host. */
-  readonly testPlatformConnection: (platformId: string) => Promise<PlatformConnectionTestResult>
 }
 
 function unwrapRemote<T>(result: RemoteResult<T>): T {
@@ -63,6 +59,5 @@ export function createPlatformIntegrationsFace(
     saveCustomMcp: async server => unwrapRemote(await remote.saveCustomMcp(server)),
     toggleCustomMcp: async (id, enabled) => unwrapRemote(await remote.toggleCustomMcp(id, enabled)),
     deleteCustomMcp: async id => unwrapRemote(await remote.deleteCustomMcp(id)),
-    testPlatformConnection: async platformId => unwrapRemote(await remote.testPlatformConnection(platformId)),
   }
 }

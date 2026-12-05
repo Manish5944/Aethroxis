@@ -1,6 +1,6 @@
 /**
- * Shared platform integration state, catalog cards, detail wrapper, and
- * credential modal used by both Plugins and Settings Tools views.
+ * Shared platform integration state, catalog cards, and detail wrapper
+ * used by the Plugins view and Plugins Settings view.
  */
 
 import { useEffect, useState, type ReactNode } from 'react'
@@ -10,22 +10,15 @@ import {
   IconPlusOutlineMedium,
   IconSettingsOutlineRegular,
   IconTrashOutlineRegular,
+  Switch,
 } from '@aethroxis/client-ui-primitives'
 import type {
   PlatformIntegrationsSnapshot,
-  RedactedPlatformState,
   SyncPlatformStateInput,
 } from '../shared/platform-integrations-types.ts'
 import type { CustomMcpServerConfig } from './custom-mcp-store.ts'
-import { ConnectPlatformModal } from './ConnectPlatformModal.tsx'
 import { PlatformDetail } from './PlatformDetail.tsx'
 import type { PlatformIntegrationsFace } from './platform-integrations-bridge.ts'
-import {
-  loadPlatformCredentials,
-  removePlatformCredential,
-  savePlatformCredential,
-  type PlatformCredentialRecord,
-} from './platform-credentials-store.ts'
 import {
   PLATFORM_CATEGORIES,
   PLATFORMS_CATALOG,
@@ -80,7 +73,7 @@ export function IconTryChat({ size = 16, className }: {
   return <IconNewChatOutlineRegular size={size} className={className} />
 }
 
-/** Hook options for managing platform integrations, Host sync, and category expansion. */
+/** Hook options for managing catalog platform toggles, Host sync, and category expansion. */
 export interface PlatformIntegrationsOptions {
   /** Optional Host integration bridge over Typert Remote. */
   readonly hostIntegrations?: PlatformIntegrationsFace | undefined
@@ -100,32 +93,22 @@ export interface PlatformIntegrationsOptions {
 export interface PlatformIntegrationsState {
   readonly installedPlatformIds: string[]
   readonly installedPlatforms: PlatformCatalogItem[]
-  readonly platformCredentials: Record<string, PlatformCredentialRecord>
   readonly disabledPlatformIds: string[]
-  readonly hostPlatformStates: Readonly<Record<string, RedactedPlatformState>>
-  readonly connectModalPlatform: PlatformCatalogItem | null
-  readonly setConnectModalPlatform: (platform: PlatformCatalogItem | null) => void
   readonly openMenuId: string | null
   readonly setOpenMenuId: (updater: string | null | ((prev: string | null) => string | null)) => void
   readonly expandedCategories: Record<string, boolean>
   readonly toggleCategory: (categoryKey: string) => void
   readonly togglePlatformEnabled: (platformId: string, enabled?: boolean) => void
   readonly toggleInstallPlatform: (platformId: string) => void
-  readonly disconnectPlatform: (platformId: string) => void
   readonly uninstallPlatform: (platformId: string) => void
-  readonly savePlatformCredentials: (platformId: string, cred: {
-    apiKey?: string | undefined
-    secondaryKey?: string | undefined
-    fields: Record<string, string>
-  }) => void
   readonly syncPlatformToHost: (input: SyncPlatformStateInput) => void
   readonly applyHostSnapshot: (snap: PlatformIntegrationsSnapshot) => void
-  readonly handleLaunchPlatform: (item: PlatformCatalogItem, customPrompt?: string) => void
+  readonly handleLaunchPlatform: (item: PlatformCatalogItem) => void
 }
 
 /**
  * Manages connected platform state, local persistence, Host snapshot sync,
- * credential updates, and catalog category expansion.
+ * and catalog category expansion without requiring API keys or credential forms.
  * @param options - Host bridge, session launcher, toast notifier, and translator.
  * @returns Shared platform integration state and callbacks.
  */
@@ -138,16 +121,11 @@ export function usePlatformIntegrationsState({
   onCustomMcpsSnapshot,
 }: PlatformIntegrationsOptions): PlatformIntegrationsState {
   const [installedPlatformIds, setInstalledPlatformIds] = useState<string[]>(() => {
-    return readStoredIds(STORAGE_INSTALLED_PLATFORMS) ?? Object.keys(loadPlatformCredentials())
-  })
-  const [platformCredentials, setPlatformCredentials] = useState<Record<string, PlatformCredentialRecord>>(() => {
-    return loadPlatformCredentials()
+    return readStoredIds(STORAGE_INSTALLED_PLATFORMS) ?? []
   })
   const [disabledPlatformIds, setDisabledPlatformIds] = useState<string[]>(() => {
     return readStoredIds(STORAGE_DISABLED_PLATFORMS) ?? []
   })
-  const [hostPlatformStates, setHostPlatformStates] = useState<Readonly<Record<string, RedactedPlatformState>>>({})
-  const [connectModalPlatform, setConnectModalPlatform] = useState<PlatformCatalogItem | null>(null)
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({})
 
@@ -159,17 +137,16 @@ export function usePlatformIntegrationsState({
   }
 
   const applyHostSnapshot = (snap: PlatformIntegrationsSnapshot): void => {
-    const map: Record<string, RedactedPlatformState> = {}
+    const knownDisabled = new Map<string, boolean>()
     const hostInstalled: string[] = []
     const hostDisabled: string[] = []
     for (const p of snap.platforms) {
-      map[p.platformId] = p
+      knownDisabled.set(p.platformId, !p.enabled)
       if (p.installed) {
         hostInstalled.push(p.platformId)
         if (!p.enabled) hostDisabled.push(p.platformId)
       }
     }
-    setHostPlatformStates(map)
     if (hostInstalled.length > 0) {
       setInstalledPlatformIds((prev) => {
         const merged = [...new Set([...prev, ...hostInstalled])]
@@ -177,7 +154,7 @@ export function usePlatformIntegrationsState({
         return merged
       })
       setDisabledPlatformIds((prev) => {
-        const next = prev.filter(id => !(id in map))
+        const next = prev.filter(id => !knownDisabled.has(id))
         for (const id of hostDisabled) {
           if (!next.includes(id)) next.push(id)
         }
@@ -205,7 +182,7 @@ export function usePlatformIntegrationsState({
       writeStoredIds(STORAGE_DISABLED_PLATFORMS, next)
       syncPlatformToHost({
         platformId,
-        installed: installedPlatformIds.includes(platformId) || platformCredentials[platformId] !== undefined,
+        installed: installedPlatformIds.includes(platformId),
         enabled: !shouldBeDisabled,
       })
       return next
@@ -213,15 +190,15 @@ export function usePlatformIntegrationsState({
   }
 
   const uninstallPlatform = (platformId: string): void => {
-    removePlatformCredential(platformId)
-    setPlatformCredentials((curr) => {
-      if (!curr[platformId]) return curr
-      const { [platformId]: _, ...remaining } = curr
-      return remaining
-    })
     setInstalledPlatformIds((prev) => {
       const next = prev.filter(id => id !== platformId)
       writeStoredIds(STORAGE_INSTALLED_PLATFORMS, next)
+      return next
+    })
+    setDisabledPlatformIds((prev) => {
+      if (!prev.includes(platformId)) return prev
+      const next = prev.filter(id => id !== platformId)
+      writeStoredIds(STORAGE_DISABLED_PLATFORMS, next)
       return next
     })
     if (hostIntegrations) {
@@ -240,88 +217,16 @@ export function usePlatformIntegrationsState({
       writeStoredIds(STORAGE_INSTALLED_PLATFORMS, next)
       return next
     })
-    const existingCred = platformCredentials[platformId]
+    setDisabledPlatformIds((prev) => {
+      if (!prev.includes(platformId)) return prev
+      const next = prev.filter(id => id !== platformId)
+      writeStoredIds(STORAGE_DISABLED_PLATFORMS, next)
+      return next
+    })
     syncPlatformToHost({
       platformId,
       installed: true,
-      enabled: !disabledPlatformIds.includes(platformId),
-      ...(existingCred ? {
-        credential: {
-          apiKey: existingCred.apiKey,
-          secondaryKey: existingCred.secondaryKey,
-          fields: existingCred.fields ?? {},
-        },
-      } : {}),
-    })
-    onToast(t('platformConnectionSuccess'))
-  }
-
-  const disconnectPlatform = (platformId: string): void => {
-    removePlatformCredential(platformId)
-    setPlatformCredentials((prev) => {
-      if (!prev[platformId]) return prev
-      const { [platformId]: _, ...remaining } = prev
-      return remaining
-    })
-    if (hostIntegrations) {
-      syncPlatformToHost({
-        platformId,
-        installed: installedPlatformIds.includes(platformId),
-        enabled: !disabledPlatformIds.includes(platformId),
-      })
-    }
-    onToast(t('platformDisconnectBtn'))
-  }
-
-  const savePlatformCredentials = (
-    platformId: string,
-    cred: {
-      apiKey?: string | undefined
-      secondaryKey?: string | undefined
-      fields: Record<string, string>
-    },
-  ): void => {
-    savePlatformCredential(platformId, cred)
-    const resolvedApiKey = cred.apiKey ||
-      cred.fields['apiKey'] ||
-      cred.fields['token'] ||
-      cred.fields['apiToken'] ||
-      cred.fields['password'] ||
-      cred.fields['authToken'] ||
-      Object.values(cred.fields)[0] ||
-      ''
-    const resolvedSecondary = cred.secondaryKey ||
-      cred.fields['projectUrl'] ||
-      cred.fields['host'] ||
-      cred.fields['instanceUrl'] ||
-      cred.fields['baseUrl'] ||
-      undefined
-
-    setPlatformCredentials(prev => ({
-      ...prev,
-      [platformId]: {
-        apiKey: resolvedApiKey,
-        ...(resolvedSecondary ? { secondaryKey: resolvedSecondary } : {}),
-        fields: cred.fields,
-        connectedAt: Date.now(),
-      },
-    }))
-    if (!installedPlatformIds.includes(platformId)) {
-      setInstalledPlatformIds((prev) => {
-        const next = [...prev, platformId]
-        writeStoredIds(STORAGE_INSTALLED_PLATFORMS, next)
-        return next
-      })
-    }
-    syncPlatformToHost({
-      platformId,
-      installed: true,
-      enabled: !disabledPlatformIds.includes(platformId),
-      credential: {
-        apiKey: resolvedApiKey,
-        ...(resolvedSecondary ? { secondaryKey: resolvedSecondary } : {}),
-        fields: cred.fields,
-      },
+      enabled: true,
     })
     onToast(t('platformConnectionSuccess'))
   }
@@ -336,18 +241,10 @@ export function usePlatformIntegrationsState({
       const known = new Set(snap.platforms.map(p => p.platformId))
       for (const id of installedPlatformIds) {
         if (known.has(id)) continue
-        const cred = platformCredentials[id]
         const nextSnap = await hostIntegrations.syncPlatformState({
           platformId: id,
           installed: true,
           enabled: !disabledPlatformIds.includes(id),
-          ...(cred ? {
-            credential: {
-              apiKey: cred.apiKey,
-              secondaryKey: cred.secondaryKey,
-              fields: cred.fields ?? {},
-            },
-          } : {}),
         }).catch(() => null)
         if (!isAborted() && nextSnap !== null) {
           applyHostSnapshot(nextSnap)
@@ -371,8 +268,8 @@ export function usePlatformIntegrationsState({
     }
   }, [openMenuId])
 
-  const handleLaunchPlatform = (item: PlatformCatalogItem, customPrompt?: string): void => {
-    const draft = createPlatformDraft(item, customPrompt)
+  const handleLaunchPlatform = (item: PlatformCatalogItem): void => {
+    const draft = createPlatformDraft(item)
     if (typeof startSession === 'function') {
       startSession({ prompt: draft, clearPreviousDraft: true })
       return
@@ -389,44 +286,42 @@ export function usePlatformIntegrationsState({
   return {
     installedPlatformIds,
     installedPlatforms,
-    platformCredentials,
     disabledPlatformIds,
-    hostPlatformStates,
-    connectModalPlatform,
-    setConnectModalPlatform,
     openMenuId,
     setOpenMenuId,
     expandedCategories,
     toggleCategory,
     togglePlatformEnabled,
     toggleInstallPlatform,
-    disconnectPlatform,
     uninstallPlatform,
-    savePlatformCredentials,
     syncPlatformToHost,
     applyHostSnapshot,
     handleLaunchPlatform,
   }
 }
 
-/** Single catalog platform card with logo icon, name/description, and connect/options actions. */
+/** Single catalog platform card with logo icon, name/description, hover options menu to the left of an on/off switch, or add button. */
 export function PlatformCard({
   item,
   isInstalled,
+  isEnabled,
   menuOpen,
   t,
   onOpen,
   onToggleMenu,
+  onToggleEnabled,
   onTryNow,
   onConnect,
   onUninstall,
 }: {
   readonly item: PlatformCatalogItem
   readonly isInstalled: boolean
+  readonly isEnabled: boolean
   readonly menuOpen: boolean
   readonly t: Translate
   readonly onOpen: () => void
   readonly onToggleMenu: () => void
+  readonly onToggleEnabled: (enabled: boolean) => void
   readonly onTryNow: () => void
   readonly onConnect: () => void
   readonly onUninstall: () => void
@@ -464,59 +359,68 @@ export function PlatformCard({
       <div className={css.platformCardRight} onClick={(e) => { e.stopPropagation() }}>
         {isInstalled ? (
           <>
-            <button
-              type="button"
-              className={css.platformDotsBtn}
-              aria-label={t('platformOptionsAria', { name: item.name })}
-              aria-haspopup="menu"
-              aria-expanded={menuOpen}
-              onClick={(e) => {
-                e.stopPropagation()
-                onToggleMenu()
-              }}
-            >
-              <IconThreeDots size={16} />
-            </button>
-
-            {menuOpen && (
-              <div
-                className={css.platformContextMenu}
-                role="menu"
-                onClick={(e) => { e.stopPropagation() }}
+            <div className={css.platformCardMenuWrap}>
+              <button
+                type="button"
+                className={css.platformDotsBtn}
+                data-menu-open={menuOpen ? 'true' : undefined}
+                aria-label={t('platformOptionsAria', { name: item.name })}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onToggleMenu()
+                }}
               >
-                <button
-                  type="button"
-                  className={css.contextMenuItem}
-                  role="menuitem"
-                  onClick={onTryNow}
-                >
-                  <IconTryChat size={16} className={css.contextMenuIcon} />
-                  <span>{t('platformTryNowAction')}</span>
-                </button>
+                <IconThreeDots size={16} />
+              </button>
 
-                <button
-                  type="button"
-                  className={css.contextMenuItem}
-                  role="menuitem"
-                  onClick={onOpen}
+              {menuOpen && (
+                <div
+                  className={css.platformContextMenu}
+                  role="menu"
+                  onClick={(e) => { e.stopPropagation() }}
                 >
-                  <IconSettingsOutlineRegular size={16} className={css.contextMenuIcon} />
-                  <span>{t('platformConfigureAction')}</span>
-                </button>
+                  <button
+                    type="button"
+                    className={css.contextMenuItem}
+                    role="menuitem"
+                    onClick={onTryNow}
+                  >
+                    <IconTryChat size={16} className={css.contextMenuIcon} />
+                    <span>{t('platformTryNowAction')}</span>
+                  </button>
 
-                <div className={css.contextMenuDivider} />
+                  <button
+                    type="button"
+                    className={css.contextMenuItem}
+                    role="menuitem"
+                    onClick={onOpen}
+                  >
+                    <IconSettingsOutlineRegular size={16} className={css.contextMenuIcon} />
+                    <span>{t('platformConfigureAction')}</span>
+                  </button>
 
-                <button
-                  type="button"
-                  className={`${css.contextMenuItem} ${css.contextMenuItemDanger}`}
-                  role="menuitem"
-                  onClick={onUninstall}
-                >
-                  <IconTrashOutlineRegular size={16} className={css.contextMenuIcon} />
-                  <span>{t('platformUninstallAction')}</span>
-                </button>
-              </div>
-            )}
+                  <div className={css.contextMenuDivider} />
+
+                  <button
+                    type="button"
+                    className={`${css.contextMenuItem} ${css.contextMenuItemDanger}`}
+                    role="menuitem"
+                    onClick={onUninstall}
+                  >
+                    <IconTrashOutlineRegular size={16} className={css.contextMenuIcon} />
+                    <span>{t('platformUninstallAction')}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <Switch
+              checked={isEnabled}
+              label={item.name}
+              onChange={onToggleEnabled}
+            />
           </>
         ) : (
           <button
@@ -575,6 +479,7 @@ export function PlatformCatalogSections({
       key={item.id}
       item={item}
       isInstalled={platforms.installedPlatformIds.includes(item.id)}
+      isEnabled={!platforms.disabledPlatformIds.includes(item.id)}
       menuOpen={platforms.openMenuId === item.id}
       t={t}
       onOpen={() => {
@@ -583,6 +488,9 @@ export function PlatformCatalogSections({
       }}
       onToggleMenu={() => {
         platforms.setOpenMenuId(prev => prev === item.id ? null : item.id)
+      }}
+      onToggleEnabled={(enabled) => {
+        platforms.togglePlatformEnabled(item.id, enabled)
       }}
       onTryNow={() => {
         platforms.setOpenMenuId(null)
@@ -661,85 +569,44 @@ export function PlatformCatalogSections({
 export function ConnectedPlatformDetail({
   platform,
   platforms,
-  hostIntegrations,
   t,
   onBack,
+  onOpenSettings,
+  onToast,
   onUninstalled,
 }: {
   readonly platform: PlatformCatalogItem
   readonly platforms: PlatformIntegrationsState
-  readonly hostIntegrations?: PlatformIntegrationsFace | undefined
   readonly t: Translate
   readonly onBack: () => void
+  readonly onOpenSettings: () => void
+  readonly onToast: (message: string) => void
   readonly onUninstalled: () => void
 }): ReactNode {
   return (
     <PlatformDetail
       platform={platform}
-      credential={platforms.platformCredentials[platform.id] ?? null}
       isEnabled={!platforms.disabledPlatformIds.includes(platform.id)}
       isInstalled={platforms.installedPlatformIds.includes(platform.id)}
-      liveState={platforms.hostPlatformStates[platform.id]}
       t={t}
       onBack={onBack}
       onToggleEnabled={(enabled) => {
         platforms.togglePlatformEnabled(platform.id, enabled)
       }}
-      onToggleMcp={(mcpEnabled) => {
-        platforms.syncPlatformToHost({
-          platformId: platform.id,
-          installed: true,
-          enabled: !platforms.disabledPlatformIds.includes(platform.id),
-          mcpEnabled,
-        })
-      }}
-      onOpenSettings={() => {
-        platforms.setConnectModalPlatform(platform)
-      }}
+      onSettings={onOpenSettings}
       onInstall={() => {
         if (!platforms.installedPlatformIds.includes(platform.id)) {
           platforms.toggleInstallPlatform(platform.id)
         }
       }}
-      onTryNow={(promptText) => {
-        platforms.handleLaunchPlatform(platform, promptText)
+      onTryNow={() => {
+        platforms.handleLaunchPlatform(platform)
       }}
-      onDisconnect={() => {
-        platforms.disconnectPlatform(platform.id)
-      }}
-      onTestConnection={hostIntegrations ? () => hostIntegrations.testPlatformConnection(platform.id) : undefined}
+      onToast={onToast}
       onUninstall={() => {
         platforms.uninstallPlatform(platform.id)
         onUninstalled()
       }}
-    />
-  )
-}
-
-/** Credential modal wired to `PlatformIntegrationsState`. */
-export function ConnectedPlatformModal({
-  platforms,
-  t,
-}: {
-  readonly platforms: PlatformIntegrationsState
-  readonly t: Translate
-}): ReactNode {
-  const target = platforms.connectModalPlatform
-  return (
-    <ConnectPlatformModal
-      open={target !== null}
-      platform={target}
-      existingCredential={target ? (platforms.platformCredentials[target.id] ?? null) : null}
-      onClose={() => { platforms.setConnectModalPlatform(null) }}
-      onSave={(cred) => {
-        if (target) platforms.savePlatformCredentials(target.id, cred)
-        platforms.setConnectModalPlatform(null)
-      }}
-      onDisconnect={() => {
-        if (target) platforms.uninstallPlatform(target.id)
-        platforms.setConnectModalPlatform(null)
-      }}
-      t={t}
     />
   )
 }

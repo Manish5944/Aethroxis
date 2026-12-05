@@ -1,14 +1,6 @@
 /**
- * Wire contracts and shared credential/MCP status types for Host-backed platform integrations.
+ * Wire contracts and shared MCP status types for Host-backed platform state and custom MCP servers.
  */
-
-/** Stored credential payload held on Host disk (never returned raw to clients on read). */
-export interface StoredPlatformCredential {
-  readonly apiKey: string
-  readonly secondaryKey?: string | undefined
-  readonly fields: Readonly<Record<string, string>>
-  readonly connectedAt: number
-}
 
 /** User-configured custom MCP server transport configuration. */
 export interface CustomMcpServerConfig {
@@ -34,7 +26,7 @@ export interface CustomMcpServerConfig {
   readonly createdAt: number
 }
 
-/** Live runtime connection telemetry for one MCP connector or custom MCP server. */
+/** Live runtime connection telemetry for one custom MCP server. */
 export interface McpLiveStatus {
   readonly serverName: string
   readonly phase: 'idle' | 'connecting' | 'connected' | 'error'
@@ -43,18 +35,11 @@ export interface McpLiveStatus {
   readonly error?: string | undefined
 }
 
-/** Non-secret platform status snapshot returned by the Host. */
+/** Persisted platform toggle snapshot returned by the Host. */
 export interface RedactedPlatformState {
   readonly platformId: string
   readonly installed: boolean
   readonly enabled: boolean
-  readonly mcpEnabled: boolean
-  readonly hasCredential: boolean
-  readonly configuredFields: readonly string[]
-  readonly secondaryBaseUrl?: string | undefined
-  readonly connectedAt?: number | undefined
-  readonly registeredSkills: readonly string[]
-  readonly mcpStatus?: McpLiveStatus | undefined
 }
 
 /** Redacted custom MCP view (secret header/env values replaced by presence keys). */
@@ -69,24 +54,9 @@ export interface PlatformIntegrationsSnapshot {
   readonly customMcps: readonly RedactedCustomMcpState[]
 }
 
-/** Request payload to create, enable, configure, or disable a platform integration. */
+/** Request payload to create, enable, or disable a platform entry. */
 export interface SyncPlatformStateInput {
   readonly platformId: string
   readonly installed: boolean
   readonly enabled: boolean
-  readonly mcpEnabled?: boolean | undefined
-  readonly credential?: {
-    readonly apiKey?: string | undefined
-    readonly secondaryKey?: string | undefined
-    readonly fields: Readonly<Record<string, string>>
-  } | undefined
-}
-
-/** Live HTTP/MCP probe outcome returned by testPlatformConnection. */
-export interface PlatformConnectionTestResult {
-  readonly ok: boolean
-  readonly statusCode?: number | undefined
-  readonly endpoint?: string | undefined
-  readonly summary: string
-  readonly mcpTools?: readonly string[] | undefined
 }

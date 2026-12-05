@@ -198,4 +198,47 @@ describe('Plugins page collapsible Tools section', () => {
     fireEvent.change(search, { target: { value: 'GitHub' } })
     expect(document.querySelector('[data-platform-card="github"]')).toBeTruthy()
   })
+
+  it('adds on/off Switch and left-aligned options menu on connected platform cards without opening API dialogs', () => {
+    renderPluginsWithTools()
+
+    const githubCard = document.querySelector<HTMLElement>('[data-platform-card="github"]')!
+    expect(githubCard).toBeTruthy()
+
+    // Disconnected platform starts with + add button and no Switch.
+    const connectBtn = within(githubCard).getByRole('button', { name: en.platformConnectAria.replace('{name}', 'GitHub') })
+    fireEvent.click(connectBtn)
+
+    // After connecting via +, card has both the 3-dot options button (to the left) and the Switch (to the right, checked).
+    const dotsBtn = within(githubCard).getByRole('button', { name: en.platformOptionsAria.replace('{name}', 'GitHub') })
+    const switchEl = within(githubCard).getByRole('switch', { name: 'GitHub' })
+    expect(switchEl.getAttribute('aria-checked')).toBe('true')
+    expect(dotsBtn.compareDocumentPosition(switchEl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    // Toggling the Switch turns the platform off without navigating away.
+    fireEvent.click(switchEl)
+    expect(switchEl.getAttribute('aria-checked')).toBe('false')
+    expect(document.querySelector('[data-plugin-platform-detail="github"]')).toBeNull()
+
+    // No API-connect dialog is ever mounted.
+    expect(screen.queryByText(en.connectPlatformTitle)).toBeNull()
+  })
+
+  it('shows horizontal scrollbar controls under Installed icons when the strip overflows after load', () => {
+    localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(['github', 'gitlab', 'bitbucket', 'openai', 'anthropic', 'sentry', 'vercel', 'supabase']))
+    const origScrollWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollWidth')
+    const origClientWidth = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth')
+    Object.defineProperty(HTMLElement.prototype, 'scrollWidth', { configurable: true, get(this: HTMLElement) { return typeof this.className === 'string' && this.className.includes('platformIconsRow') ? 900 : 100 } })
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get(this: HTMLElement) { return typeof this.className === 'string' && this.className.includes('platformIconsRow') ? 400 : 100 } })
+    try {
+      renderPluginsWithTools()
+      expect(screen.getByRole('button', { name: 'Scroll left' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Scroll right' })).toBeTruthy()
+    } finally {
+      if (origScrollWidth) Object.defineProperty(HTMLElement.prototype, 'scrollWidth', origScrollWidth)
+      else delete (HTMLElement.prototype as { scrollWidth?: unknown }).scrollWidth
+      if (origClientWidth) Object.defineProperty(HTMLElement.prototype, 'clientWidth', origClientWidth)
+      else delete (HTMLElement.prototype as { clientWidth?: unknown }).clientWidth
+    }
+  })
 })

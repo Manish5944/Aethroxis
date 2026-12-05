@@ -89,10 +89,8 @@
   ],
   "dependencies": {
     "@aethroxis/mcp-client": "workspace:*",
-    "@aethroxis/skill": "workspace:*",
     "@aethroxis/storage-domain": "workspace:*",
     "@aethroxis/timeout": "workspace:*",
-    "@aethroxis/tools": "workspace:*",
     "@aethroxis/schemastery": "workspace:~",
     "zod": "4.4.3",
     "@aethroxis/typert-protocol": "workspace:*"

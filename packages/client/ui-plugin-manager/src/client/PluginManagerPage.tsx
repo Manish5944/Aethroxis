@@ -54,7 +54,6 @@ import {
 import { CustomMcpModal } from './CustomMcpModal.tsx'
 import {
   ConnectedPlatformDetail,
-  ConnectedPlatformModal,
   PlatformCatalogSections,
   usePlatformIntegrationsState,
 } from './platforms-shared.tsx'
@@ -1791,10 +1790,16 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     updateScrollMetrics()
     const el = iconsRowRef.current
     if (!el) return
-    const observer = new ResizeObserver(updateScrollMetrics)
-    observer.observe(el)
-    return () => { observer.disconnect() }
-  }, [installedPlatforms.length, userInstalled.length])
+    const rafId = typeof requestAnimationFrame === 'function' ? requestAnimationFrame(updateScrollMetrics) : 0
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollMetrics) : null
+    observer?.observe(el)
+    window.addEventListener('resize', updateScrollMetrics)
+    return () => {
+      if (rafId && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(rafId)
+      observer?.disconnect()
+      window.removeEventListener('resize', updateScrollMetrics)
+    }
+  }, [installedPlatforms.length, userInstalled.length, loaded, showsMainList, showsSettingsView])
 
   const scrollCarousel = (offset: number): void => {
     iconsRowRef.current?.scrollBy({ left: offset, behavior: 'smooth' })
@@ -2112,7 +2117,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           <ConnectedPlatformDetail
             platform={openPlatform}
             platforms={platforms}
-            hostIntegrations={hostIntegrations}
             t={t}
             onBack={() => {
               if ('from' in view && view.from === 'settings') {
@@ -2120,6 +2124,12 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
               }
               setView({ kind: 'list' })
             }}
+            onOpenSettings={() => {
+              setSettingsPillTab(isPluginCategory(openPlatform.category) ? 'plugins' : 'apps')
+              setInSettingsView(true)
+              setView({ kind: 'list' })
+            }}
+            onToast={(msg) => { setMcpToast(msg) }}
             onUninstalled={() => {
               if ('from' in view && view.from === 'settings') {
                 setInSettingsView(true)
@@ -2659,7 +2669,6 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
         t={t}
         onSave={handleSaveCustomMcp}
       />
-      <ConnectedPlatformModal platforms={platforms} t={t} />
     </section>
   )
 }

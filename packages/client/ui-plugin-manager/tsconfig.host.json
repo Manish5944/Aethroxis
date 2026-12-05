@@ -8,9 +8,7 @@
   "files": [
     "src/index.ts",
     "src/platform-integrations-service.ts",
-    "src/shared/platform-integrations-types.ts",
-    "src/shared/platform-system-specs.ts",
-    "src/client/platforms-catalog.ts"
+    "src/shared/platform-integrations-types.ts"
   ],
   "references": [
     {
@@ -27,12 +25,6 @@
     },
     {
       "path": "../../storage/storage-domain"
-    },
-    {
-      "path": "../../core/tools"
-    },
-    {
-      "path": "../../skill/skill"
     },
     {
       "path": "../../mcp/mcp-client"
