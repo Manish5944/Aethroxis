@@ -328,7 +328,7 @@ export function ToolArtworkSessionTitles({ size = 36, className }: IconProps): R
   )
 }
 
-/** 14. Badge Skill — Royal indigo squircle with verified DSH badge pill emblem. */
+/** 14. Badge Skill — Royal indigo squircle with verified badge tag emblem. */
 export function ToolArtworkBadgeSkill({ size = 36, className }: IconProps): ReactNode {
   const uid = useArtworkId()
   return (
