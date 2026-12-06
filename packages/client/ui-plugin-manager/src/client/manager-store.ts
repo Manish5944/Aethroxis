@@ -358,6 +358,11 @@ export interface PluginManagerFace {
    * @param target - the exact spec, optional registry, and the name and version the dialog shows.
    */
   installFrom: (target: PluginTabInstall) => void
+  /**
+   * Open the install dialog pre-filled with a picked local directory path and immediately inspect/install it.
+   * @param path - absolute local repository or plugin directory path selected by the user.
+   */
+  installLocalDirectory: (path: string) => void
   /** Hide immediately, abort a check, or request cancellation while retaining the Host-owned installation. */
   closeInstall: () => void
   editInstallSpec: (text: string) => void
@@ -632,6 +637,11 @@ export class PluginManagerController {
         if (!this.openDialog()) return
         this.transientRegistry = registry !== undefined
         this.patchInstall({ spec, confirmed: { title, version }, ...registry === undefined ? {} : { registry: { kind: 'custom', url: registry } } })
+        void this.runInstall()
+      },
+      installLocalDirectory: (path) => {
+        if (!this.openDialog()) return
+        this.patchInstall({ spec: path, inputError: null, subject: null })
         void this.runInstall()
       },
       closeInstall: () => {

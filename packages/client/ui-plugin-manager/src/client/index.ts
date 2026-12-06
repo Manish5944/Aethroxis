@@ -72,6 +72,17 @@ export const PANEL_ID = 'plugins' as MainPanelId
 /** Services required by the sidebar registration and the Remote methods; the inventory says whether the Host manages a profile. */
 export const inject = ['slots', 'locale', 'remote', 'remote.pluginManager', 'remote.pluginInventory', 'remote.pluginRegistryProbe', 'configForms', 'layout']
 
+/** Pick a local directory via Electron Desktop chooser or uiWorkspace host chooser. */
+function pickLocalDirectory(ctx: ClientContext): Promise<string | null> {
+  const desktop = (globalThis as typeof globalThis & {
+    __AETHROXIS_DIRECTORY_PICKER__?: { pick?: () => Promise<string | null> }
+  }).__AETHROXIS_DIRECTORY_PICKER__
+  if (typeof desktop?.pick === 'function') return desktop.pick()
+  const uiWorkspace = ctx.get('uiWorkspace') as { pickDirectory?: () => Promise<string | null> } | undefined
+  if (typeof uiWorkspace?.pickDirectory === 'function') return uiWorkspace.pickDirectory()
+  return Promise.reject(new Error('Directory picker unavailable'))
+}
+
 /**
  * Contribute the Plugins entry to the sidebar with the management page it
  * opens, and keep it current on the Host's change events.
@@ -129,6 +140,7 @@ export function apply(ctx: ClientContext): void {
       inject: () => ({
         ...face,
         platformIntegrations: platformIntegrationsFace,
+        pickLocalDirectory: () => pickLocalDirectory(ctx),
         selectPanel: (id: MainPanelId | null) => { ctx.layout.selectPanel(id) },
         startSession: (options?: { prompt?: unknown; clearPreviousDraft?: boolean }) => {
           const uiWorkspace = ctx.get('uiWorkspace') as {
@@ -242,6 +254,7 @@ export function apply(ctx: ClientContext): void {
         ...face,
         platformIntegrations: platformIntegrationsFace,
         initialSettingsView: true,
+        pickLocalDirectory: () => pickLocalDirectory(ctx),
         onBrowseDirectory: () => {
           ctx.layout.selectPanel(PANEL_ID)
         },

@@ -607,6 +607,26 @@ describe('PluginManagerController', () => {
     expect(installBundle).toHaveBeenCalledTimes(2)
   })
 
+  it('installs from a picked local directory and reopens a hidden install instead of replacing it', async () => {
+    const gate = deferred<ReturnType<typeof ok<ChangeResult>>>()
+    const installBundle = vi.fn((): Promise<ReturnType<typeof ok<ChangeResult>>> => Promise.resolve(ok({ ...APPLIED, bundle: 'my-local-repo' })))
+      .mockReturnValueOnce(gate.promise)
+    const { plugins, face, state, controller, started } = bench({ installBundle })
+    await controller.load()
+    face.installLocalDirectory('G:/plugins/my-local-repo')
+    expect(state().install).toMatchObject({ open: true, spec: 'G:/plugins/my-local-repo' })
+    await started()
+    expect(plugins.inspect).toHaveBeenCalledWith('G:/plugins/my-local-repo', { registry: null }, expect.any(AbortSignal))
+    face.closeInstall()
+    face.installLocalDirectory('G:/plugins/other-repo')
+    expect(state().install).toMatchObject({ open: true, spec: 'G:/plugins/my-local-repo' })
+    gate.resolve(ok({ ...APPLIED, bundle: 'my-local-repo' }))
+    await vi.waitFor(() => { expect(state().install.requestId).toBeUndefined() })
+    face.closeInstall()
+    face.installLocalDirectory('G:/plugins/other-repo')
+    await vi.waitFor(() => { expect(state().install.phase).toBe('done') })
+  })
+
   it('checks the spec, hands the run to the Host, and folds the chunks that carry its request id', async () => {
     const gate = deferred<ReturnType<typeof ok<ChangeResult>>>()
     const { plugins, face, state, controller, started } = bench({ installBundle: vi.fn().mockReturnValueOnce(gate.promise) })

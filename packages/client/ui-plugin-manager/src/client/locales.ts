@@ -1,7 +1,7 @@
 /** Plugin management interface copy. */
 
 /** Git template a field still holding it reports as needing the actual address; no guide entry shows it. */
-export const INSTALL_GIT_EXAMPLE = 'https://github.com/author/aethroxis-plugin'
+export const INSTALL_GIT_EXAMPLE = 'https://github.com/author/dsh-plugin'
 /** Local-path template a field still holding it reports as needing the actual path; no guide entry shows it. */
 export const INSTALL_PATH_EXAMPLE = '/Users/name/my-plugin'
 
@@ -28,6 +28,7 @@ export const zh = {
   chooseAddMethod: '选择添加插件方式',
   installExisting: '安装插件包',
   installExistingDescription: '',
+  installFromLocalRepo: '从本地仓库添加',
   addCustomMcpServer: '添加自定义 MCP 服务',
   addCustomMcpTitle: '添加自定义 MCP 服务',
   addCustomMcpDescription: '连接外部 Model Context Protocol (MCP) 服务，支持 stdio 本地命令或 streamable-http 远程服务。',
@@ -123,15 +124,12 @@ export const zh = {
   uninstallLabel: '卸载 {name}',
   installTitle: '添加插件',
   installDescription: '输入插件的包名、GitHub 仓库地址或本地目录路径。',
-  installSourceNpm: 'npm 包',
-  installSourceGit: 'GitHub 仓库',
-  installSourceLocal: '本地目录',
   installSpecLabel: '包名或地址',
-  installSpecPlaceholder: '例如 @aethroxis/plugin-starter',
+  installSpecPlaceholder: '例如 plugin-whale-companion',
   installGuideToggle: '插件安装引导和示例',
   installGuideHide: '收起引导',
   installGuideIdTitle: '填入插件 npm 包名',
-  installGuideIdExample: '@aethroxis/plugin-starter',
+  installGuideIdExample: 'plugin-whale-companion',
   installGuideIdHint: '插件包名即 npm 包名（如 plugin-xxx 或 @作者/插件名），社区插件的 README 安装命令中 plugin add 或 pnpm add 之后的部分。',
   installGuideExampleLabel: '示例：',
   installGitTemplateHint: '请替换为实际的 Git 仓库地址',
@@ -365,6 +363,7 @@ export const en = {
   chooseAddMethod: 'Choose how to add a plugin',
   installExisting: 'Install plugin package',
   installExistingDescription: '',
+  installFromLocalRepo: 'From Local Repository',
   addCustomMcpServer: 'Add custom MCP server',
   addCustomMcpTitle: 'Add Custom MCP Server',
   addCustomMcpDescription: 'Connect an external Model Context Protocol (MCP) server over local stdio or remote Streamable HTTP.',
@@ -459,15 +458,12 @@ export const en = {
   uninstallLabel: 'Uninstall {name}',
   installTitle: 'Add plugin',
   installDescription: 'Enter the plugin\'s package name, GitHub repository address, or local directory path.',
-  installSourceNpm: 'npm',
-  installSourceGit: 'GitHub',
-  installSourceLocal: 'Local path',
   installSpecLabel: 'Package name or address',
-  installSpecPlaceholder: 'e.g. @aethroxis/plugin-starter',
+  installSpecPlaceholder: 'for example plugin-whale-companion',
   installGuideToggle: 'Install guide and examples',
   installGuideHide: 'Hide the guide',
   installGuideIdTitle: 'Enter the plugin\'s npm package name',
-  installGuideIdExample: '@aethroxis/plugin-starter',
+  installGuideIdExample: 'plugin-whale-companion',
   installGuideIdHint: 'The plugin package name is the npm package name (like plugin-xxx or @author/plugin): the part after plugin add or pnpm add in a community plugin\'s README install command.',
   installGuideExampleLabel: 'Example: ',
   installGitTemplateHint: 'Replace this with the actual Git repository address.',

@@ -206,6 +206,19 @@ describe('ui-plugin-manager browser plugin', () => {
     expect(settingsSection.locale).toBe(NS)
     expect(resolveSlotLabel(settingsSection.options.label)).toBe('插件')
 
+    const picker = (injected as { pickLocalDirectory: () => Promise<string | null> }).pickLocalDirectory
+    await expect(picker()).rejects.toThrow('Directory picker unavailable')
+    const workspacePick = vi.fn(async () => 'G:/workspace-picked-plugin')
+    const disposeWorkspace = b.ctx.provide('uiWorkspace', { pickDirectory: workspacePick } as never)
+    await expect(picker()).resolves.toBe('G:/workspace-picked-plugin')
+    disposeWorkspace()
+    const pickerWindow = globalThis as typeof globalThis & { __AETHROXIS_DIRECTORY_PICKER__?: { pick?: () => Promise<string | null> } }
+    const prevDesktop = pickerWindow.__AETHROXIS_DIRECTORY_PICKER__
+    pickerWindow.__AETHROXIS_DIRECTORY_PICKER__ = { pick: vi.fn(async () => 'C:/desktop-picked-plugin') }
+    await expect(picker()).resolves.toBe('C:/desktop-picked-plugin')
+    if (prevDesktop === undefined) delete pickerWindow.__AETHROXIS_DIRECTORY_PICKER__
+    else pickerWindow.__AETHROXIS_DIRECTORY_PICKER__ = prevDesktop
+
     await fiber.dispose()
     expect(b.slots.entries('settings.section')).toHaveLength(0)
     expect(b.ctx.get('pluginNavigation')).toBeUndefined()

@@ -136,6 +136,7 @@ function renderPluginsWithTools() {
       enableInstalled={vi.fn()}
       approveBuildsAndRetry={vi.fn()}
       installFrom={vi.fn()}
+      installLocalDirectory={vi.fn()}
       toggleRegistryOptions={vi.fn()}
       chooseRegistry={vi.fn()}
       changeRegistry={vi.fn()}

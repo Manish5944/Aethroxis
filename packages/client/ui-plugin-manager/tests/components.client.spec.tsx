@@ -99,6 +99,7 @@ const NO_CONFIG: ConfigLedger = { items: [], bundles: new Set(), rows: new Set()
 function renderTab(
   state: Partial<PluginManagerState> = {}, config: Partial<ConfigLedger> = {},
   bodies: SlotBodies = {}, forms: Record<string, ConfigPageForm> = {}, tabs: readonly PluginTab[] = [],
+  extra: { readonly pickLocalDirectory?: () => Promise<string | null> } = {},
 ) {
   const ctx = new Context()
   onTestFinished(async () => { await ctx.fiber.dispose() })
@@ -113,6 +114,7 @@ function renderTab(
     refresh: vi.fn(),
     openInstall: vi.fn(),
     installFrom: vi.fn(),
+    installLocalDirectory: vi.fn(),
     closeInstall: vi.fn(),
     editInstallSpec: vi.fn(),
     runInstall: vi.fn(),
@@ -151,6 +153,7 @@ function renderTab(
     t,
     resolveText,
     ...actions,
+    ...extra,
     usePluginManager: bindSnapshotSelector(store),
     useConfigLedger: bindSnapshotSelector(ledger),
     usePluginTabs: bindSnapshotSelector(tabLedger),
@@ -337,18 +340,71 @@ describe('PluginManagerPage', () => {
     expect(screen.queryByRole('menu')).toBeNull()
     fireEvent.keyDown(add, { key: 'ArrowDown' })
     const install = screen.getByRole('menuitem', { name: new RegExp(en.installExisting) })
+    const localRepo = screen.getByRole('menuitem', { name: new RegExp(en.installFromLocalRepo) })
     const create = screen.getByRole('menuitem', { name: 'Create a plugin' })
     const mcp = screen.getByRole('menuitem', { name: new RegExp(en.addCustomMcpServer) })
-    expect(screen.getAllByRole('menuitem')).toEqual([create, install, mcp])
+    expect(screen.getAllByRole('menuitem')).toEqual([create, install, localRepo, mcp])
     expect(document.activeElement).toBe(create)
     fireEvent.keyDown(create, { key: 'ArrowDown' })
     expect(document.activeElement).toBe(install)
     fireEvent.keyDown(install, { key: 'ArrowDown' })
+    expect(document.activeElement).toBe(localRepo)
+    fireEvent.keyDown(localRepo, { key: 'ArrowDown' })
     expect(document.activeElement).toBe(mcp)
     fireEvent.keyDown(mcp, { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
     expect(document.activeElement).toBe(add)
     expect(actions.openInstall).not.toHaveBeenCalled()
+  })
+
+  it('picks a local repository directory from the Add menu and falls back on cancel or error', async () => {
+    const pickLocalDirectory = vi.fn<() => Promise<string | null>>()
+    const pickerWindow = globalThis as typeof globalThis & { __AETHROXIS_DIRECTORY_PICKER__?: { pick?: () => Promise<string | null> } }
+    const previousPicker = pickerWindow.__AETHROXIS_DIRECTORY_PICKER__
+    try {
+      const first = renderTab({}, {}, {}, {}, [], { pickLocalDirectory })
+      pickLocalDirectory.mockResolvedValueOnce('G:/plugins/my-local-plugin')
+      fireEvent.click(screen.getByRole('button', { name: en.chooseAddMethod }))
+      await act(async () => {
+        fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(en.installFromLocalRepo) }))
+      })
+      expect(pickLocalDirectory).toHaveBeenCalledTimes(1)
+      expect(first.actions.installLocalDirectory).toHaveBeenCalledExactlyOnceWith('G:/plugins/my-local-plugin')
+
+      pickLocalDirectory.mockResolvedValueOnce(null)
+      fireEvent.click(screen.getByRole('button', { name: en.chooseAddMethod }))
+      await act(async () => {
+        fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(en.installFromLocalRepo) }))
+      })
+      expect(first.actions.installLocalDirectory).toHaveBeenCalledTimes(1)
+      expect(first.actions.openInstall).not.toHaveBeenCalled()
+
+      pickLocalDirectory.mockRejectedValueOnce(new Error('picker unavailable'))
+      fireEvent.click(screen.getByRole('button', { name: en.chooseAddMethod }))
+      await act(async () => {
+        fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(en.installFromLocalRepo) }))
+      })
+      expect(first.actions.openInstall).toHaveBeenCalledTimes(1)
+
+      first.unmount()
+      delete pickerWindow.__AETHROXIS_DIRECTORY_PICKER__
+      const noPicker = renderTab()
+      fireEvent.click(screen.getByRole('button', { name: en.chooseAddMethod }))
+      fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(en.installFromLocalRepo) }))
+      expect(noPicker.actions.openInstall).toHaveBeenCalledTimes(1)
+
+      const desktopPick = vi.fn(async () => 'C:/desktop-plugin')
+      pickerWindow.__AETHROXIS_DIRECTORY_PICKER__ = { pick: desktopPick }
+      fireEvent.click(screen.getByRole('button', { name: en.chooseAddMethod }))
+      await act(async () => {
+        fireEvent.click(screen.getByRole('menuitem', { name: new RegExp(en.installFromLocalRepo) }))
+      })
+      expect(desktopPick).toHaveBeenCalledOnce()
+      expect(noPicker.actions.installLocalDirectory).toHaveBeenCalledExactlyOnceWith('C:/desktop-plugin')
+    } finally {
+      if (previousPicker === undefined) delete pickerWindow.__AETHROXIS_DIRECTORY_PICKER__
+      else pickerWindow.__AETHROXIS_DIRECTORY_PICKER__ = previousPicker
+    }
   })
 
   it('opens the existing install dialog from the menu and keeps focus on its input', async () => {
@@ -1294,28 +1350,17 @@ describe('PluginManagerPage', () => {
   })
 
   it.each([
-    { locale: en, placeholder: 'e.g. @aethroxis/plugin-starter' },
-    { locale: zh, placeholder: '例如 @aethroxis/plugin-starter' },
+    { locale: en, placeholder: 'for example plugin-whale-companion' },
+    { locale: zh, placeholder: '例如 plugin-whale-companion' },
   ])('uses the package example in $placeholder and the install guide', ({ locale, placeholder }) => {
     const { actions, setLanguage } = renderTab({ install: { ...IDLE_INSTALL, open: true } })
     setLanguage(locale)
     expect(screen.getByPlaceholderText(placeholder)).toBeTruthy()
     expect(screen.getByText(locale.installUpgradeNotice)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: locale.installGuideToggle }))
-    expect(screen.getByText('@aethroxis/plugin-starter')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: locale.installGuideFillAria.replace('{example}', '@aethroxis/plugin-starter') }))
-    expect(actions.editInstallSpec).toHaveBeenCalledExactlyOnceWith('@aethroxis/plugin-starter')
-  })
-
-  it('renders source badges and keeps registry selection portaled when the install guide is open', () => {
-    renderTab({ install: { ...IDLE_INSTALL, open: true, registryOpen: true } })
-    expect(screen.getByText(en.installSourceNpm)).toBeTruthy()
-    expect(screen.getByText(en.installSourceGit)).toBeTruthy()
-    expect(screen.getByText(en.installSourceLocal)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: en.installGuideToggle }))
-    expect(screen.getByText(en.installGuideIdHint)).toBeTruthy()
-    const group = screen.getByRole('group', { name: en.registryLegend })
-    expect(screen.getByRole('dialog').contains(group)).toBe(false)
+    expect(screen.getByText('plugin-whale-companion')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: locale.installGuideFillAria.replace('{example}', 'plugin-whale-companion') }))
+    expect(actions.editInstallSpec).toHaveBeenCalledExactlyOnceWith('plugin-whale-companion')
   })
 
   it.each([
