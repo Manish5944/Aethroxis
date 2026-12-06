@@ -1,12 +1,23 @@
 <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="36" height="36" rx="9" fill="url(#claude-bg)" />
-  <rect x="0.5" y="0.5" width="35" height="35" rx="8.5" stroke="#FFFFFF" stroke-opacity="0.2" />
-  <path d="M18 9.2V26.8M9.2 18H26.8M11.8 11.8L24.2 24.2M24.2 11.8L11.8 24.2" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" />
-  <circle cx="18" cy="18" r="2.8" fill="#EA580C" stroke="#FFFFFF" stroke-width="1.5" />
+  <g fill="url(#claude-burst)">
+    <path d="M18 3.2L19.6 15.2L18 16.5L16.4 15.2Z" />
+    <path d="M25.4 5.2L19.4 15.6L18 16.5L17.4 14.8Z" />
+    <path d="M30.8 10.6L19.9 16.6L18 16.9L18.4 15.2Z" />
+    <path d="M32.8 18L20.8 19.6L19.5 18L20.8 16.4Z" />
+    <path d="M30.8 25.4L20.4 19.4L19.5 18L21.2 17.4Z" />
+    <path d="M25.4 30.8L19.4 19.9L19.1 18L20.8 18.4Z" />
+    <path d="M18 32.8L16.4 20.8L18 19.5L19.6 20.8Z" />
+    <path d="M10.6 30.8L16.6 20.4L18 19.5L18.6 21.2Z" />
+    <path d="M5.2 25.4L16.1 19.4L18 19.1L17.6 20.8Z" />
+    <path d="M3.2 18L15.2 16.4L16.5 18L15.2 19.6Z" />
+    <path d="M5.2 10.6L15.6 16.6L16.5 18L14.8 18.6Z" />
+    <path d="M10.6 5.2L16.6 16.1L16.9 18L15.2 17.6Z" />
+    <circle cx="18" cy="18" r="2.7" />
+  </g>
   <defs>
-    <linearGradient id="claude-bg" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#EA580C" />
-      <stop offset="1" stop-color="#9A3412" />
+    <linearGradient id="claude-burst" x1="4" y1="4" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#E07A57" />
+      <stop offset="1" stop-color="#C85835" />
     </linearGradient>
   </defs>
 </svg>

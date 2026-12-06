@@ -244,9 +244,18 @@ describe('Plugins page collapsible Tools section', () => {
     }
   })
 
-  it('renders monochrome wireframe cube fallback for bundle components and Apple-style squircles for official tools', () => {
+  it('renders monochrome wireframe cube fallback for bundle components and background-free vector logos for official tools', () => {
     const toolKeys = Object.keys(PACKAGE_ARTWORK)
     expect(toolKeys.length).toBeGreaterThanOrEqual(14)
+
+    for (const [name, Artwork] of Object.entries(PACKAGE_ARTWORK)) {
+      const rendered = render(<Artwork size={25} />)
+      const artSvg = rendered.container.querySelector('svg')
+      expect(artSvg?.getAttribute('viewBox'), name).toBe('0 0 36 36')
+      const fullBg = artSvg?.querySelector('rect[width="36"][height="36"]')
+      expect(fullBg, name).toBeNull()
+      rendered.unmount()
+    }
 
     const { container } = render(<ToolArtworkCube size={30} />)
     const svg = container.querySelector('svg')
