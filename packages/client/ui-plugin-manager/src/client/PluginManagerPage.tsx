@@ -1132,7 +1132,7 @@ function InstallDialog({
   const specComposition = useInstallComposition(install.open && phase === 'idle')
   const registryComposition = useInstallComposition(install.open && registryShown)
   const registryPosition = useAnchoredPosition({
-    open: registryShown, anchorRef: registryToggleRef, panelRef: registryPanelRef, align: 'end', gap: 6, margin: 12,
+    open: registryShown, anchorRef: registryToggleRef, panelRef: registryPanelRef, side: guideOpen ? 'top' : 'bottom', align: 'end', gap: 8, margin: 12,
   })
   const registryReady = registryShown && registryPosition !== null
   useEffect(() => {
@@ -1247,26 +1247,42 @@ function InstallDialog({
         )}
       >
         <div className={css.installBody}>
+          <div className={css.installSources}>
+            <span className={css.installSourceEmblem} aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 16 16" fill="none">
+                <path d="M8 1.5L13.6 4.75V11.25L8 14.5L2.4 11.25V4.75L8 1.5Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+                <path d="M8 8L13.6 4.75M8 8V14.5M8 8L2.4 4.75" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+              </svg>
+            </span>
+            <span className={css.installSourceChip}>{t('installSourceNpm')}</span>
+            <span className={css.installSourceChip}>{t('installSourceGit')}</span>
+            <span className={css.installSourceChip}>{t('installSourceLocal')}</span>
+          </div>
           <div className={css.installField}>
-            <input
-              type="text"
-              autoFocus={install.mirrorRecovery === true}
-              data-modal-autofocus
-              value={install.spec}
-              placeholder={t('installSpecPlaceholder')}
-              disabled={checking}
-              aria-label={t(install.mirrorRecovery ? 'installPackageLabel' : 'installSpecLabel')}
-              aria-invalid={install.inputError !== null}
-              aria-describedby={inputSentence !== null ? errorId : templateHint !== null ? templateHintId : undefined}
-              onChange={(event) => { onEditSpec(event.currentTarget.value) }}
-              onCompositionStart={specComposition.onCompositionStart}
-              onCompositionEnd={specComposition.onCompositionEnd}
-              onBlur={specComposition.onBlur}
-              onKeyDown={(event) => {
-                if (specComposition.isComposing(event.nativeEvent)) return
-                if (event.key === 'Enter' && !empty && !checking) onRun()
-              }}
-            />
+            <div className={css.installInputWrap}>
+              <span className={css.installInputIcon} aria-hidden="true">
+                <IconSearchOutlineRegular size={15} />
+              </span>
+              <input
+                type="text"
+                autoFocus={install.mirrorRecovery === true}
+                data-modal-autofocus
+                value={install.spec}
+                placeholder={t('installSpecPlaceholder')}
+                disabled={checking}
+                aria-label={t(install.mirrorRecovery ? 'installPackageLabel' : 'installSpecLabel')}
+                aria-invalid={install.inputError !== null}
+                aria-describedby={inputSentence !== null ? errorId : templateHint !== null ? templateHintId : undefined}
+                onChange={(event) => { onEditSpec(event.currentTarget.value) }}
+                onCompositionStart={specComposition.onCompositionStart}
+                onCompositionEnd={specComposition.onCompositionEnd}
+                onBlur={specComposition.onBlur}
+                onKeyDown={(event) => {
+                  if (specComposition.isComposing(event.nativeEvent)) return
+                  if (event.key === 'Enter' && !empty && !checking) onRun()
+                }}
+              />
+            </div>
           </div>
           {inputSentence === null
             ? null
@@ -1296,6 +1312,7 @@ function InstallDialog({
               onClick={onToggleRegistry}
             >
               <span>{t('registryToggle')}</span>
+              <span className={css.registryDivider} aria-hidden="true" />
               {' '}
               <span className={css.registryChosen}>{chosenTitle}</span>
               <IconChevronDownOutlineRegular className={css.guideChevron} aria-hidden="true" />

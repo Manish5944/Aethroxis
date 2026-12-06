@@ -1294,17 +1294,28 @@ describe('PluginManagerPage', () => {
   })
 
   it.each([
-    { locale: en, placeholder: 'for example plugin-whale-companion' },
-    { locale: zh, placeholder: '例如 plugin-whale-companion' },
+    { locale: en, placeholder: 'e.g. @aethroxis/plugin-starter' },
+    { locale: zh, placeholder: '例如 @aethroxis/plugin-starter' },
   ])('uses the package example in $placeholder and the install guide', ({ locale, placeholder }) => {
     const { actions, setLanguage } = renderTab({ install: { ...IDLE_INSTALL, open: true } })
     setLanguage(locale)
     expect(screen.getByPlaceholderText(placeholder)).toBeTruthy()
     expect(screen.getByText(locale.installUpgradeNotice)).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: locale.installGuideToggle }))
-    expect(screen.getByText('plugin-whale-companion')).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: locale.installGuideFillAria.replace('{example}', 'plugin-whale-companion') }))
-    expect(actions.editInstallSpec).toHaveBeenCalledExactlyOnceWith('plugin-whale-companion')
+    expect(screen.getByText('@aethroxis/plugin-starter')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: locale.installGuideFillAria.replace('{example}', '@aethroxis/plugin-starter') }))
+    expect(actions.editInstallSpec).toHaveBeenCalledExactlyOnceWith('@aethroxis/plugin-starter')
+  })
+
+  it('renders source badges and keeps registry selection portaled when the install guide is open', () => {
+    renderTab({ install: { ...IDLE_INSTALL, open: true, registryOpen: true } })
+    expect(screen.getByText(en.installSourceNpm)).toBeTruthy()
+    expect(screen.getByText(en.installSourceGit)).toBeTruthy()
+    expect(screen.getByText(en.installSourceLocal)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: en.installGuideToggle }))
+    expect(screen.getByText(en.installGuideIdHint)).toBeTruthy()
+    const group = screen.getByRole('group', { name: en.registryLegend })
+    expect(screen.getByRole('dialog').contains(group)).toBe(false)
   })
 
   it.each([

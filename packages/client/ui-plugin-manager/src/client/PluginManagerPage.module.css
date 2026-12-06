@@ -691,8 +691,13 @@
    outgrows the Modal's padding box and shares the settings panel's 800px height cap; the running screens
    scroll inside it so the head's controls stay reachable. */
 .installDialog {
-  width: min(560px, 100%);
+  width: min(540px, 100%);
   max-height: min(800px, 100%);
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 20px;
+  background:
+    radial-gradient(90% 140px at 50% 0%, color-mix(in srgb, var(--dsw-alias-brand-primary) 6%, transparent), transparent),
+    var(--dsw-alias-bg-layer-2);
 }
 
 /* The spec screen's content scrolls inside the card when the guide is open on a short viewport; the footer stays put. */
@@ -708,11 +713,44 @@
   min-width: 0;
 }
 
+.installSources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.installSourceEmblem {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 0.5px solid color-mix(in srgb, var(--dsw-alias-brand-primary) 24%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 10%, var(--dsw-alias-bg-layer-3));
+  color: var(--dsw-alias-brand-primary);
+}
+
+.installSourceChip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 9px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 9999px;
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 16px;
+  color: var(--dsw-alias-label-secondary);
+}
+
 .installFooter {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
   min-width: 0;
 }
 
@@ -739,57 +777,108 @@
   font-size: 13px;
 }
 
-.installField input[type='text'] {
-  height: 40px;
+.installInputWrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
   padding: 0 14px;
-  border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-md);
+  border: 1px solid var(--dsw-alias-border-l4);
+  border-radius: 12px;
+  background: var(--dsw-alias-bg-layer-1);
+  transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.installInputWrap:hover {
+  border-color: var(--dsw-alias-border-l3);
+}
+
+.installInputWrap:focus-within {
+  background: var(--dsw-alias-bg-layer-2);
+  border-color: var(--dsw-alias-state-business-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-business-primary) 14%, transparent);
+}
+
+.installInputWrap:has(input[aria-invalid='true']) {
+  border-color: var(--dsw-alias-state-error-primary);
+  box-shadow: none;
+}
+
+.installInputWrap:has(input[aria-invalid='true']):focus-within {
+  border-color: var(--dsw-alias-state-error-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--dsw-alias-state-error-primary) 14%, transparent);
+}
+
+.installInputIcon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.installInputWrap:focus-within .installInputIcon {
+  color: var(--dsw-alias-brand-primary);
+}
+
+.installInputWrap input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
   outline: none;
-  background: var(--dsw-alias-bg-layer-3);
+  background: transparent;
   font: inherit;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--dsw-alias-label-primary);
 }
 
-.installField input[type='text']:focus,
 .registryCustomField:focus {
   border-color: var(--dsw-alias-state-business-primary);
   box-shadow: inset 0 0 0 0.5px var(--dsw-alias-state-business-primary);
 }
 
-.installField input[type='text'][aria-invalid='true'],
 .registryCustomField[aria-invalid='true'] {
   border-color: var(--dsw-alias-state-error-primary);
   box-shadow: none;
 }
 
-.installField input[type='text'][aria-invalid='true']:focus,
 .registryCustomField[aria-invalid='true']:focus {
   box-shadow: inset 0 0 0 0.5px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
 }
 
-/* The guide under the field: opened by a text button, it names the npm package name and shows its example. */
+/* The guide under the field: opened by a pill button, it names the npm package name and shows its example. */
 .guideToggle {
   display: inline-flex;
   align-items: center;
   align-self: flex-start;
-  gap: 4px;
-  margin-top: 4px;
-  padding: 0;
-  border: 0;
-  background: none;
+  gap: 5px;
+  height: 30px;
+  padding: 0 10px;
+  border: 0.5px solid transparent;
+  border-radius: 9999px;
+  background: transparent;
   font: inherit;
   font-size: 12.5px;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .guideToggle:hover {
+  background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-primary);
 }
 
 .guideChevron {
   transition: transform 160ms ease;
+}
+
+.guideToggle[aria-expanded='true'] {
+  border-color: var(--dsw-alias-border-l3);
+  background: var(--dsw-alias-bg-layer-1);
+  color: var(--dsw-alias-label-primary);
 }
 
 .guideToggle[aria-expanded='true'] .guideChevron {
@@ -800,14 +889,14 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 8px 14px;
-  border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-lg);
+  padding: 10px 14px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 14px;
   background: var(--dsw-alias-bg-layer-1);
 }
 
 .guideHint {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   font-size: 12px;
   line-height: 18px;
   color: var(--dsw-alias-label-tertiary);
@@ -817,20 +906,22 @@
 .installSafety {
   display: flex;
   align-items: flex-start;
-  gap: 8px;
+  gap: 9px;
   margin: 0;
   padding: 10px 12px;
-  border-radius: var(--dsw-radius-md);
-  background: var(--dsw-alias-state-warn-tertiary);
-  font-size: 12px;
-  line-height: 18px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-left: 2.5px solid var(--dsw-alias-state-warn-primary);
+  border-radius: 10px;
+  background: var(--dsw-alias-bg-layer-1);
+  font-size: 11.5px;
+  line-height: 17px;
   color: var(--dsw-alias-label-secondary);
 }
 
 .installSafetyText {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -856,6 +947,10 @@
   padding: 8px 0;
 }
 
+.guideItem + .guideItem {
+  border-top: 0.5px solid var(--dsw-alias-border-l4);
+}
+
 .guideItem > button {
   align-self: center;
 }
@@ -864,7 +959,7 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 0;
+  gap: 2px;
   min-width: 0;
 }
 
@@ -876,6 +971,11 @@
 }
 
 .guideExample {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
   font-size: 12px;
   line-height: 20px;
   color: var(--dsw-alias-label-tertiary);
@@ -883,7 +983,12 @@
 }
 
 .guideExample code {
+  padding: 1px 7px;
+  border-radius: 6px;
+  background: var(--dsw-alias-bg-layer-3);
   font-family: var(--ds-font-family-code);
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-primary);
 }
 
 .guideExampleLabel {
@@ -903,19 +1008,22 @@
 .registryToggle {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 28px;
-  padding: 0 8px 0 10px;
-  border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-md);
-  background: var(--dsw-alias-bg-layer-2);
+  gap: 7px;
+  height: 30px;
+  padding: 0 10px 0 11px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 9999px;
+  background: var(--dsw-alias-bg-layer-1);
   font: inherit;
   font-size: 12.5px;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .registryToggle:hover:not(:disabled) {
+  border-color: var(--dsw-alias-border-l2, var(--dsw-alias-border-l3));
+  background: var(--dsw-alias-bg-layer-3);
   color: var(--dsw-alias-label-primary);
 }
 
@@ -925,12 +1033,18 @@
 }
 
 .registryToggle[aria-expanded='true'] {
-  border-color: var(--dsw-alias-border-l3);
-  background: var(--dsw-alias-bg-layer-3);
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 38%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 8%, var(--dsw-alias-bg-layer-1));
 }
 
 .registryToggle[aria-expanded='true'] .guideChevron {
   transform: rotate(180deg);
+}
+
+.registryDivider {
+  width: 1px;
+  height: 12px;
+  background: var(--dsw-alias-border-l3);
 }
 
 .registryChosen {
@@ -950,10 +1064,10 @@
   width: min(440px, calc(100vw - 24px));
   margin: 0;
   padding: 8px;
-  border: 0;
+  border: 0.5px solid var(--dsw-alias-border-l3);
   /* An opaque layer keeps the registry form controls readable over the dialog. */
   background: var(--dsw-alias-bg-layer-2);
-  border-radius: var(--dsw-radius-lg);
+  border-radius: 14px;
   --dsw-elevation-stroke-color: var(--dsw-alias-border-l1);
   box-shadow: var(--dsw-elevation-prominent);
   min-width: 0;
@@ -963,14 +1077,20 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding: 8px 10px;
-  border: 0;
-  border-radius: var(--dsw-radius-md);
+  padding: 9px 10px;
+  border: 0.5px solid transparent;
+  border-radius: 10px;
   cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .registryOption:hover {
   background: var(--dsw-alias-interactive-bg-hover);
+}
+
+.registryOption[data-checked='true'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-brand-primary) 26%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-brand-primary) 7%, var(--dsw-alias-bg-layer-1));
 }
 
 /* An offered registry is one row: the radio beside its title and the line under it. */
@@ -1042,9 +1162,9 @@ label.registryOption {
 /* The footer's only action spans the dialog, as the primary action of a short form does. */
 .wide {
   width: 100%;
-  height: 40px;
+  height: 42px;
   justify-content: center;
-  border-radius: var(--dsw-radius-md);
+  border-radius: 9999px;
 }
 
 /* The installing, installed, and failed screens: a head row, the centred
@@ -1122,16 +1242,23 @@ label.registryOption {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
+  border: 0.5px solid var(--dsw-alias-border-l3);
+  border-radius: 15px;
+  background: var(--dsw-alias-bg-layer-1);
   color: var(--dsw-alias-label-secondary);
 }
 
 .wizardIcon[data-state='done'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-success-secondary) 28%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-success-secondary) 10%, var(--dsw-alias-bg-layer-1));
   color: var(--dsw-alias-state-success-secondary);
 }
 
 .wizardIcon[data-state='error'] {
+  border-color: color-mix(in srgb, var(--dsw-alias-state-warn-label) 28%, transparent);
+  background: color-mix(in srgb, var(--dsw-alias-state-warn-label) 10%, var(--dsw-alias-bg-layer-1));
   color: var(--dsw-alias-state-warn-label);
 }
 
@@ -1155,9 +1282,10 @@ label.registryOption {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 16px;
+  padding: 16px 18px;
   border: 0.5px solid var(--dsw-alias-border-l3);
-  border-radius: var(--dsw-radius-lg);
+  border-radius: 14px;
+  background: var(--dsw-alias-bg-layer-1);
   text-align: center;
 }
 
