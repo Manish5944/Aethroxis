@@ -168,8 +168,13 @@ describe('Plugins page collapsible Tools section', () => {
     cleanup()
   })
 
-  it('shows 6 tools by default under the top Tools toggle with on/off switches and expands all on click', () => {
+  it('shows 6 tools by default under the top Tools toggle with on/off switches, keeps single Settings button, and separates Personal bundles', () => {
     renderPluginsWithTools()
+
+    expect(screen.getByRole('tab', { name: en.publicTab }).getAttribute('aria-selected')).toBe('true')
+    expect(screen.getByRole('tab', { name: en.communityTab }).getAttribute('aria-selected')).toBe('false')
+    expect(screen.getByRole('tab', { name: en.personalTab }).getAttribute('aria-selected')).toBe('false')
+    expect(screen.getAllByRole('button', { name: en.settings })).toHaveLength(1)
 
     const toolsSection = document.querySelector<HTMLElement>('[data-plugins-tools-section]')!
     expect(toolsSection).toBeTruthy()
@@ -183,8 +188,17 @@ describe('Plugins page collapsible Tools section', () => {
     fireEvent.click(toggleButton)
 
     expect(toggleButton.getAttribute('aria-expanded')).toBe('true')
-    expect(toolsGrid.children).toHaveLength(14)
-    expect(within(toolsGrid).getByRole('button', { name: en.openDetail.replace('{name}', 'custom-user-tool') })).toBeTruthy()
+    expect(toolsGrid.children).toHaveLength(13)
+    expect(within(toolsGrid).queryByRole('button', { name: en.openDetail.replace('{name}', 'custom-user-tool') })).toBeNull()
+
+    fireEvent.click(screen.getByRole('tab', { name: en.personalTab }))
+    const personalGrid = document.querySelector<HTMLElement>('[data-plugins-personal-grid]')!
+    expect(personalGrid).toBeTruthy()
+    expect(within(personalGrid).getByRole('button', { name: en.openDetail.replace('{name}', 'custom-user-tool') })).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
+    expect(document.querySelector('[data-plugins-community-panel]')).toBeTruthy()
+    expect(screen.getByText(en.communityTitle)).toBeTruthy()
   })
 
   it('filters both tools with switches and platform results when searching', () => {
@@ -263,11 +277,131 @@ describe('Plugins page collapsible Tools section', () => {
     expect(svg?.querySelectorAll('path[stroke="currentColor"]')).toHaveLength(2)
 
     renderPluginsWithTools()
-    const toolsSection = document.querySelector<HTMLElement>('[data-plugins-tools-section]')!
-    const toggleButton = within(toolsSection).getByRole('button', { name: en.toolsHeading })
-    fireEvent.click(toggleButton)
-    const customToolBtn = within(toolsSection).getByRole('button', { name: en.openDetail.replace('{name}', 'custom-user-tool') })
+    fireEvent.click(screen.getByRole('tab', { name: en.personalTab }))
+    const personalSection = document.querySelector<HTMLElement>('[data-plugins-personal-section]')!
+    const customToolBtn = within(personalSection).getByRole('button', { name: en.openDetail.replace('{name}', 'custom-user-tool') })
     const customCard = customToolBtn.closest('li')!
     expect(customCard.querySelector('svg path[stroke="currentColor"]')).toBeTruthy()
+  })
+
+  it('handles Personal empty/filter states and Community market activation or contributed tab', () => {
+    const nav = createNavigationStore().create()
+    const setEnabled = vi.fn()
+    const pluginManagerState: PluginManagerState = {
+      status: 'ready',
+      refreshStatus: 'idle',
+      packages: [makePkg('@aethroxis/experimental-plugin-market-bundle', { enabled: false })],
+      busy: [],
+      notice: null,
+      install: IDLE_INSTALL,
+      confirm: null,
+      highlight: null,
+    }
+    const ledger: ConfigLedger = { items: [], bundles: new Set(), rows: new Set() }
+    const configSnapshot: ConfigurationsSnapshot = { status: 'ready', error: null, view: { writable: true, hasDocument: true, namespaces: [] } }
+    const standard: Pick<GlobalStandardProps, 'useResource' | 'usePanelInfo' | 'useSessionStatus' | 'useSessionRetainInfo' | 'useSessions' | 'useWorkspaces'> = {
+      useResource: unusedStandardHook,
+      usePanelInfo: unusedStandardHook,
+      useSessionStatus: unusedStandardHook,
+      useSessionRetainInfo: unusedStandardHook,
+      useSessions: unusedStandardHook,
+      useWorkspaces: unusedStandardHook,
+    }
+    const { rerender } = render(
+      <PluginManagerPage
+        t={t}
+        resolveText={text => typeof text === 'string' ? text : (text.en ?? text.zh ?? '')}
+        ensure={vi.fn()}
+        refresh={vi.fn()}
+        dismissNotice={vi.fn()}
+        setEnabled={setEnabled}
+        setRowEnabled={vi.fn()}
+        uninstall={vi.fn()}
+        update={vi.fn()}
+        openInstall={vi.fn()}
+        closeInstall={vi.fn()}
+        editInstallSpec={vi.fn()}
+        runInstall={vi.fn()}
+        cancelInstall={vi.fn()}
+        reconcileInstall={vi.fn()}
+        toggleInstallDetails={vi.fn()}
+        enableInstalled={vi.fn()}
+        approveBuildsAndRetry={vi.fn()}
+        installFrom={vi.fn()}
+        installLocalDirectory={vi.fn()}
+        toggleRegistryOptions={vi.fn()}
+        chooseRegistry={vi.fn()}
+        changeRegistry={vi.fn()}
+        useGithubMirror={vi.fn()}
+        clearHighlight={vi.fn()}
+        confirm={vi.fn()}
+        cancelConfirm={vi.fn()}
+        configForm={unusedStandardHook}
+        renderSlot={() => null}
+        usePluginManager={bindSnapshotSelector(makeStore(pluginManagerState))}
+        useConfigLedger={bindSnapshotSelector(makeStore(ledger))}
+        useConfigurations={bindSnapshotSelector(makeStore(configSnapshot))}
+        usePluginTabs={bindSnapshotSelector(makeStore([] as readonly PluginTab[]))}
+        useStore={bindSnapshotSelector(nav)}
+        actions={nav.actions}
+        startSession={vi.fn()}
+        {...standard}
+        {...allowAllAccess}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
+    fireEvent.click(screen.getByRole('button', { name: en.communityEnableMarkets }))
+    expect(setEnabled).toHaveBeenCalledWith('@aethroxis/experimental-plugin-market-bundle', true)
+
+    fireEvent.click(screen.getByRole('tab', { name: en.personalTab }))
+    expect(screen.getByText(en.personalEmptyTitle)).toBeTruthy()
+    fireEvent.change(screen.getByRole('searchbox', { name: en.searchPlugins }), { target: { value: 'missing' } })
+    expect(screen.getByText(en.partsFilterEmpty)).toBeTruthy()
+
+    rerender(
+      <PluginManagerPage
+        t={t}
+        resolveText={text => typeof text === 'string' ? text : (text.en ?? text.zh ?? '')}
+        ensure={vi.fn()}
+        refresh={vi.fn()}
+        dismissNotice={vi.fn()}
+        setEnabled={setEnabled}
+        setRowEnabled={vi.fn()}
+        uninstall={vi.fn()}
+        update={vi.fn()}
+        openInstall={vi.fn()}
+        closeInstall={vi.fn()}
+        editInstallSpec={vi.fn()}
+        runInstall={vi.fn()}
+        cancelInstall={vi.fn()}
+        reconcileInstall={vi.fn()}
+        toggleInstallDetails={vi.fn()}
+        enableInstalled={vi.fn()}
+        approveBuildsAndRetry={vi.fn()}
+        installFrom={vi.fn()}
+        installLocalDirectory={vi.fn()}
+        toggleRegistryOptions={vi.fn()}
+        chooseRegistry={vi.fn()}
+        changeRegistry={vi.fn()}
+        useGithubMirror={vi.fn()}
+        clearHighlight={vi.fn()}
+        confirm={vi.fn()}
+        cancelConfirm={vi.fn()}
+        configForm={unusedStandardHook}
+        renderSlot={name => name === 'plugins.tab' ? <div>Discover feed</div> : null}
+        usePluginManager={bindSnapshotSelector(makeStore(pluginManagerState))}
+        useConfigLedger={bindSnapshotSelector(makeStore(ledger))}
+        useConfigurations={bindSnapshotSelector(makeStore(configSnapshot))}
+        usePluginTabs={bindSnapshotSelector(makeStore([{ id: 'discover', label: 'Discover' }]))}
+        useStore={bindSnapshotSelector(nav)}
+        actions={nav.actions}
+        startSession={vi.fn()}
+        {...standard}
+        {...allowAllAccess}
+      />,
+    )
+    fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
+    expect(screen.getByText('Discover feed')).toBeTruthy()
   })
 })

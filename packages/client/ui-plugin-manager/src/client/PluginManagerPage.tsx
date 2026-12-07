@@ -1632,8 +1632,15 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   // A contributed tab that left the ledger falls back to Installed, and stays there when it returns.
   const tab = tabs.some(item => item.id === selectedTab) ? selectedTab : INSTALLED_TAB
   useEffect(() => { if (tab !== selectedTab) setTab(tab) }, [tab, selectedTab, setTab])
+  const [scopeTab, setScopeTab] = useState<'public' | 'community' | 'personal'>('public')
   // A bundle an install just enabled is shown where its card is.
-  useEffect(() => { if (state.highlight !== null) setTab(INSTALLED_TAB) }, [state.highlight, setTab])
+  useEffect(() => {
+    if (state.highlight === null) return
+    setTab(INSTALLED_TAB)
+    if (state.packages.some(pkg => pkg.name === state.highlight && !pkg.official)) {
+      setScopeTab('personal')
+    }
+  }, [state.highlight, state.packages, setTab])
   const tabsId = useId()
   const [activation, setActivation] = useState<string | null>(null)
   useEffect(() => { ensure() }, [ensure])
@@ -1926,8 +1933,10 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const allToolCards: ReactNode[] = [
     ...appBasicCards,
     ...visibleOfficialTools.map(packageCard),
-    ...visibleMine.map(packageCard),
   ]
+  const personalBundleCards: ReactNode[] = visibleMine.map(packageCard)
+  const marketBundle = official.find(pkg => pkg.name === '@aethroxis/experimental-plugin-market-bundle')
+  const communityTab = tabs[0]
 
   const basicCards = ledger.items.filter(itemMatches).map(item => (
     <ItemCard
@@ -1984,61 +1993,107 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     <section className={`${css.page} ${props.initialSettingsView ? css.inSettings : ''}`} data-plugin-panel aria-busy={state.status === 'loading' || refreshing}>
       {showsMainList
         ? (
-          <header className={css.pageHead} data-window-drag>
-            <div className={css.pageHeading}>
-              <h1 className={css.pageTitle}>{t('title')}</h1>
-              <div className={css.pageIntro}>
-                <span>{t('intro')}</span>
-                <Tooltip label={t('infoDescription')} side="bottom" delayMs={300} maxWidth={300} portal openOnClick>
-                  <Button variant="ghost" size="sm" className={css.infoButton} aria-label={t('infoLabel')}>
-                    <IconInfoOutlineRegular size={11} aria-hidden="true" />
-                  </Button>
+          <header className={`${css.pageHead} ${isAppRuntime ? css.pageHeadShowcase : ''}`} data-window-drag>
+            <div className={isAppRuntime ? css.pageHeadRow : undefined}>
+              <div className={css.pageHeading}>
+                <h1 className={css.pageTitle}>{t('title')}</h1>
+                <div className={css.pageIntro}>
+                  <span>{t('intro')}</span>
+                  <Tooltip label={t('infoDescription')} side="bottom" delayMs={300} maxWidth={300} portal openOnClick>
+                    <Button variant="ghost" size="sm" className={css.infoButton} aria-label={t('infoLabel')}>
+                      <IconInfoOutlineRegular size={11} aria-hidden="true" />
+                    </Button>
+                  </Tooltip>
+                </div>
+              </div>
+              <div className={css.toolbar} hidden={!onInstalled}>
+                {isAppRuntime ? (
+                  <div className={css.headerSearchWrap}>
+                    <IconSearchOutlineRegular className={css.headerSearchIcon} size={15} aria-hidden="true" />
+                    <input
+                      type="search"
+                      className={css.headerSearchInput}
+                      placeholder={t('searchPlugins')}
+                      value={searchQuery}
+                      onChange={(e) => { setSearchQuery(e.target.value) }}
+                      aria-label={t('searchPlugins')}
+                    />
+                  </div>
+                ) : null}
+                <Tooltip label={t('refresh')} delayMs={500} focusDelayMs={500} side="bottom" portal disabled={!loaded || refreshing}>
+                  <button type="button" className={css.iconButton} aria-label={t('refresh')} aria-busy={refreshing} disabled={!loaded || refreshing} onClick={props.refresh}>
+                    <span className={css.iconWrap} aria-hidden="true">
+                      {refreshing ? <StateDot state="ongoing" size={17} /> : <IconRefreshOutlineRegular size={17} />}
+                    </span>
+                  </button>
                 </Tooltip>
+                <Tooltip label={t('settings')} delayMs={500} focusDelayMs={500} side="bottom" portal>
+                  <button type="button" className={css.iconButton} aria-label={t('settings')} onClick={openSettings}>
+                    <span className={css.iconWrap} aria-hidden="true">
+                      <IconSettingsOutlineRegular size={17} />
+                    </span>
+                  </button>
+                </Tooltip>
+                {state.install.requestId === undefined
+                  ? (
+                    <AddPluginMenu
+                      t={t}
+                      disabled={!loaded}
+                      openInstall={props.openInstall}
+                      onFromLocalRepository={handleFromLocalRepository}
+                      renderSlot={renderSlot}
+                      onAddCustomMcp={() => { setCustomMcpOpen(true) }}
+                    />
+                  )
+                  : (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className={css.addButton}
+                      icon={<IconPlusOutlineRegular size={13} />}
+                      disabled={!loaded}
+                      onClick={props.openInstall}
+                    >
+                      {t('installViewTask')}
+                    </Button>
+                  )}
               </div>
             </div>
-            <div className={css.toolbar} hidden={!onInstalled}>
-              <Tooltip label={t('refresh')} delayMs={500} focusDelayMs={500} side="bottom" portal disabled={!loaded || refreshing}>
-                <button type="button" className={css.iconButton} aria-label={t('refresh')} aria-busy={refreshing} disabled={!loaded || refreshing} onClick={props.refresh}>
-                  <span className={css.iconWrap} aria-hidden="true">
-                    {refreshing ? <StateDot state="ongoing" size={18} /> : <IconRefreshOutlineRegular />}
-                  </span>
+            {isAppRuntime ? (
+              <div className={css.scopeTabs} role="tablist" aria-label={t('tabsLabel')}>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={scopeTab === 'public'}
+                  className={css.scopeTab}
+                  onClick={() => { setScopeTab('public') }}
+                >
+                  {t('publicTab')}
                 </button>
-              </Tooltip>
-              <Tooltip label={t('settings')} delayMs={500} focusDelayMs={500} side="bottom" portal>
-                <button type="button" className={css.iconButton} aria-label={t('settings')} onClick={openSettings}>
-                  <span className={css.iconWrap} aria-hidden="true">
-                    <IconSettingsOutlineRegular size={16} />
-                  </span>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={scopeTab === 'community'}
+                  className={css.scopeTab}
+                  onClick={() => { setScopeTab('community') }}
+                >
+                  {t('communityTab')}
                 </button>
-              </Tooltip>
-              {state.install.requestId === undefined
-                ? (
-                  <AddPluginMenu
-                    t={t}
-                    disabled={!loaded}
-                    openInstall={props.openInstall}
-                    onFromLocalRepository={handleFromLocalRepository}
-                    renderSlot={renderSlot}
-                    onAddCustomMcp={() => { setCustomMcpOpen(true) }}
-                  />
-                )
-                : (
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className={css.addButton}
-                    icon={<IconPlusOutlineRegular size={13} />}
-                    disabled={!loaded}
-                    onClick={props.openInstall}
-                  >
-                    {t('installViewTask')}
-                  </Button>
-                )}
-            </div>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={scopeTab === 'personal'}
+                  className={css.scopeTab}
+                  onClick={() => { setScopeTab('personal') }}
+                >
+                  {t('personalTab')}
+                </button>
+              </div>
+            ) : null}
           </header>
         )
         : null}
-      {showsMainList && tabs.length > 0
+      {showsMainList && !isAppRuntime && tabs.length > 0
         ? (
           <div className={css.pageTabs}>
             <SegmentedTabs
@@ -2054,7 +2109,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           </div>
         )
         : null}
-      {showsMainList && (
+      {showsMainList && !isAppRuntime && (
         <div className={css.searchWrapper}>
           <IconSearchOutlineRegular className={css.searchIcon} size={16} aria-hidden="true" />
           <input
@@ -2472,22 +2527,66 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                 <section className={css.group} data-plugin-scope="global" data-plugin-group="more">
                   <ul className={css.cards}>{visibleMore.map(packageCard)}</ul>
                 </section>
+              ) : scopeTab === 'community' ? (
+                communityTab !== undefined ? (
+                  <div className={css.tabPanel} data-plugins-community-panel>
+                    {renderSlot('plugins.tab', {
+                      install: props.installFrom,
+                      openPackage: (name) => { setScopeTab('personal'); setView({ kind: 'package', name }) },
+                    }, { only: communityTab.id })}
+                  </div>
+                ) : (
+                  <div className={css.scopeEmptyCard} data-plugins-community-panel>
+                    <h3 className={css.scopeEmptyTitle}>{t('communityTitle')}</h3>
+                    <p className={css.scopeEmptyDesc}>{t('communityDescription')}</p>
+                    <div className={css.scopeEmptyActions}>
+                      {marketBundle !== undefined && !marketBundle.enabled ? (
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          onClick={() => { props.setEnabled(marketBundle.name, true) }}
+                        >
+                          {t('communityEnableMarkets')}
+                        </Button>
+                      ) : null}
+                      <Button variant="outline" size="sm" onClick={props.openInstall}>
+                        {t('installExisting')}
+                      </Button>
+                    </div>
+                  </div>
+                )
+              ) : scopeTab === 'personal' ? (
+                personalBundleCards.length > 0 ? (
+                  <div className={css.platformCategorySection} data-plugins-personal-section>
+                    <div className={css.platformCategoryHead}>
+                      <h3 className={css.platformCategoryTitle}>{t('personalTitle')}</h3>
+                    </div>
+                    <ul className={css.toolsCardsGrid} data-plugins-personal-grid>
+                      {personalBundleCards}
+                    </ul>
+                  </div>
+                ) : searchQuery ? (
+                  <p className={css.empty}>{t('partsFilterEmpty')}</p>
+                ) : (
+                  <div className={css.scopeEmptyCard} data-plugins-personal-panel>
+                    <h3 className={css.scopeEmptyTitle}>{t('personalEmptyTitle')}</h3>
+                    <p className={css.scopeEmptyDesc}>{t('personalEmptyDesc')}</p>
+                    <div className={css.scopeEmptyActions}>
+                      <Button variant="primary" size="sm" onClick={handleFromLocalRepository}>
+                        {t('installFromLocalRepo')}
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={props.openInstall}>
+                        {t('installExisting')}
+                      </Button>
+                    </div>
+                  </div>
+                )
               ) : (
                 <>
-                  {/* Installed Carousel Section matching original Plugins page */}
+                  {/* Installed Carousel Section without duplicate gear button */}
                   <div className={css.installedSectionHead}>
                     <div className={css.installedHeadRow}>
                       <h2 className={css.installedSectionTitle}>{t('installedTab')}</h2>
-                      <Tooltip label={t('settings')} delayMs={500} focusDelayMs={500} side="bottom" portal>
-                        <button
-                          type="button"
-                          className={css.sectionGearButton}
-                          aria-label={t('settings')}
-                          onClick={openSettings}
-                        >
-                          <IconSettingsOutlineRegular size={20} />
-                        </button>
-                      </Tooltip>
                     </div>
 
                     <div className={css.platformSection}>

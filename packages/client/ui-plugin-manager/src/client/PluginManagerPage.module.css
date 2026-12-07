@@ -30,6 +30,148 @@
   padding-top: 24px;
 }
 
+.pageHeadShowcase {
+  gap: 16px;
+}
+
+.pageHeadRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px 24px;
+  flex-wrap: wrap;
+}
+
+.pageHeadRow .toolbar {
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.headerSearchWrap {
+  position: relative;
+  width: 224px;
+  max-width: 100%;
+  flex: none;
+}
+
+.headerSearchIcon {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--dsw-alias-label-caption);
+  pointer-events: none;
+}
+
+.headerSearchInput {
+  width: 100%;
+  height: 34px;
+  box-sizing: border-box;
+  padding: 0 14px 0 34px;
+  border-radius: 9999px;
+  corner-shape: round;
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.14));
+  background: var(--dsw-alias-bg-surface, transparent);
+  font: inherit;
+  font-size: 13px;
+  color: var(--dsw-alias-label-primary);
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+:global([data-theme='dark']) .headerSearchInput {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.headerSearchInput:focus {
+  border-color: var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  box-shadow: 0 0 0 1px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+}
+
+.headerSearchInput::placeholder {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.scopeTabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.scopeTab {
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9999px;
+  corner-shape: round;
+  background: transparent;
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.scopeTab:hover:not([aria-selected='true']) {
+  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05));
+  color: var(--dsw-alias-label-primary);
+}
+
+.scopeTab[aria-selected='true'] {
+  background: var(--dsw-alias-bg-layer-3, #ebedf0);
+  color: var(--dsw-alias-label-primary);
+}
+
+:global([data-theme='dark']) .scopeTab[aria-selected='true'] {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.scopeTab:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+  outline-offset: 2px;
+}
+
+.scopeEmptyCard {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px 22px;
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.1));
+  border-radius: var(--dsw-radius-lg);
+  background: var(--dsw-alias-bg-layer-1, rgba(0, 0, 0, 0.015));
+}
+
+.scopeEmptyTitle {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.scopeEmptyDesc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-secondary);
+  max-width: 560px;
+}
+
+.scopeEmptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 /* macOS hiddenInset titlebar: the frame's top clearance keeps the head below
    the window's top strip in both sidebar states so it never jumps, and the head
    owns the window drag over its own box — clearance included — so this page's
@@ -549,18 +691,19 @@
   gap: 8px;
 }
 
-/* The toolbar's icon action, round like the message-row actions. */
+/* The toolbar's icon action, sized cleanly to match section icon controls. */
 .iconButton {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   border: 0;
   border-radius: var(--dsw-radius-sm);
   background: transparent;
-  color: var(--dsw-alias-label-caption);
+  color: var(--dsw-alias-label-secondary);
   cursor: pointer;
+  transition: color 150ms ease, background-color 150ms ease;
 }
 
 .iconButton:hover:not(:disabled) {
