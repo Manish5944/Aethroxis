@@ -2,6 +2,16 @@
  * Wire contracts and shared MCP status types for Host-backed platform state and custom MCP servers.
  */
 
+/** Static descriptor for a catalog platform or Community MCP app card. */
+export interface PlatformCatalogItem {
+  readonly id: string
+  readonly name: string
+  readonly category: string
+  readonly url: string
+  readonly description: string
+  readonly iconUri: string
+}
+
 /** User-configured custom MCP server transport configuration. */
 export interface CustomMcpServerConfig {
   readonly id: string
@@ -48,10 +58,24 @@ export interface RedactedCustomMcpState {
   readonly status?: McpLiveStatus | undefined
 }
 
+/** Live version metadata for one allowlisted Community ArtCraft app. */
+export interface CommunityAppVersionInfo {
+  /** Validated semantic version without leading `v`. */
+  readonly version: string
+  /** Canonical GitHub release URL under `https://github.com/storytold/`. */
+  readonly releaseUrl: string
+  /** ISO-8601 timestamp when version metadata was resolved. */
+  readonly checkedAt: string
+  /** Whether the version came from GitHub releases API or bundled baseline fallback. */
+  readonly source: 'github' | 'baseline'
+}
+
 /** Complete integration snapshot exposed over Typert Remote. */
 export interface PlatformIntegrationsSnapshot {
   readonly platforms: readonly RedactedPlatformState[]
   readonly customMcps: readonly RedactedCustomMcpState[]
+  readonly communityVersions?: Readonly<Record<string, CommunityAppVersionInfo>> | undefined
+  readonly communityMcpStatuses?: Readonly<Record<string, McpLiveStatus>> | undefined
 }
 
 /** Request payload to create, enable, or disable a platform entry. */

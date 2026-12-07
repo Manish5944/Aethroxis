@@ -13,9 +13,15 @@ import {
   Switch,
 } from '@aethroxis/client-ui-primitives'
 import type {
+  CommunityAppVersionInfo,
+  McpLiveStatus,
   PlatformIntegrationsSnapshot,
   SyncPlatformStateInput,
 } from '../shared/platform-integrations-types.ts'
+import {
+  findCommunityApp,
+  type CommunityAppSpec,
+} from '../shared/community-apps-catalog.ts'
 import type { CustomMcpServerConfig } from './custom-mcp-store.ts'
 import { PlatformDetail } from './PlatformDetail.tsx'
 import type { PlatformIntegrationsFace } from './platform-integrations-bridge.ts'
@@ -103,7 +109,10 @@ export interface PlatformIntegrationsState {
   readonly uninstallPlatform: (platformId: string) => void
   readonly syncPlatformToHost: (input: SyncPlatformStateInput) => void
   readonly applyHostSnapshot: (snap: PlatformIntegrationsSnapshot) => void
-  readonly handleLaunchPlatform: (item: PlatformCatalogItem) => void
+  readonly refreshCommunityVersions: (force?: boolean) => void
+  readonly communityVersions: Readonly<Record<string, CommunityAppVersionInfo>>
+  readonly communityMcpStatuses: Readonly<Record<string, McpLiveStatus>>
+  readonly handleLaunchPlatform: (item: PlatformCatalogItem, commandName?: string) => void
 }
 
 /**
@@ -128,6 +137,8 @@ export function usePlatformIntegrationsState({
   })
   const [openMenuId, setOpenMenuId] = useState<string | null>(null)
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({})
+  const [communityVersions, setCommunityVersions] = useState<Readonly<Record<string, CommunityAppVersionInfo>>>({})
+  const [communityMcpStatuses, setCommunityMcpStatuses] = useState<Readonly<Record<string, McpLiveStatus>>>({})
 
   const toggleCategory = (categoryKey: string): void => {
     setExpandedCategories(prev => ({
@@ -165,6 +176,18 @@ export function usePlatformIntegrationsState({
     if (snap.customMcps.length > 0) {
       onCustomMcpsSnapshot?.(snap.customMcps.map(m => m.config))
     }
+    if (snap.communityVersions !== undefined) {
+      setCommunityVersions(snap.communityVersions)
+    }
+    if (snap.communityMcpStatuses !== undefined) {
+      setCommunityMcpStatuses(snap.communityMcpStatuses)
+    }
+  }
+
+  const refreshCommunityVersions = (force = false): void => {
+    const refreshFn = hostIntegrations?.refreshCommunityVersions
+    if (!refreshFn) return
+    void refreshFn(force).then(applyHostSnapshot).catch(() => undefined)
   }
 
   const syncPlatformToHost = (input: SyncPlatformStateInput): void => {
@@ -268,8 +291,13 @@ export function usePlatformIntegrationsState({
     }
   }, [openMenuId])
 
-  const handleLaunchPlatform = (item: PlatformCatalogItem): void => {
-    const draft = createPlatformDraft(item)
+  const handleLaunchPlatform = (item: PlatformCatalogItem, commandName?: string): void => {
+    const communityApp: CommunityAppSpec | undefined = findCommunityApp(item.id)
+    const draft = communityApp !== undefined
+      ? (commandName === 'open'
+        ? `Open ${communityApp.name} using MCP server "${communityApp.serverName}" and help me inspect or edit files in the current workspace.\n\nIf a target file is not specified yet, ask me which file to open or create in ${communityApp.name}.`
+        : `Use ${communityApp.name} (${communityApp.description}) via MCP server "${communityApp.serverName}" to help with my current workspace task.`)
+      : createPlatformDraft(item)
     if (typeof startSession === 'function') {
       startSession({ prompt: draft, clearPreviousDraft: true })
       return
@@ -280,7 +308,7 @@ export function usePlatformIntegrationsState({
   }
 
   const installedPlatforms = installedPlatformIds
-    .map(id => PLATFORMS_CATALOG.find(p => p.id === id))
+    .map(id => PLATFORMS_CATALOG.find(p => p.id === id) ?? findCommunityApp(id))
     .filter((p): p is PlatformCatalogItem => p !== undefined)
 
   return {
@@ -296,6 +324,9 @@ export function usePlatformIntegrationsState({
     uninstallPlatform,
     syncPlatformToHost,
     applyHostSnapshot,
+    refreshCommunityVersions,
+    communityVersions,
+    communityMcpStatuses,
     handleLaunchPlatform,
   }
 }
@@ -463,6 +494,10 @@ export function PlatformCatalogSections({
   hideEmpty = false,
   leadingSearchSection,
   leadingCategorySection,
+  catalog = PLATFORMS_CATALOG,
+  categories = PLATFORM_CATEGORIES,
+  filterItems = filterPlatformCatalog,
+  initialLimit = INITIAL_CATEGORY_LIMIT,
   t,
   onOpenPlatform,
 }: {
@@ -471,6 +506,10 @@ export function PlatformCatalogSections({
   readonly hideEmpty?: boolean | undefined
   readonly leadingSearchSection?: ReactNode | undefined
   readonly leadingCategorySection?: ReactNode | undefined
+  readonly catalog?: readonly PlatformCatalogItem[] | undefined
+  readonly categories?: readonly string[] | undefined
+  readonly filterItems?: ((query: string) => readonly PlatformCatalogItem[]) | undefined
+  readonly initialLimit?: number | undefined
   readonly t: Translate
   readonly onOpenPlatform: (platformId: string) => void
 }): ReactNode {
@@ -510,7 +549,13 @@ export function PlatformCatalogSections({
     <div className={css.platformsCatalogWrapper}>
       {searchQuery ? (
         (() => {
-          const filteredPlatforms = filterPlatformCatalog(searchQuery)
+          const q = searchQuery.trim().toLowerCase()
+          const filteredPlatforms = filterItems === filterPlatformCatalog && catalog !== PLATFORMS_CATALOG
+            ? catalog.filter(item =>
+              item.name.toLowerCase().includes(q)
+              || item.description.toLowerCase().includes(q)
+              || item.category.toLowerCase().includes(q))
+            : filterItems(searchQuery)
           return (
             <>
               {leadingSearchSection}
@@ -534,11 +579,11 @@ export function PlatformCatalogSections({
       ) : (
         <>
           {leadingCategorySection}
-          {PLATFORM_CATEGORIES.map((category) => {
-            const items = PLATFORMS_CATALOG.filter(p => p.category === category)
+          {categories.map((category) => {
+            const items = catalog.filter(p => p.category === category)
             if (items.length === 0) return null
-            const isExpanded = !!platforms.expandedCategories[category]
-            const visibleItems = isExpanded ? items : items.slice(0, INITIAL_CATEGORY_LIMIT)
+            const isExpanded = !!platforms.expandedCategories[category] || initialLimit >= items.length
+            const visibleItems = isExpanded ? items : items.slice(0, initialLimit)
             return (
               <div key={category} className={css.platformCategorySection}>
                 <button
@@ -548,10 +593,12 @@ export function PlatformCatalogSections({
                   aria-expanded={isExpanded}
                 >
                   <h3 className={css.platformCategoryTitle}>{category}</h3>
-                  <IconChevronRightOutlineRegular
-                    className={`${css.platformCategoryChevron}${isExpanded ? ` ${css.platformCategoryChevronExpanded}` : ''}`}
-                    aria-hidden="true"
-                  />
+                  {initialLimit >= items.length ? null : (
+                    <IconChevronRightOutlineRegular
+                      className={`${css.platformCategoryChevron}${isExpanded ? ` ${css.platformCategoryChevronExpanded}` : ''}`}
+                      aria-hidden="true"
+                    />
+                  )}
                 </button>
                 <div className={css.platformGrid}>
                   {visibleItems.map(renderCard)}
@@ -569,6 +616,7 @@ export function PlatformCatalogSections({
 export function ConnectedPlatformDetail({
   platform,
   platforms,
+  crumbText,
   t,
   onBack,
   onOpenSettings,
@@ -577,6 +625,7 @@ export function ConnectedPlatformDetail({
 }: {
   readonly platform: PlatformCatalogItem
   readonly platforms: PlatformIntegrationsState
+  readonly crumbText?: string | undefined
   readonly t: Translate
   readonly onBack: () => void
   readonly onOpenSettings: () => void
@@ -586,6 +635,9 @@ export function ConnectedPlatformDetail({
   return (
     <PlatformDetail
       platform={platform}
+      crumbText={crumbText}
+      versionInfo={platforms.communityVersions[platform.id]}
+      mcpStatus={platforms.communityMcpStatuses[platform.id]}
       isEnabled={!platforms.disabledPlatformIds.includes(platform.id)}
       isInstalled={platforms.installedPlatformIds.includes(platform.id)}
       t={t}
@@ -599,8 +651,8 @@ export function ConnectedPlatformDetail({
           platforms.toggleInstallPlatform(platform.id)
         }
       }}
-      onTryNow={() => {
-        platforms.handleLaunchPlatform(platform)
+      onTryNow={(commandName) => {
+        platforms.handleLaunchPlatform(platform, commandName)
       }}
       onToast={onToast}
       onUninstall={() => {

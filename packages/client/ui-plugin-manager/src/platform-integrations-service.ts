@@ -3,6 +3,9 @@
  * and live user-configured custom MCP server supervision via @aethroxis/mcp-client.
  */
 
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
 import type { Context, Fiber } from '@aethroxis/cordis'
 import * as mcpClient from '@aethroxis/mcp-client'
 import type { Config as McpClientConfig } from '@aethroxis/mcp-client'
@@ -10,7 +13,14 @@ import type { Domain } from '@aethroxis/storage-domain'
 import { defineDomain, domainTable, type KvTable } from '@aethroxis/storage-domain'
 import { Remote, RemoteError, TypertRemoteService } from '@aethroxis/typert-protocol'
 import { z } from 'zod'
+import {
+  COMMUNITY_APPS_CATALOG,
+  COMMUNITY_APP_BY_ID,
+  parseValidSemverTag,
+  type CommunityAppSpec,
+} from './shared/community-apps-catalog.ts'
 import type {
+  CommunityAppVersionInfo,
   CustomMcpServerConfig,
   McpLiveStatus,
   PlatformIntegrationsSnapshot,
@@ -27,6 +37,11 @@ declare module '@aethroxis/cordis' {
 }
 
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/
+const REPO_SLUG_PATTERN = /^storytold\/[a-z0-9-]+$/
+const CLI_BASENAME_PATTERN = /^[a-z0-9-]+$/
+const VERSION_CACHE_TTL_MS = 15 * 60 * 1000
+const RELEASE_FETCH_TIMEOUT_MS = 4000
+const RELEASE_FETCH_CONCURRENCY = 4
 
 const storedPlatformSchema = z.object({
   platformId: z.string().min(1),
@@ -114,6 +129,9 @@ export class PlatformIntegrationsService extends TypertRemoteService {
   private readonly loadReady: Promise<void>
   private toolsScope: Context | undefined
   private readonly mcpForks = new Map<string, { serverName: string; configHash: string; fork: Fiber; status: McpLiveStatus }>()
+  private readonly communityVersions = new Map<string, CommunityAppVersionInfo>()
+  private lastVersionRefreshMs = 0
+  private inflightVersionRefresh: Promise<void> | undefined
   private readonly lifetime = new AbortController()
 
   /** @param ctx - Host Cordis context supplying optional storageDomain and tools services. */
@@ -206,6 +224,9 @@ export class PlatformIntegrationsService extends TypertRemoteService {
       await this.platformsTable?.put(input.platformId, next)
     }
 
+    if (COMMUNITY_APP_BY_ID.has(input.platformId)) {
+      this.syncMcpConnections()
+    }
     return this.buildSnapshot()
   }
 
@@ -220,6 +241,30 @@ export class PlatformIntegrationsService extends TypertRemoteService {
     const { id } = parseWire('platformIntegrations.removePlatform', idInputSchema, { id: platformId })
     this.records.delete(id)
     await this.platformsTable?.delete(id)
+    if (COMMUNITY_APP_BY_ID.has(id)) {
+      this.syncMcpConnections()
+    }
+    return this.buildSnapshot()
+  }
+
+  /**
+   * Fetch latest GitHub release tags for allowlisted `storytold/*` Community ArtCraft apps.
+   * @param force - Bypass the 15-minute cache TTL when explicitly refreshed.
+   * @returns Integration snapshot containing updated `communityVersions`.
+   */
+  @Remote
+  async refreshCommunityVersions(force?: boolean): Promise<PlatformIntegrationsSnapshot> {
+    await this.loadReady
+    const now = Date.now()
+    const fresh = force !== true && this.communityVersions.size > 0 && now - this.lastVersionRefreshMs < VERSION_CACHE_TTL_MS
+    if (!fresh) {
+      if (!this.inflightVersionRefresh) {
+        this.inflightVersionRefresh = this.fetchAllCommunityReleases().finally(() => {
+          this.inflightVersionRefresh = undefined
+        })
+      }
+      await this.inflightVersionRefresh
+    }
     return this.buildSnapshot()
   }
 
@@ -300,7 +345,47 @@ export class PlatformIntegrationsService extends TypertRemoteService {
       })
     }
 
-    return { platforms, customMcps }
+    const communityVersions: Record<string, CommunityAppVersionInfo> = {}
+    const communityMcpStatuses: Record<string, McpLiveStatus> = {}
+    for (const app of COMMUNITY_APPS_CATALOG) {
+      communityVersions[app.id] = this.communityVersions.get(app.id) ?? baselineVersionInfo(app)
+      const record = this.records.get(app.id)
+      const mcpEntry = this.mcpForks.get(`community:${app.id}`)
+      if (mcpEntry) {
+        const liveTools = this.listServerTools(app.serverName)
+        communityMcpStatuses[app.id] = {
+          ...mcpEntry.status,
+          phase: liveTools.length > 0 ? 'connected' : mcpEntry.status.phase,
+          toolCount: liveTools.length,
+          toolNames: liveTools,
+        }
+      } else if (record?.installed === true && record.enabled) {
+        communityMcpStatuses[app.id] = {
+          serverName: app.serverName,
+          phase: 'idle',
+          toolCount: 0,
+          toolNames: [],
+        }
+      }
+    }
+
+    return { platforms, customMcps, communityVersions, communityMcpStatuses }
+  }
+
+  private async fetchAllCommunityReleases(): Promise<void> {
+    const queue = [...COMMUNITY_APPS_CATALOG]
+    const workers = Array.from({ length: RELEASE_FETCH_CONCURRENCY }, async () => {
+      while (queue.length > 0 && !this.lifetime.signal.aborted) {
+        const app = queue.shift()
+        if (!app || !REPO_SLUG_PATTERN.test(app.repo)) continue
+        const info = await fetchCommunityReleaseVersion(app, this.lifetime.signal)
+        if (info) {
+          this.communityVersions.set(app.id, info)
+        }
+      }
+    })
+    await Promise.allSettled(workers)
+    this.lastVersionRefreshMs = Date.now()
   }
 
   private listServerTools(serverName: string): string[] {
@@ -327,6 +412,14 @@ export class PlatformIntegrationsService extends TypertRemoteService {
     for (const server of this.customMcps.values()) {
       if (!server.enabled) continue
       desired.set(`custom:${server.id}`, toCustomMcpConfig(server))
+    }
+
+    for (const app of COMMUNITY_APPS_CATALOG) {
+      const record = this.records.get(app.id)
+      if (record?.installed !== true || !record.enabled) continue
+      const command = resolveAllowlistedCommunityBinary(app)
+      if (command === null) continue
+      desired.set(`community:${app.id}`, toCommunityMcpConfig(app, command))
     }
 
     for (const [key, current] of this.mcpForks.entries()) {
@@ -409,4 +502,113 @@ function toCustomMcpConfig(server: CustomMcpServerConfig): McpClientConfig {
     maxInstructionBytes: server.maxInstructionBytes ?? 32_768,
     reconnect,
   }
+}
+
+function toCommunityMcpConfig(app: CommunityAppSpec, command: string): McpClientConfig {
+  return {
+    transport: 'stdio',
+    serverName: app.serverName,
+    command,
+    args: [...app.cliArgs],
+    env: {},
+    cwd: '',
+    toolCallTimeoutMs: 60_000,
+    failOnStartupError: false,
+    maxInstructionBytes: 32_768,
+    reconnect: {
+      enabled: true,
+      initialDelayMs: 500,
+      maxDelayMs: 30_000,
+      maxAttempts: 5,
+    },
+  }
+}
+
+function baselineVersionInfo(app: CommunityAppSpec): CommunityAppVersionInfo {
+  return {
+    version: app.baselineVersion,
+    releaseUrl: `https://github.com/${app.repo}/releases`,
+    checkedAt: '',
+    source: 'baseline',
+  }
+}
+
+async function fetchCommunityReleaseVersion(
+  app: CommunityAppSpec,
+  lifetimeSignal: AbortSignal,
+): Promise<CommunityAppVersionInfo | null> {
+  if (typeof globalThis.fetch !== 'function') return null
+  const endpoint = `https://api.github.com/repos/${app.repo}/releases/latest`
+  try {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => { controller.abort() }, RELEASE_FETCH_TIMEOUT_MS)
+    const onLifetimeAbort = (): void => { controller.abort() }
+    lifetimeSignal.addEventListener('abort', onLifetimeAbort, { once: true })
+    try {
+      const response = await globalThis.fetch(endpoint, {
+        headers: {
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'Aethroxis-Plugin-Manager',
+        },
+        signal: controller.signal,
+      })
+      if (!response.ok) return null
+      const json: unknown = await response.json()
+      if (typeof json !== 'object' || json === null) return null
+      const rawTag = 'tag_name' in json && typeof json.tag_name === 'string' ? json.tag_name : null
+      const normalized = rawTag !== null ? parseValidSemverTag(rawTag) : null
+      if (normalized === null) return null
+      const expectedPrefix = `https://github.com/${app.repo}/`
+      const rawUrl = 'html_url' in json && typeof json.html_url === 'string' ? json.html_url : ''
+      const releaseUrl = rawUrl.startsWith(expectedPrefix) ? rawUrl : `${expectedPrefix}releases`
+      return {
+        version: normalized,
+        releaseUrl,
+        checkedAt: new Date().toISOString(),
+        source: 'github',
+      }
+    } finally {
+      clearTimeout(timeout)
+      lifetimeSignal.removeEventListener('abort', onLifetimeAbort)
+    }
+  } catch {
+    // Offline environments, rate limits, and abort signals retain baseline versions safely.
+    return null
+  }
+}
+
+function resolveAllowlistedCommunityBinary(app: CommunityAppSpec): string | null {
+  const candidates = [app.cliCommand, app.cliCommand.replace(/-cli$/, '')]
+    .filter(name => CLI_BASENAME_PATTERN.test(name))
+  const searchDirs: string[] = []
+  const pathEnv = process.env.PATH ?? ''
+  for (const dir of pathEnv.split(path.delimiter)) {
+    if (dir) searchDirs.push(dir)
+  }
+  const home = os.homedir()
+  if (home) {
+    searchDirs.push(path.join(home, '.artcraft', 'bin'))
+    searchDirs.push(path.join(home, '.cargo', 'bin'))
+  }
+  if (process.platform === 'win32' && process.env.LOCALAPPDATA) {
+    searchDirs.push(path.join(process.env.LOCALAPPDATA, 'ArtCraft', 'bin'))
+    searchDirs.push(path.join(process.env.LOCALAPPDATA, 'Programs', 'ArtCraft'))
+  }
+  const exts = process.platform === 'win32' ? ['.exe', ''] : ['']
+  const accessMode = process.platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK
+
+  for (const dir of searchDirs) {
+    for (const base of candidates) {
+      for (const ext of exts) {
+        const candidate = path.join(dir, `${base}${ext}`)
+        try {
+          fs.accessSync(candidate, accessMode)
+          return candidate
+        } catch {
+          // Probe next candidate path until an installed executable matches.
+        }
+      }
+    }
+  }
+  return null
 }

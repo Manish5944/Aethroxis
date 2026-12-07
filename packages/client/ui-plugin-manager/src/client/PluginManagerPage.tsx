@@ -45,6 +45,13 @@ import css from './PluginManagerPage.module.css'
 import voiceInputPreview from './assets/voice-input-preview.svg'
 import voiceInputPreviewZh from './assets/voice-input-preview.zh.svg'
 import {
+  COMMUNITY_APPS_CATALOG,
+  COMMUNITY_APP_CATEGORIES,
+  filterCommunityAppsCatalog,
+  findCommunityApp,
+  isCommunityApp,
+} from '../shared/community-apps-catalog.ts'
+import {
   PLATFORMS_CATALOG,
   isPluginCategory,
 } from './platforms-catalog.ts'
@@ -420,8 +427,9 @@ function MetadataError({ error, t }: { readonly error: string | undefined; reado
  * registered a page, and, when the pack is on, a switch. A pack like base
  * carries close to a hundred rows, so a long list gets a filter.
  */
-function RowsSection({ rows, t, resolveText, toggle, configure }: {
+function RowsSection({ rows, pkgName, t, resolveText, toggle, configure }: {
   readonly rows: readonly PackageRow[]
+  readonly pkgName?: string | undefined
   readonly t: Translate
   readonly resolveText: ResolveText
   readonly toggle?: RowToggles | undefined
@@ -464,7 +472,18 @@ function RowsSection({ rows, t, resolveText, toggle, configure }: {
                 {...row.phase === 'failed' ? { 'data-state': 'failed' } : row.enabled ? {} : { 'data-state': 'off' }}
               >
                 <div className={css.rowLine}>
-                  <span className={css.rowIcon} aria-hidden="true"><PackageArtwork key={row.meta?.icon} src={row.meta?.icon} row /></span>
+                  <span className={css.rowIcon} aria-hidden="true">
+                    <PackageArtwork
+                      pkgName={
+                        PACKAGE_ARTWORK[row.moduleName]
+                          ? row.moduleName
+                          : (pkgName !== undefined && PACKAGE_ARTWORK[pkgName] ? pkgName : undefined)
+                      }
+                      key={row.meta?.icon}
+                      src={row.meta?.icon}
+                      row
+                    />
+                  </span>
                   <div className={css.rowMain}>
                     {configure?.has(row) === true
                       ? (
@@ -923,12 +942,13 @@ export function PackageDetail({
           : null}
         {pkg.availability === 'missing' ? null : (<RowsSection
           rows={pkg.rows}
+          pkgName={pkg.name}
           t={t}
           resolveText={resolveText}
           toggle={pkg.enabled ? { busy: row => busy || rowBusy(row), onSetEnabled: onSetRowEnabled } : undefined}
           configure={configure}
         />)}
-        <SourceSection pkg={pkg} t={t} />
+        {pkg.name.startsWith('@aethroxis/experimental-') && pkg.name in PACKAGE_ARTWORK ? null : <SourceSection pkg={pkg} t={t} />}
         {renderSlot('plugins.detail.section', { subject })}
       </div>
     </div>
@@ -1698,7 +1718,9 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const openPkg = view.kind === 'package' || view.kind === 'row' ? (listed.find(pkg => pkg.name === view.name) ?? allBundles.find(pkg => pkg.name === view.name)) : undefined
   const openItem = view.kind === 'item' ? (ledger.items.find(item => item.id === view.id) ?? BUILTIN_PLATFORMS.find(item => item.id === view.id)) : undefined
   const openRow = view.kind === 'row' && openPkg !== undefined ? openPkg.rows.find(row => row.rowId === view.rowId) : undefined
-  const openPlatform = view.kind === 'platform' ? PLATFORMS_CATALOG.find(p => p.id === view.id) : undefined
+  const openPlatform = view.kind === 'platform'
+    ? (PLATFORMS_CATALOG.find(p => p.id === view.id) ?? findCommunityApp(view.id))
+    : undefined
   const onInstalled = tab === INSTALLED_TAB
   const showsCards = !onInstalled || (openPkg === undefined && openItem === undefined && openPlatform === undefined)
   const detailFromMore = (view.kind === 'package' || view.kind === 'row')
@@ -2043,7 +2065,17 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                   </div>
                 ) : null}
                 <Tooltip label={t('refresh')} delayMs={500} focusDelayMs={500} side="bottom" portal disabled={!loaded || refreshing}>
-                  <button type="button" className={css.iconButton} aria-label={t('refresh')} aria-busy={refreshing} disabled={!loaded || refreshing} onClick={props.refresh}>
+                  <button
+                    type="button"
+                    className={css.iconButton}
+                    aria-label={t('refresh')}
+                    aria-busy={refreshing}
+                    disabled={!loaded || refreshing}
+                    onClick={() => {
+                      props.refresh()
+                      platforms.refreshCommunityVersions(true)
+                    }}
+                  >
                     <span className={css.iconWrap} aria-hidden="true">
                       {refreshing ? <StateDot state="ongoing" size={17} /> : <IconSyncRefresh size={17} />}
                     </span>
@@ -2097,7 +2129,10 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                   role="tab"
                   aria-selected={scopeTab === 'community'}
                   className={css.scopeTab}
-                  onClick={() => { setScopeTab('community') }}
+                  onClick={() => {
+                    setScopeTab('community')
+                    platforms.refreshCommunityVersions(false)
+                  }}
                 >
                   {t('communityTab')}
                 </button>
@@ -2239,10 +2274,13 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
           <ConnectedPlatformDetail
             platform={openPlatform}
             platforms={platforms}
+            crumbText={isCommunityApp(openPlatform.id) ? t('communityTab') : undefined}
             t={t}
             onBack={() => {
               if ('from' in view && view.from === 'settings') {
                 setInSettingsView(true)
+              } else if ('from' in view && view.from === 'community') {
+                setScopeTab('community')
               }
               setView({ kind: 'list' })
             }}
@@ -2255,6 +2293,8 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
             onUninstalled={() => {
               if ('from' in view && view.from === 'settings') {
                 setInSettingsView(true)
+              } else if ('from' in view && view.from === 'community') {
+                setScopeTab('community')
               }
               setView({ kind: 'list' })
             }}
@@ -2550,19 +2590,33 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                   <ul className={css.cards}>{visibleMore.map(packageCard)}</ul>
                 </section>
               ) : scopeTab === 'community' ? (
-                communityTab !== undefined ? (
-                  <div className={css.tabPanel} data-plugins-community-panel>
-                    {renderSlot('plugins.tab', {
-                      install: props.installFrom,
-                      openPackage: (name) => { setScopeTab('personal'); setView({ kind: 'package', name }) },
-                    }, { only: communityTab.id })}
-                  </div>
-                ) : (
-                  <div className={css.scopeEmptyCard} data-plugins-community-panel>
-                    <h3 className={css.scopeEmptyTitle}>{t('communityTitle')}</h3>
-                    <p className={css.scopeEmptyDesc}>{t('communityDescription')}</p>
-                    <div className={css.scopeEmptyActions}>
-                      {marketBundle !== undefined && !marketBundle.enabled ? (
+                <div data-plugins-community-panel>
+                  <PlatformCatalogSections
+                    platforms={platforms}
+                    searchQuery={searchQuery}
+                    catalog={COMMUNITY_APPS_CATALOG}
+                    categories={COMMUNITY_APP_CATEGORIES}
+                    filterItems={filterCommunityAppsCatalog}
+                    initialLimit={100}
+                    hideEmpty={communityTab !== undefined || (marketBundle !== undefined && !marketBundle.enabled)}
+                    t={t}
+                    onOpenPlatform={(id) => {
+                      platforms.refreshCommunityVersions(false)
+                      setView({ kind: 'platform', id, from: 'community' })
+                    }}
+                  />
+                  {communityTab !== undefined ? (
+                    <div className={css.tabPanel}>
+                      {renderSlot('plugins.tab', {
+                        install: props.installFrom,
+                        openPackage: (name) => { setScopeTab('personal'); setView({ kind: 'package', name }) },
+                      }, { only: communityTab.id })}
+                    </div>
+                  ) : marketBundle !== undefined && !marketBundle.enabled ? (
+                    <div className={css.scopeEmptyCard}>
+                      <h3 className={css.scopeEmptyTitle}>{t('communityTitle')}</h3>
+                      <p className={css.scopeEmptyDesc}>{t('communityDescription')}</p>
+                      <div className={css.scopeEmptyActions}>
                         <Button
                           variant="primary"
                           size="sm"
@@ -2570,13 +2624,13 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                         >
                           {t('communityEnableMarkets')}
                         </Button>
-                      ) : null}
-                      <Button variant="outline" size="sm" onClick={props.openInstall}>
-                        {t('installExisting')}
-                      </Button>
+                        <Button variant="outline" size="sm" onClick={props.openInstall}>
+                          {t('installExisting')}
+                        </Button>
+                      </div>
                     </div>
-                  </div>
-                )
+                  ) : null}
+                </div>
               ) : scopeTab === 'personal' ? (
                 personalBundleCards.length > 0 ? (
                   <div className={css.platformCategorySection} data-plugins-personal-section>

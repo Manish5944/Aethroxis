@@ -67,23 +67,27 @@ function makePkg(name: string, overrides: Partial<PackageView> = {}): PackageVie
 
 type ConfigurationsSnapshot = Parameters<Parameters<PluginManagerPageProps['useConfigurations']>[0]>[0]
 
-function renderPluginsWithTools() {
+function renderPluginsWithTools(overridePackages?: readonly PackageView[]) {
   const nav = createNavigationStore().create()
+  const basePackages: PackageView[] = [
+    makePkg('@aethroxis/experimental-agent-team-profile'),
+    makePkg('@aethroxis/experimental-voice-input-bundle'),
+    makePkg('@aethroxis/experimental-auto-review'),
+    makePkg('@aethroxis/experimental-inspector-profile'),
+    makePkg('@aethroxis/experimental-tool-worktree'),
+    makePkg('@aethroxis/experimental-terminal-bundle'),
+    makePkg('@aethroxis/experimental-session-search'),
+    makePkg('@aethroxis/subagent-codex', { enabled: false }),
+    makePkg('@aethroxis/subagent-claude-code', { enabled: false }),
+    makePkg('custom-user-tool', { official: false, optional: false, removable: true }),
+  ]
+  const packages = overridePackages
+    ? basePackages.map(pkg => overridePackages.find(o => o.name === pkg.name) ?? pkg)
+    : basePackages
   const pluginManagerState: PluginManagerState = {
     status: 'ready',
     refreshStatus: 'idle',
-    packages: [
-      makePkg('@aethroxis/experimental-agent-team-profile'),
-      makePkg('@aethroxis/experimental-voice-input-bundle'),
-      makePkg('@aethroxis/experimental-auto-review'),
-      makePkg('@aethroxis/experimental-inspector-profile'),
-      makePkg('@aethroxis/experimental-tool-worktree'),
-      makePkg('@aethroxis/experimental-terminal-bundle'),
-      makePkg('@aethroxis/experimental-session-search'),
-      makePkg('@aethroxis/subagent-codex', { enabled: false }),
-      makePkg('@aethroxis/subagent-claude-code', { enabled: false }),
-      makePkg('custom-user-tool', { official: false, optional: false, removable: true }),
-    ],
+    packages,
     busy: [],
     notice: null,
     install: IDLE_INSTALL,
@@ -200,7 +204,7 @@ describe('Plugins page collapsible Tools section', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
     expect(document.querySelector('[data-plugins-community-panel]')).toBeTruthy()
-    expect(screen.getByText(en.communityTitle)).toBeTruthy()
+    expect(screen.getByText('PhotoCraft')).toBeTruthy()
   })
 
   it('filters both tools with switches and platform results when searching', () => {
@@ -435,5 +439,75 @@ describe('Plugins page collapsible Tools section', () => {
     expect(stylesheet).not.toMatch(/\.searchInput:focus[^{]*\{[^}]*--dsw-focus-ring-color/)
     expect(stylesheet).not.toMatch(/\.settingsSearchField:focus[^{]*\{[^}]*--dsw-focus-ring-color/)
     expect(stylesheet).not.toMatch(/\.iconButton:focus[^{]*\{[^}]*--dsw-focus-ring-color/)
+  })
+
+  it('uses vector ToolArtwork inside official package Components rows and omits Source section on Tools detail pages', () => {
+    const devTools = makePkg('@aethroxis/experimental-inspector-profile', {
+      official: true,
+      enabled: true,
+      version: '0.2.1-rc.2',
+      meta: { title: 'Developer Tools' },
+      rows: [
+        {
+          rowId: 'experimental-inspector',
+          moduleName: '@aethroxis/experimental-inspector',
+          meta: { title: 'NodeJS Inspector', icon: '/old-legacy-icon.svg' },
+          enabled: true,
+          phase: 'active',
+        },
+        {
+          rowId: 'session-inspector',
+          moduleName: '@aethroxis/experimental-session-inspector',
+          meta: { title: 'Session Log' },
+          enabled: true,
+          phase: 'active',
+        },
+      ],
+    })
+    renderPluginsWithTools([devTools])
+
+    const toolsSection = document.querySelector<HTMLElement>('[data-plugins-tools-section]')
+    expect(toolsSection).toBeTruthy()
+    if (toolsSection) {
+      fireEvent.click(within(toolsSection).getByRole('button', { name: en.toolsHeading }))
+      const toolsGrid = toolsSection.querySelector<HTMLElement>('[data-plugins-tools-grid]')
+      expect(toolsGrid).toBeTruthy()
+      if (toolsGrid) {
+        fireEvent.click(within(toolsGrid).getByRole('button', { name: en.openDetail.replace('{name}', 'Developer Tools') }))
+      }
+    }
+
+    const detail = document.querySelector('[data-plugin-detail="@aethroxis/experimental-inspector-profile"]')
+    expect(detail).toBeTruthy()
+    expect(detail?.querySelector('[data-plugin-source]')).toBeNull()
+
+    const nodeRow = detail?.querySelector('[data-plugin-row="experimental-inspector"]')
+    const sessionRow = detail?.querySelector('[data-plugin-row="session-inspector"]')
+    expect(nodeRow?.querySelector('svg[viewBox="0 0 36 36"]')).toBeTruthy()
+    expect(nodeRow?.querySelector('path[stroke="currentColor"]')).toBeNull()
+    expect(sessionRow?.querySelector('svg[viewBox="0 0 36 36"]')).toBeTruthy()
+    expect(sessionRow?.querySelector('path[stroke="currentColor"]')).toBeNull()
+    expect(nodeRow?.querySelector('img')).toBeNull()
+  })
+
+  it('lists all 17 ArtCraft Community open-source MCP apps and opens their MCP/Commands/Information detail page', () => {
+    renderPluginsWithTools()
+
+    fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
+    const cards = document.querySelectorAll('[data-plugins-community-panel] [data-platform-card]')
+    expect(cards.length).toBe(17)
+    expect(screen.getByText('PhotoCraft')).toBeTruthy()
+    expect(screen.getByText('VectorCraft')).toBeTruthy()
+    expect(screen.getByText('Craft Anything')).toBeTruthy()
+
+    const vectorCard = document.querySelector('[data-platform-card="artcraft-vectorcraft"]')
+    expect(vectorCard).toBeTruthy()
+    if (vectorCard) {
+      fireEvent.click(vectorCard)
+    }
+    expect(document.querySelector('[data-community-mcp-servers]')).toBeTruthy()
+    expect(screen.getByText('vectorcraft')).toBeTruthy()
+    expect(document.querySelector('[data-community-commands]')).toBeTruthy()
+    expect(document.querySelector('[data-community-information]')).toBeTruthy()
   })
 })

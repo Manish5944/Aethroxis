@@ -3,14 +3,9 @@
  * 100% Unique, Zero Duplicates, 100% Visible & Authentic logos.
  */
 
-export interface PlatformCatalogItem {
-  id: string
-  name: string
-  category: string
-  url: string
-  description: string
-  iconUri: string
-}
+import type { PlatformCatalogItem } from '../shared/platform-integrations-types.ts'
+
+export type { PlatformCatalogItem }
 
 export const PLATFORM_CATEGORIES = [
   'Developer Tools & Coding',

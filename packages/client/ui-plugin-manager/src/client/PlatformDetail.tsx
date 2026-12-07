@@ -18,6 +18,14 @@ import {
   Tag,
 } from '@aethroxis/client-ui-primitives'
 import {
+  findCommunityApp,
+  type CommunityAppSpec,
+} from '../shared/community-apps-catalog.ts'
+import type {
+  CommunityAppVersionInfo,
+  McpLiveStatus,
+} from '../shared/platform-integrations-types.ts'
+import {
   isPluginCategory,
   type PlatformCatalogItem,
 } from './platforms-catalog.ts'
@@ -28,6 +36,12 @@ import css from './PluginManagerPage.module.css'
 export interface PlatformDetailProps {
   /** The catalog platform item being managed. */
   readonly platform: PlatformCatalogItem
+  /** Optional custom crumb label shown beside the back arrow. */
+  readonly crumbText?: string | undefined
+  /** Optional live release version metadata for Community ArtCraft platforms. */
+  readonly versionInfo?: CommunityAppVersionInfo | undefined
+  /** Optional live Host MCP connection state for Community platforms. */
+  readonly mcpStatus?: McpLiveStatus | undefined
   /** Whether this platform integration is actively enabled. */
   readonly isEnabled: boolean
   /** Whether the platform is currently added to the Installed list. */
@@ -44,10 +58,30 @@ export interface PlatformDetailProps {
   readonly onInstall?: (() => void) | undefined
   /** Callback to disconnect and uninstall the platform. */
   readonly onUninstall?: (() => void) | undefined
-  /** Callback to launch Try now chat session for this platform. */
-  readonly onTryNow?: (() => void) | undefined
+  /** Callback to launch Try now chat session (or run a command) for this platform. */
+  readonly onTryNow?: ((commandName?: string) => void) | undefined
   /** Callback for notification toasts. */
   readonly onToast?: ((message: string) => void) | undefined
+}
+
+function IconMcpServerTile(): ReactNode {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <rect x="2" y="2.5" width="12" height="4.5" rx="1.2" stroke="currentColor" strokeWidth="1.2" />
+      <rect x="2" y="9" width="12" height="4.5" rx="1.2" stroke="currentColor" strokeWidth="1.2" />
+      <circle cx="4.5" cy="4.75" r="0.8" fill="currentColor" />
+      <circle cx="4.5" cy="11.25" r="0.8" fill="currentColor" />
+    </svg>
+  )
+}
+
+function IconCommandPromptTile(): ReactNode {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M3.5 5l3 3-3 3" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8.5 11h4" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+    </svg>
+  )
 }
 
 function DetailDotsIcon(): ReactNode {
@@ -67,6 +101,9 @@ function DetailDotsIcon(): ReactNode {
  */
 export function PlatformDetail({
   platform,
+  crumbText: customCrumbText,
+  versionInfo,
+  mcpStatus,
   isEnabled,
   isInstalled = true,
   t,
@@ -79,8 +116,11 @@ export function PlatformDetail({
   onToast,
 }: PlatformDetailProps): ReactNode {
   const [openMenu, setOpenMenu] = useState(false)
+  const communityApp: CommunityAppSpec | undefined = findCommunityApp(platform.id)
   const isPlugin = isPluginCategory(platform.category)
-  const crumbText = isPlugin ? t('platformPluginsCrumb') : t('platformAppsCrumb')
+  const crumbText = customCrumbText ?? (communityApp !== undefined
+    ? t('communityTab')
+    : (isPlugin ? t('platformPluginsCrumb') : t('platformAppsCrumb')))
 
   useEffect(() => {
     if (!openMenu) return
@@ -201,7 +241,7 @@ export function PlatformDetail({
             <button
               type="button"
               className={css.tryNowPillButton}
-              onClick={onTryNow}
+              onClick={() => { onTryNow?.() }}
             >
               <IconNewChatOutlineRegular size={15} />
               <span>{t('platformTryNowAction')}</span>
@@ -229,86 +269,223 @@ export function PlatformDetail({
       </div>
 
       <div className={css.detailSections}>
-        <section className={css.detailSection}>
-          <div className={css.sectionHead}>
-            <h4 className={css.sectionTitle}>Overview</h4>
-            <span className={css.sectionCount}>
-              {!isInstalled ? t('platformNotInstalledBadge') : (isEnabled ? 'Active' : t('platformDisabledBadge'))}
-            </span>
-          </div>
-          <ul className={css.rows}>
-            <li className={css.row}>
-              <div className={css.rowHead}>
-                <div className={css.rowMain}>
-                  <div className={css.titleRow}>
-                    <span className={css.rowTitle}>{platform.name} Integration</span>
-                    <span className={css.phase} data-phase={isInstalled && isEnabled ? 'active' : 'dormant'}>
-                      {!isInstalled
-                        ? `• ${t('platformNotInstalledBadge')}`
-                        : (isEnabled ? `• ${t('platformConnected')}` : `• ${t('platformDisabledBadge')}`)}
-                    </span>
-                  </div>
-                  <p className={css.rowName}><code>{platform.id}</code></p>
-                  <p className={css.rowDesc}>{platform.description}</p>
-                </div>
-                <div className={css.rowEnd}>
-                  {isInstalled && onToggleEnabled !== undefined && (
-                    <Switch
-                      checked={isEnabled}
-                      label={platform.name}
-                      onChange={onToggleEnabled}
-                    />
-                  )}
-                  {!isInstalled && onInstall !== undefined && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      icon={<IconPlusOutlineMedium size={14} />}
-                      onClick={onInstall}
-                    >
-                      {t('platformConnectBtn')}
-                    </Button>
-                  )}
-                </div>
+        {communityApp !== undefined ? (
+          <>
+            <section className={css.detailSection} data-community-mcp-servers>
+              <div className={css.sectionHead}>
+                <h4 className={css.sectionTitle}>{t('platformMcpServersHeading')}</h4>
+                <span className={css.sectionCount}>1</span>
               </div>
-            </li>
-          </ul>
-        </section>
+              <ul className={css.rows}>
+                <li className={css.row}>
+                  <div className={css.rowHead}>
+                    <div className={css.detailFeatureRow}>
+                      <span className={css.detailFeatureTile} aria-hidden="true">
+                        <IconMcpServerTile />
+                      </span>
+                      <div className={css.rowMain}>
+                        <span className={css.detailFeatureName}>{communityApp.serverName}</span>
+                        <span className={css.detailFeatureDesc}>
+                          {mcpStatus?.phase === 'connected'
+                            ? t('platformMcpConnectedStatus', { count: mcpStatus.toolCount })
+                            : (mcpStatus?.phase === 'connecting'
+                              ? t('platformLiveMcpConnecting')
+                              : (isInstalled && isEnabled
+                                ? t('platformMcpStandbyStatus')
+                                : (!isInstalled ? t('platformNotInstalledBadge') : t('platformDisabledBadge'))))}
+                        </span>
+                      </div>
+                    </div>
+                    <div className={css.rowEnd}>
+                      {isInstalled && onToggleEnabled !== undefined ? (
+                        <Switch
+                          checked={isEnabled}
+                          label={communityApp.name}
+                          onChange={onToggleEnabled}
+                        />
+                      ) : null}
+                      {!isInstalled && onInstall !== undefined ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={<IconPlusOutlineMedium size={14} />}
+                          onClick={onInstall}
+                        >
+                          {t('platformConnectBtn')}
+                        </Button>
+                      ) : null}
+                    </div>
+                  </div>
+                </li>
+              </ul>
+            </section>
 
-        <section className={css.detailSection}>
-          <h4 className={css.sectionTitle}>{t('sourceTitle')}</h4>
-          <dl className={css.facts}>
-            <div>
-              <dt>Catalog</dt>
-              <dd>Public Marketplace</dd>
-            </div>
-            <div>
-              <dt>{t('platformCategoryLabel')}</dt>
-              <dd>{platform.category}</dd>
-            </div>
-            <div>
-              <dt>{t('platformStatusLabel')}</dt>
-              <dd>
-                {!isInstalled
-                  ? t('platformNotInstalledBadge')
-                  : (isEnabled ? 'Connected & Ready' : t('platformDisabledBadge'))}
-              </dd>
-            </div>
-            <div>
-              <dt>{t('platformDocsLabel')}</dt>
-              <dd>
-                <a
-                  href={platform.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: 'var(--dsw-alias-brand-primary, #0066cc)', textDecoration: 'none' }}
-                >
-                  {platform.name} ↗
-                </a>
-              </dd>
-            </div>
-          </dl>
-        </section>
+            <section className={css.detailSection} data-community-commands>
+              <div className={css.sectionHead}>
+                <h4 className={css.sectionTitle}>{t('platformCommandsHeading')}</h4>
+                <span className={css.sectionCount}>{communityApp.commands.length}</span>
+              </div>
+              <ul className={css.rows}>
+                {communityApp.commands.map(cmd => (
+                  <li key={cmd.name} className={css.row} data-community-command={cmd.name}>
+                    <button
+                      type="button"
+                      className={css.detailCommandButton}
+                      onClick={() => { onTryNow?.(cmd.name) }}
+                    >
+                      <span className={css.detailFeatureTile} aria-hidden="true">
+                        <IconCommandPromptTile />
+                      </span>
+                      <div className={css.rowMain}>
+                        <span className={css.detailFeatureName}>{cmd.name}</span>
+                        <span className={css.detailFeatureDesc}>
+                          {cmd.name === 'open'
+                            ? t('platformCommandOpenDesc', { name: communityApp.name })
+                            : cmd.description}
+                        </span>
+                      </div>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className={css.detailSection} data-community-information>
+              <h4 className={css.sectionTitle}>{t('platformInfoHeading')}</h4>
+              <dl className={css.facts}>
+                <div>
+                  <dt>{t('platformDeveloperLabel')}</dt>
+                  <dd>{communityApp.developer}</dd>
+                </div>
+                <div>
+                  <dt>{t('platformCategoryLabel')}</dt>
+                  <dd>{communityApp.category}</dd>
+                </div>
+                <div>
+                  <dt>{t('platformVersionLabel')}</dt>
+                  <dd data-community-version>
+                    <a
+                      href={versionInfo?.releaseUrl ?? `https://github.com/${communityApp.repo}/releases`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: 'var(--dsw-alias-label-primary, inherit)', textDecoration: 'none' }}
+                    >
+                      {versionInfo?.version ?? communityApp.baselineVersion}
+                    </a>
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('platformCatalogLabel')}</dt>
+                  <dd>{t('platformCommunityCatalogValue')}</dd>
+                </div>
+                <div>
+                  <dt>{t('platformStatusLabel')}</dt>
+                  <dd>
+                    {!isInstalled
+                      ? t('platformNotInstalledBadge')
+                      : (isEnabled ? t('platformConnected') : t('platformDisabledBadge'))}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('platformDocsLabel')}</dt>
+                  <dd>
+                    <a
+                      href={communityApp.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: 'var(--dsw-alias-brand-primary, #0066cc)', textDecoration: 'none' }}
+                    >
+                      {communityApp.name} ↗
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          </>
+        ) : (
+          <>
+            <section className={css.detailSection}>
+              <div className={css.sectionHead}>
+                <h4 className={css.sectionTitle}>Overview</h4>
+                <span className={css.sectionCount}>
+                  {!isInstalled ? t('platformNotInstalledBadge') : (isEnabled ? 'Active' : t('platformDisabledBadge'))}
+                </span>
+              </div>
+              <ul className={css.rows}>
+                <li className={css.row}>
+                  <div className={css.rowHead}>
+                    <div className={css.rowMain}>
+                      <div className={css.titleRow}>
+                        <span className={css.rowTitle}>{platform.name} Integration</span>
+                        <span className={css.phase} data-phase={isInstalled && isEnabled ? 'active' : 'dormant'}>
+                          {!isInstalled
+                            ? `• ${t('platformNotInstalledBadge')}`
+                            : (isEnabled ? `• ${t('platformConnected')}` : `• ${t('platformDisabledBadge')}`)}
+                        </span>
+                      </div>
+                      <p className={css.rowName}><code>{platform.id}</code></p>
+                      <p className={css.rowDesc}>{platform.description}</p>
+                    </div>
+                    <div className={css.rowEnd}>
+                      {isInstalled && onToggleEnabled !== undefined && (
+                        <Switch
+                          checked={isEnabled}
+                          label={platform.name}
+                          onChange={onToggleEnabled}
+                        />
+                      )}
+                      {!isInstalled && onInstall !== undefined && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          icon={<IconPlusOutlineMedium size={14} />}
+                          onClick={onInstall}
+                        >
+                          {t('platformConnectBtn')}
+                        </Button>
+                      )}
+                    </div>
+                  </div>
+                </li>
+              </ul>
+            </section>
+
+            <section className={css.detailSection}>
+              <h4 className={css.sectionTitle}>{t('sourceTitle')}</h4>
+              <dl className={css.facts}>
+                <div>
+                  <dt>{t('platformCatalogLabel')}</dt>
+                  <dd>{t('platformPublicCatalogValue')}</dd>
+                </div>
+                <div>
+                  <dt>{t('platformCategoryLabel')}</dt>
+                  <dd>{platform.category}</dd>
+                </div>
+                <div>
+                  <dt>{t('platformStatusLabel')}</dt>
+                  <dd>
+                    {!isInstalled
+                      ? t('platformNotInstalledBadge')
+                      : (isEnabled ? 'Connected & Ready' : t('platformDisabledBadge'))}
+                  </dd>
+                </div>
+                <div>
+                  <dt>{t('platformDocsLabel')}</dt>
+                  <dd>
+                    <a
+                      href={platform.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: 'var(--dsw-alias-brand-primary, #0066cc)', textDecoration: 'none' }}
+                    >
+                      {platform.name} ↗
+                    </a>
+                  </dd>
+                </div>
+              </dl>
+            </section>
+          </>
+        )}
       </div>
     </div>
   )

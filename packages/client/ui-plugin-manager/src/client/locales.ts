@@ -341,6 +341,14 @@ export const zh = {
   platformSkillShowPlaybook: '查看技能手册',
   platformSkillHidePlaybook: '收起手册',
   platformStarterPromptAria: '使用提示词启动会话：{prompt}',
+  platformMcpServersHeading: 'MCP 服务器',
+  platformCommandsHeading: '命令',
+  platformCommandOpenDesc: '打开 {name} 并可选加载工作区文件',
+  platformCatalogLabel: '目录来源',
+  platformCommunityCatalogValue: '开源 Rust MCP 平台',
+  platformPublicCatalogValue: '公共市场',
+  platformMcpConnectedStatus: '已连接（{count} 个工具）',
+  platformMcpStandbyStatus: '待命（需安装本地运行时）',
   platformLegalNotice: '启用此插件后，配置的凭据仅安全保存在本机 Host 磁盘中，绝不会明文进入模型提示词。外部写入或高风险操作遵循当前会话的权限审批策略，你可以随时在设置中修改或断开连接。',
 } satisfies Record<string, string>
 
@@ -682,5 +690,13 @@ export const en = {
   platformSkillShowPlaybook: 'View instructions',
   platformSkillHidePlaybook: 'Hide',
   platformStarterPromptAria: 'Run starter prompt: {prompt}',
+  platformMcpServersHeading: 'MCP servers',
+  platformCommandsHeading: 'Commands',
+  platformCommandOpenDesc: 'Open {name} and optionally a workspace file',
+  platformCatalogLabel: 'Catalog',
+  platformCommunityCatalogValue: 'Community Open Source (MCP)',
+  platformPublicCatalogValue: 'Public Marketplace',
+  platformMcpConnectedStatus: 'Connected ({count} tools)',
+  platformMcpStandbyStatus: 'Standby (local CLI binary required)',
   platformLegalNotice: 'When connected to {name}, your stored credentials stay on the local Host and are injected directly into authenticated tool and MCP requests without entering model prompts. External write actions obey your workspace permission and approval settings, and you can disconnect or remove credentials at any time.',
 } satisfies Record<PluginManagerLocaleKey, string>

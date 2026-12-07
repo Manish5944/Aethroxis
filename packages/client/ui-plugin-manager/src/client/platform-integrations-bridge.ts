@@ -18,6 +18,7 @@ export interface PlatformIntegrationsRemoteApi {
   readonly saveCustomMcp: (raw: CustomMcpServerConfig) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
   readonly toggleCustomMcp: (id: string, enabled: boolean) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
   readonly deleteCustomMcp: (id: string) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
+  readonly refreshCommunityVersions?: (force?: boolean) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
 }
 
 /** Injected UI face allowing PluginManagerPage to persist Host platform state and custom MCPs. */
@@ -34,6 +35,8 @@ export interface PlatformIntegrationsFace {
   readonly toggleCustomMcp: (id: string, enabled: boolean) => Promise<PlatformIntegrationsSnapshot>
   /** Remove a custom MCP server from the Host. */
   readonly deleteCustomMcp: (id: string) => Promise<PlatformIntegrationsSnapshot>
+  /** Check latest GitHub release versions for allowlisted Community apps. */
+  readonly refreshCommunityVersions?: ((force?: boolean) => Promise<PlatformIntegrationsSnapshot>) | undefined
 }
 
 function unwrapRemote<T>(result: RemoteResult<T>): T {
@@ -52,6 +55,7 @@ export function createPlatformIntegrationsFace(
   remote: PlatformIntegrationsRemoteApi | undefined,
 ): PlatformIntegrationsFace | undefined {
   if (remote === undefined || typeof remote.getState !== 'function') return undefined
+  const refreshRemoteVersions = remote.refreshCommunityVersions
   return {
     getState: async () => unwrapRemote(await remote.getState()),
     syncPlatformState: async input => unwrapRemote(await remote.syncPlatformState(input)),
@@ -59,5 +63,8 @@ export function createPlatformIntegrationsFace(
     saveCustomMcp: async server => unwrapRemote(await remote.saveCustomMcp(server)),
     toggleCustomMcp: async (id, enabled) => unwrapRemote(await remote.toggleCustomMcp(id, enabled)),
     deleteCustomMcp: async id => unwrapRemote(await remote.deleteCustomMcp(id)),
+    ...(typeof refreshRemoteVersions === 'function'
+      ? { refreshCommunityVersions: async force => unwrapRemote(await refreshRemoteVersions(force)) }
+      : {}),
   }
 }

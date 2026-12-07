@@ -8,7 +8,7 @@ export type View =
   | { readonly kind: 'package'; readonly name: string; readonly from?: 'more' | 'settings' }
   | { readonly kind: 'item'; readonly id: string; readonly from?: 'more' | 'settings' }
   | { readonly kind: 'row'; readonly name: string; readonly rowId: string; readonly from?: 'more' | 'settings' }
-  | { readonly kind: 'platform'; readonly id: string; readonly from?: 'more' | 'settings' | 'public' }
+  | { readonly kind: 'platform'; readonly id: string; readonly from?: 'more' | 'settings' | 'public' | 'community' }
 
 /** `installed` is the page's own tab; any other value is the id of a `plugins.tab` entry. */
 type NavigationState = { view: View; tab: string }
