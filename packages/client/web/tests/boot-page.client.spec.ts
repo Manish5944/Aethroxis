@@ -11,25 +11,32 @@ function mount() {
 }
 
 describe('BootPage', () => {
-  it('draws the loading skeleton before any plugin state arrives', () => {
+  it('draws the stationary platform logo without loading text before plugins arrive', () => {
     const { el } = mount()
     expect(el.firstElementChild?.getAttribute('data-dsh-boot')).toBe('')
-    expect(el.textContent).toContain('Aethroxis')
-    expect(el.textContent).toContain('Loading plugins…')
+    const logo = el.querySelector<HTMLElement>('[data-dsh-boot-logo]')
+    expect(logo).not.toBeNull()
+    const svg = logo?.querySelector('svg')
+    expect(svg?.getAttribute('width')).toBe('52')
+    expect(svg?.getAttribute('height')).toBe('52')
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 100 100')
+    expect(el.textContent).not.toContain('Aethroxis')
+    expect(el.textContent).not.toContain('Loading plugins…')
+    expect(el.querySelector('[data-dsh-boot-spinner]')).toBeNull()
   })
 
-  it('keeps loading while entries are active or loading', () => {
+  it('keeps the stationary logo while entries are active or loading', () => {
     const { el, page } = mount()
     page.setTotal(2)
-    const spinner = el.querySelector<HTMLElement>('[data-dsh-boot-spinner]')
-    expect(spinner?.style.getPropertyValue('--dsh-boot-arc')).toBe('72deg')
+    const logo = el.querySelector<HTMLElement>('[data-dsh-boot-logo]')
+    expect(logo).not.toBeNull()
     page.setState('a', 'active')
-    expect(spinner?.style.getPropertyValue('--dsh-boot-arc')).toBe('180deg')
+    expect(el.querySelector('[data-dsh-boot-logo]')).toBe(logo)
     page.setState('b', 'loading')
-    expect(el.querySelector('[data-dsh-boot-spinner]')).toBe(spinner)
+    expect(el.querySelector('[data-dsh-boot-logo]')).toBe(logo)
     page.setState('b', 'active')
-    expect(spinner?.style.getPropertyValue('--dsh-boot-arc')).toBe('288deg')
-    expect(el.textContent).toContain('Loading plugins…')
+    expect(el.querySelector('[data-dsh-boot-logo]')).toBe(logo)
+    expect(el.textContent).toBe('')
     expect(el.textContent).not.toContain('Failed to load plugins')
   })
 

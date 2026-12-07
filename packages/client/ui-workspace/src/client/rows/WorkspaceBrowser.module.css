@@ -694,12 +694,11 @@
   align-items: center;
   gap: 0;
   height: 38px;
-  padding: 8px 14px 8px 6px;
+  padding: 8px 12px 8px 4px;
   margin: 0 2px 8px;
   box-sizing: border-box;
-  border: 0.5px solid transparent;
-  border-radius: 9999px;
-  corner-shape: round;
+  border: none;
+  border-radius: var(--dsw-radius-md);
   background: var(--dsw-alias-button-neutral-fill);
   color: var(--dsw-alias-label-primary);
   font-size: 14px;
@@ -737,8 +736,7 @@
   width: 28px;
   height: 28px;
   border: none;
-  border-radius: 9999px;
-  corner-shape: round;
+  border-radius: var(--dsw-radius-sm);
   padding: 0;
   background: transparent;
   cursor: pointer;
