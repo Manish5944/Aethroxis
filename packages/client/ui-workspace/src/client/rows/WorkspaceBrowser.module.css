@@ -219,11 +219,18 @@
   width: calc(100% + 4px);
   height: 30px;
   margin-inline: -2px;
-  padding: 0 4px 0 0;
-  border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-md);
+  padding: 0 6px 0 2px;
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.14));
+  border-radius: 9999px;
+  corner-shape: round;
   background: transparent;
   color: var(--dsw-alias-label-caption);
+}
+
+.searchExpanded:focus-within {
+  border-color: rgba(0, 0, 0, 0.24);
+  outline: none;
+  box-shadow: none;
 }
 
 .searchButton {
@@ -234,7 +241,8 @@
   width: 28px;
   height: 28px;
   border: none;
-  border-radius: var(--dsw-radius-sm);
+  border-radius: 9999px;
+  corner-shape: round;
   padding: 0;
   background: transparent;
   cursor: pointer;
@@ -686,11 +694,12 @@
   align-items: center;
   gap: 0;
   height: 38px;
-  padding: 8px 12px 8px 4px;
+  padding: 8px 14px 8px 6px;
   margin: 0 2px 8px;
   box-sizing: border-box;
-  border: none;
-  border-radius: var(--dsw-radius-md);
+  border: 0.5px solid transparent;
+  border-radius: 9999px;
+  corner-shape: round;
   background: var(--dsw-alias-button-neutral-fill);
   color: var(--dsw-alias-label-primary);
   font-size: 14px;
@@ -707,13 +716,17 @@
 
 .searchBarExpanded {
   background: transparent;
-  border: 0.5px solid var(--dsw-alias-border-l4);
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.14));
   cursor: text;
   color: var(--dsw-alias-label-caption);
 }
 
 .searchBarExpanded:hover {
   background: transparent;
+}
+
+.searchBarExpanded:focus-within {
+  border-color: rgba(0, 0, 0, 0.24);
 }
 
 .searchBarButton {
@@ -724,7 +737,8 @@
   width: 28px;
   height: 28px;
   border: none;
-  border-radius: var(--dsw-radius-sm);
+  border-radius: 9999px;
+  corner-shape: round;
   padding: 0;
   background: transparent;
   cursor: pointer;
@@ -733,8 +747,7 @@
 
 .searchBarExpanded .searchBarButton:focus-visible,
 .searchBarButton:focus-visible {
-  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  outline-offset: -2px;
+  outline: none;
 }
 
 .searchBarLabel {

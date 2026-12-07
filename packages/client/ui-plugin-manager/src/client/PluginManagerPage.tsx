@@ -87,6 +87,28 @@ type ResolveText = PluginManagerFace['resolveText']
 
 type RowPhase = NonNullable<PackageRow['phase']>
 
+/** Twin opposing curved-arrow refresh icon. */
+function IconSyncRefresh({ size = 17 }: { readonly size?: number }): ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path
+        d="M13.4 6.4A5.75 5.75 0 0 0 3.3 4.3M13.5 3.1V6.5H10.1"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M2.6 9.6A5.75 5.75 0 0 0 12.7 11.7M2.5 12.9V9.5H5.9"
+        stroke="currentColor"
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
 /** Model Context Protocol logo icon for the MCP menu item and dialog. */
 export function IconMcpOutlineRegular({ size = 16 }: { readonly size?: number }): ReactNode {
   return (
@@ -2023,7 +2045,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
                 <Tooltip label={t('refresh')} delayMs={500} focusDelayMs={500} side="bottom" portal disabled={!loaded || refreshing}>
                   <button type="button" className={css.iconButton} aria-label={t('refresh')} aria-busy={refreshing} disabled={!loaded || refreshing} onClick={props.refresh}>
                     <span className={css.iconWrap} aria-hidden="true">
-                      {refreshing ? <StateDot state="ongoing" size={17} /> : <IconRefreshOutlineRegular size={17} />}
+                      {refreshing ? <StateDot state="ongoing" size={17} /> : <IconSyncRefresh size={17} />}
                     </span>
                   </button>
                 </Tooltip>

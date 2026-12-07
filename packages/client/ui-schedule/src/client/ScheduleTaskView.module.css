@@ -819,11 +819,19 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  padding: 6px 12px;
   margin: 0 4px 8px 4px;
-  background: var(--dsw-alias-bg-base);
-  border: 0.5px solid var(--dsw-alias-border-l2);
-  border-radius: var(--dsw-radius-md);
+  background: var(--dsw-alias-bg-surface, transparent);
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.14));
+  border-radius: 9999px;
+  corner-shape: round;
+  transition: border-color 150ms ease;
+}
+
+.searchBox:focus-within {
+  border-color: rgba(0, 0, 0, 0.24);
+  outline: none;
+  box-shadow: none;
 }
 
 .searchIcon {

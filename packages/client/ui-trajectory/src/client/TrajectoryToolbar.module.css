@@ -172,21 +172,25 @@
   min-width: 84px;
   height: 22px;
   margin-left: auto;
-  padding: 0 6px;
+  padding: 0 9px;
   gap: 4px;
-  border: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsw-radius-sm);
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.14));
+  border-radius: 9999px;
+  corner-shape: round;
   color: var(--dsw-alias-label-caption);
-  background: var(--dsw-alias-bg-layer-2);
+  background: var(--dsw-alias-bg-surface, transparent);
+  transition: border-color 150ms ease;
 }
 
 .search:hover {
-  border-color: var(--dsw-alias-label-caption);
+  border-color: rgba(0, 0, 0, 0.2);
 }
 
 .search:focus-within {
-  border-color: var(--dsw-alias-state-business-primary);
+  border-color: rgba(0, 0, 0, 0.24);
   background: var(--dsw-alias-bg-layer-1);
+  outline: none;
+  box-shadow: none;
 }
 
 .searchIcon {

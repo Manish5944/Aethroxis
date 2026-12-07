@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { allowAllAccess, bindSnapshotSelector } from '@aethroxis/client-test-runtime'
@@ -403,5 +405,35 @@ describe('Plugins page collapsible Tools section', () => {
     )
     fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
     expect(screen.getByText('Discover feed')).toBeTruthy()
+  })
+
+  it('renders twin opposing arrows on Refresh, circular icon hover controls, and persistent active tab pill styles without blue search focus rings', () => {
+    renderPluginsWithTools()
+
+    const refreshBtn = screen.getByRole('button', { name: en.refresh })
+    const refreshSvg = refreshBtn.querySelector('svg')
+    expect(refreshSvg?.getAttribute('viewBox')).toBe('0 0 16 16')
+    expect(refreshSvg?.querySelectorAll('path')).toHaveLength(2)
+
+    const publicTab = screen.getByRole('tab', { name: en.publicTab })
+    const personalTab = screen.getByRole('tab', { name: en.personalTab })
+    expect(publicTab.getAttribute('aria-selected')).toBe('true')
+    expect(personalTab.getAttribute('aria-selected')).toBe('false')
+    fireEvent.click(personalTab)
+    expect(personalTab.getAttribute('aria-selected')).toBe('true')
+    expect(publicTab.getAttribute('aria-selected')).toBe('false')
+
+    const stylesheet = readFileSync(
+      resolve(import.meta.dirname, '../src/client/PluginManagerPage.module.css'),
+      'utf8',
+    )
+    expect(stylesheet).toMatch(/\.iconButton\s*\{[^}]*border-radius:\s*9999px;/)
+    expect(stylesheet).toMatch(/\.scopeTab\[aria-selected='true'\]\s*\{[^}]*rgba\(0,\s*0,\s*0,\s*0\.06\)/)
+    expect(stylesheet).toMatch(/\.scopeTab\[aria-selected='true'\]\s*\{[^}]*rgba\(0,\s*0,\s*0,\s*0\.12\)/)
+    expect(stylesheet).not.toMatch(/\.headerSearchInput:focus[^{]*\{[^}]*--dsw-focus-ring-color/)
+    expect(stylesheet).not.toMatch(/\.toolsSearchInput:focus[^{]*\{[^}]*--dsw-focus-ring-color/)
+    expect(stylesheet).not.toMatch(/\.searchInput:focus[^{]*\{[^}]*--dsw-focus-ring-color/)
+    expect(stylesheet).not.toMatch(/\.settingsSearchField:focus[^{]*\{[^}]*--dsw-focus-ring-color/)
+    expect(stylesheet).not.toMatch(/\.iconButton:focus[^{]*\{[^}]*--dsw-focus-ring-color/)
   })
 })

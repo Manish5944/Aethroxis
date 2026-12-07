@@ -84,9 +84,16 @@
   border-color: rgba(255, 255, 255, 0.14);
 }
 
-.headerSearchInput:focus {
-  border-color: var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  box-shadow: 0 0 0 1px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+.headerSearchInput:focus,
+.headerSearchInput:focus-visible {
+  border-color: rgba(0, 0, 0, 0.24);
+  outline: none;
+  box-shadow: none;
+}
+
+:global([data-theme='dark']) .headerSearchInput:focus,
+:global([data-theme='dark']) .headerSearchInput:focus-visible {
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .headerSearchInput::placeholder {
@@ -105,7 +112,7 @@
   align-items: center;
   height: 32px;
   padding: 0 14px;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 9999px;
   corner-shape: round;
   background: transparent;
@@ -115,26 +122,37 @@
   line-height: 20px;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
-  transition: background-color 140ms ease, color 140ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .scopeTab:hover:not([aria-selected='true']) {
-  background: var(--dsw-alias-interactive-bg-hover, rgba(0, 0, 0, 0.05));
+  background: rgba(0, 0, 0, 0.04);
+  border-color: rgba(0, 0, 0, 0.09);
   color: var(--dsw-alias-label-primary);
 }
 
+:global([data-theme='dark']) .scopeTab:hover:not([aria-selected='true']) {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
 .scopeTab[aria-selected='true'] {
-  background: var(--dsw-alias-bg-layer-3, #ebedf0);
+  background: rgba(0, 0, 0, 0.06);
+  border-color: rgba(0, 0, 0, 0.12);
   color: var(--dsw-alias-label-primary);
 }
 
 :global([data-theme='dark']) .scopeTab[aria-selected='true'] {
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.scopeTab:focus {
+  outline: none;
 }
 
 .scopeTab:focus-visible {
-  outline: var(--dsw-focus-ring-width, 2px) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  outline-offset: 2px;
+  outline: none;
 }
 
 .scopeEmptyCard {
@@ -249,9 +267,11 @@
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.searchInput:focus {
-  border-color: var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  box-shadow: 0 0 0 1px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+.searchInput:focus,
+.searchInput:focus-visible {
+  border-color: rgba(0, 0, 0, 0.24);
+  outline: none;
+  box-shadow: none;
 }
 
 .searchInput::placeholder {
@@ -289,9 +309,16 @@
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.toolsSearchInput:focus {
-  border-color: var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  box-shadow: 0 0 0 1px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+.toolsSearchInput:focus,
+.toolsSearchInput:focus-visible {
+  border-color: rgba(0, 0, 0, 0.24);
+  outline: none;
+  box-shadow: none;
+}
+
+:global([data-theme='dark']) .toolsSearchInput:focus,
+:global([data-theme='dark']) .toolsSearchInput:focus-visible {
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .toolsSearchInput::placeholder {
@@ -510,11 +537,6 @@
   }
 }
 
-.iconButton:focus-visible {
-  outline: var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  outline-offset: 1px;
-}
-
 .cards {
   margin: 0;
   padding: 0;
@@ -691,7 +713,7 @@
   gap: 8px;
 }
 
-/* The toolbar's icon action, sized cleanly to match section icon controls. */
+/* The toolbar's icon action, circular hover highlight matching toolbar controls. */
 .iconButton {
   display: inline-flex;
   align-items: center;
@@ -699,7 +721,8 @@
   width: 32px;
   height: 32px;
   border: 0;
-  border-radius: var(--dsw-radius-sm);
+  border-radius: 9999px;
+  corner-shape: round;
   background: transparent;
   color: var(--dsw-alias-label-secondary);
   cursor: pointer;
@@ -707,8 +730,18 @@
 }
 
 .iconButton:hover:not(:disabled) {
-  background: var(--dsw-alias-interactive-bg-hover);
-  color: var(--dsw-alias-label-secondary);
+  background: rgba(0, 0, 0, 0.06);
+  color: var(--dsw-alias-label-primary);
+}
+
+:global([data-theme='dark']) .iconButton:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.iconButton:focus,
+.iconButton:focus-visible {
+  outline: none;
+  box-shadow: none;
 }
 
 .iconButton:disabled {
@@ -2219,9 +2252,16 @@ label.registryOption {
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.settingsSearchField:focus {
-  border-color: var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
-  box-shadow: 0 0 0 2px var(--dsw-focus-ring-color, var(--dsw-alias-state-business-primary));
+.settingsSearchField:focus,
+.settingsSearchField:focus-visible {
+  border-color: rgba(0, 0, 0, 0.24);
+  outline: none;
+  box-shadow: none;
+}
+
+:global([data-theme='dark']) .settingsSearchField:focus,
+:global([data-theme='dark']) .settingsSearchField:focus-visible {
+  border-color: rgba(255, 255, 255, 0.28);
 }
 
 .settingsSearchGlyph {
