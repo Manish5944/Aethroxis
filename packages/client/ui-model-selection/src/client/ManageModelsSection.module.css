@@ -66,19 +66,37 @@
 .searchField {
   width: 100%;
   height: 42px;
+  box-sizing: border-box;
   padding: 0 38px 0 42px;
   font-size: 14px;
   border-radius: 9999px;
   corner-shape: round;
-  border: 1.5px solid var(--dsw-alias-field-stroke, rgba(0, 0, 0, 0.14));
-  background: var(--dsw-alias-field-fill, rgba(0, 0, 0, 0.02));
+  border: 0.5px solid var(--dsw-alias-border-l3, rgba(0, 0, 0, 0.14));
+  background: var(--dsw-alias-bg-surface, transparent);
   color: var(--dsw-alias-label-primary);
   outline: none;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.searchField:focus {
-  border-color: var(--dsw-alias-accent-primary, #3b82f6);
+:global([data-theme='dark']) .searchField {
+  background: rgba(255, 255, 255, 0.04);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.searchField:focus,
+.searchField:focus-visible {
+  border-color: rgba(0, 0, 0, 0.24);
+  outline: none;
+  box-shadow: none;
+}
+
+:global([data-theme='dark']) .searchField:focus,
+:global([data-theme='dark']) .searchField:focus-visible {
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.searchField::placeholder {
+  color: var(--dsw-alias-label-tertiary);
 }
 
 .searchClear {
