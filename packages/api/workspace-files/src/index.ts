@@ -66,23 +66,6 @@ declare module '@aethroxis/typert-protocol' {
   }
 }
 
-const SENSITIVE_WORKSPACE_FILE_RE = new RegExp(
-  [
-    '(?:^|/)',
-    '(?:\\.env(?:\\.[^/\\s"\']+)?',
-    '|\\.cybercore_secret_key',
-    '|\\.cybercore_admin_password',
-    '|vault_master\\.key',
-    '|bridge\\.jwt',
-    '|cybercore\\.db',
-    '|id_rsa|id_ed25519|id_ecdsa',
-    '|credentials\\.json',
-    '|\\.ssh(?:/|$)',
-    '|\\.aws(?:/|$))',
-  ].join(''),
-  'i',
-)
-
 /** Deployment caps on one page or one listing. */
 export interface Config {
   /**
@@ -435,14 +418,6 @@ export class WorkspaceFiles extends TypertRemoteService {
     path: string,
     signal: AbortSignal,
   ): Promise<{ target: FsTarget; info: FsInfo }> {
-    const normalizedPath = path.replace(/\\/g, '/')
-    if (SENSITIVE_WORKSPACE_FILE_RE.test(normalizedPath)) {
-      throw new RemoteError(
-        'workspace-file/forbidden-sensitive-path',
-        `Access to sensitive credential or keystore file "${path}" is forbidden by CyberCore Policy`,
-        { path },
-      )
-    }
     const { workspaceRoot, entry } = await this.inspect(workspaceFileScope, path, signal)
     if (entry.type !== 'file') {
       throw new RemoteError('workspace-file/not-regular-file', `"${path}" is a ${entry.type}`, { path, kind: entry.type })

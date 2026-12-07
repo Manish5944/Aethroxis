@@ -1,5 +1,5 @@
-/** Sidebar account launcher, CyberCore runtime toggle, and locally authoritative sign-out action. */
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+/** Sidebar account launcher and locally authoritative sign-out action. */
+import { useEffect, useRef, useState } from 'react'
 import {
   Toast, Menu, IconEllipsisOutlineMedium, IconSettingsOutlineMedium, IconUserOutlineMedium,
 } from '@aethroxis/client-ui-primitives'
@@ -10,22 +10,12 @@ import { SignInDialog } from './SignInDialog.tsx'
 import { LogoutIcon } from './LogoutIcon.tsx'
 import { AccountAvatar } from './AccountAvatar.tsx'
 import { AccountNoticeStack } from './AccountNotice.tsx'
-import { CyberCoreShieldGlyph } from './CyberCoreIcon.tsx'
-import { getBoundCyberCoreForAccountStart, type CyberCoreStoreHandle } from './cybercore-store.ts'
 import css from './AccountMenu.module.css'
-
-/** CyberCore integration fields injected alongside account operations. */
-export interface AccountMenuCyberCoreInjected {
-  cybercore?: CyberCoreStoreHandle
-}
 
 /** Account launcher composed by the settings shell. */
 export type AccountMenuProps = PropsRuntime<'settings.launcher'>
   & PropsLocale<'settings.account'>
-  & InjectFace<AccountSectionInjected & AccountMenuCyberCoreInjected>
-
-const NOOP_SUBSCRIBE = (): (() => void) => () => {}
-const EMPTY_SNAPSHOT = (): null => null
+  & InjectFace<AccountSectionInjected>
 
 /** The signed-in label stays empty while the profile loads.
  * @param props - sidebar geometry, settings navigation and account operations.
@@ -34,21 +24,9 @@ const EMPTY_SNAPSHOT = (): null => null
 export function AccountMenu({
   subscribeSessionExpired, subscribeModelSignInRequired, wide, settingsShortcut, openSettings, openOnboarding, settingsOpen,
   useAccount, useTheme, signOut, hasRunningAccountTasks, refreshAccount, bonusNoticeShown, bonusNoticeDismissed,
-  showLogin, start, cancel, avatarFailed, cybercore: injectedCybercore, t,
+  showLogin, start, cancel, avatarFailed, t,
 }: AccountMenuProps) {
-  const boundCybercore = getBoundCyberCoreForAccountStart(start)
-  const cybercore = injectedCybercore ?? boundCybercore?.cybercore
   const anchor = useRef<HTMLDivElement>(null)
-  const cybercoreState = useSyncExternalStore(
-    cybercore ? cybercore.subscribe : NOOP_SUBSCRIBE,
-    cybercore ? cybercore.getSnapshot : EMPTY_SNAPSHOT,
-    cybercore ? cybercore.getSnapshot : EMPTY_SNAPSHOT,
-  )
-  const [cybercoreNotice, setCybercoreNotice] = useState<{
-    id: number
-    key: 'cybercoreToastOn' | 'cybercoreToastOff' | 'cybercoreToggleFailed'
-  } | null>(null)
-  const noticeSeq = useRef(0)
   // The launcher outlives the panel, so a false-to-true edge is one Settings entry:
   // re-renders, section switches and tab switches inside one open must not read again.
   const settingsWasOpen = useRef(false)
@@ -67,9 +45,6 @@ export function AccountMenu({
   const label = profile === undefined ? null : profile.status === 'ready'
     ? profile.value.name ?? profile.value.contact ?? t('signedIn') : t('signedIn')
   const [open, setOpen] = useState(false)
-  useEffect(() => {
-    if (cybercore && open) void cybercore.refresh()
-  }, [cybercore, open])
   const trigger = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   const [signOutImpact, setSignOutImpact] = useState<boolean | 'unknown'>()
@@ -81,26 +56,9 @@ export function AccountMenu({
   }
   // The plugin's start publishes `loginFailed` before it rejects, so the dialog owns the report.
   const beginSignIn = (): void => { setOpen(false); void start().catch(() => undefined) }
-  const handleToggleCyberCore = async (): Promise<void> => {
-    if (!cybercore) return
-    const nextEnabled = !(cybercore.getSnapshot().status.enabled)
-    const updated = await cybercore.toggle(nextEnabled)
-    noticeSeq.current += 1
-    if (updated === null) {
-      setCybercoreNotice({ id: noticeSeq.current, key: 'cybercoreToggleFailed' })
-      return
-    }
-    setCybercoreNotice({
-      id: noticeSeq.current,
-      key: updated.enabled ? 'cybercoreToastOn' : 'cybercoreToastOff',
-    })
-  }
   return <div ref={anchor} className={css.root}>
     {signInNotice > 0 && <Toast key={signInNotice} text={t('modelSignInRequired')} onDone={() => { setSignInNotice(0) }} />}
     {expiryNotice && <Toast text={t('sessionExpired')} onDone={() => { setExpiryNotice(false) }} />}
-    {cybercoreNotice !== null && (
-      <Toast key={cybercoreNotice.id} text={t(cybercoreNotice.key)} onDone={() => { setCybercoreNotice(null) }} />
-    )}
     {signedIn && !account.desktopOnboardingVisible && !account.onboarding && account.notices && <AccountNoticeStack
       notices={account.notices}
       anchor={anchor} title={t('bonusNoticeTitle')} closeLabel={t('close')}
@@ -118,36 +76,12 @@ export function AccountMenu({
       items={[
         { id: 'settings', label: t('settings'), icon: <IconSettingsOutlineMedium size={16} />,
           ...(settingsShortcut === undefined ? {} : { shortcut: settingsShortcut }) },
-        ...(cybercore !== undefined ? [
-          { type: 'separator' as const, id: 'cybercore-separator' },
-          {
-            id: 'cybercore-toggle',
-            label: (
-              <span className={css.cybercoreMenuRow}>
-                <span>{t('cybercoreLabel')}</span>
-                <span
-                  aria-hidden="true"
-                  className={css.cybercoreSwitch}
-                  data-cybercore-switch="true"
-                  data-checked={cybercoreState?.status.enabled === true}
-                  data-disabled={cybercoreState?.toggling === true}
-                >
-                  <span className={css.cybercoreSwitchThumb} />
-                </span>
-              </span>
-            ),
-            icon: <CyberCoreShieldGlyph size={16} active={cybercoreState?.status.enabled === true} />,
-            disabled: cybercoreState?.toggling === true,
-          },
-          { type: 'separator' as const, id: 'account-separator' },
-        ] : []),
         ...(signedIn ? [{ id: 'signout', label: t('signOut'), icon: <LogoutIcon />, disabled: busy }]
           : [{ id: 'signin', label: t('signIn'), icon: <IconUserOutlineMedium size={16} /> }]),
       ]}
       onClose={() => { setOpen(false) }}
       onSelect={(id) => {
         if (id === 'settings') { setOpen(false); trigger.current?.focus(); openSettings() }
-        else if (id === 'cybercore-toggle') { void handleToggleCyberCore() }
         else if (id === 'signin') beginSignIn()
         else void requestSignOut()
       }} />

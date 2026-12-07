@@ -34,7 +34,6 @@
         "@aethroxis/client-ui-chat",
         "@aethroxis/client-ui-layout",
         "@aethroxis/client-ui-settings",
-        "@aethroxis/client-ui-sidebar",
         "@aethroxis/client-ui-theme"
       ],
       "platform": "web"
@@ -59,7 +58,6 @@
     "@aethroxis/client-ui-primitives": "workspace:*",
     "@aethroxis/client-ui-renderer": "workspace:*",
     "@aethroxis/client-ui-settings": "workspace:*",
-    "@aethroxis/client-ui-sidebar": "workspace:*",
     "@aethroxis/client-ui-slots": "workspace:*",
     "@aethroxis/client-ui-theme": "workspace:*",
     "@aethroxis/deepseek-account": "workspace:*",

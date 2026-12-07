@@ -87,4 +87,41 @@ describe('AppearanceSection', () => {
       expect(screen.getAllByRole('button', { name: new RegExp(name, 'i') }).length).toBeGreaterThan(0)
     }
   })
+
+  it('opens a floating HSV color picker popover for Light and Dark theme color pills and updates colors', () => {
+    const { container } = render(
+      <AppearanceSection
+        theme={mockTheme as ThemeRuntime}
+        getTheme={() => mockSnapshot}
+        t={t as never}
+        close={vi.fn()}
+      />,
+    )
+
+    // Clicking Light Background pill opens its floating color picker popover (without native <input type="color">)
+    const lightBgInput = screen.getByRole('textbox', { name: 'Light theme Background' })
+    fireEvent.click(lightBgInput.parentElement!)
+    const lightPopover = container.querySelector('[data-color-picker-popover="true"]')
+    expect(lightPopover).toBeTruthy()
+    expect(container.querySelectorAll('input[type="color"]').length).toBe(0)
+
+    // Dragging the hue slider updates from pure white only when saturation > 0, and moving SV canvas updates hex live
+    const hueSlider = screen.getByRole('slider', { name: 'Light theme Background' })
+    const svBox = hueSlider.previousElementSibling as HTMLElement
+    vi.spyOn(svBox, 'getBoundingClientRect').mockReturnValue({
+      left: 0, top: 0, width: 200, height: 180, right: 200, bottom: 180, x: 0, y: 0, toJSON: () => ({}),
+    })
+    fireEvent.pointerDown(svBox, { clientX: 200, clientY: 0 })
+    expect((lightBgInput as HTMLInputElement).value).not.toBe('#FFFFFF')
+
+    // Escape closes the popover
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(container.querySelector('[data-color-picker-popover="true"]')).toBeNull()
+
+    // Clicking Dark Background pill also opens its floating color picker popover
+    const darkBgInput = screen.getByRole('textbox', { name: 'Dark theme Background' })
+    fireEvent.click(darkBgInput.parentElement!)
+    expect(screen.getByRole('dialog', { name: 'Dark theme Background' })).toBeTruthy()
+    expect(screen.getByRole('slider', { name: 'Dark theme Background' })).toBeTruthy()
+  })
 })

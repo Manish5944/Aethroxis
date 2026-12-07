@@ -1,14 +1,13 @@
 /** Account settings registration and reconnecting Remote subscription. */
-import type {} from '@aethroxis/client-product-analytics/client'
+import type { } from '@aethroxis/client-product-analytics/client'
 import type { TranscriptViewMode } from '@aethroxis/client-ui-chat/client'
 import type { Context } from '@aethroxis/cordis'
-import type {} from '@aethroxis/client-locale/client'
-import type {} from '@aethroxis/client-ui-settings/client'
-import type {} from '@aethroxis/client-ui-renderer/client'
-import type {} from '@aethroxis/client-ui-theme/client'
-import type {} from '@aethroxis/client-ui-chat/client'
-import type {} from '@aethroxis/client-ui-sidebar/client'
-import type {} from '@aethroxis/api-remotes/client'
+import type { } from '@aethroxis/client-locale/client'
+import type { } from '@aethroxis/client-ui-settings/client'
+import type { } from '@aethroxis/client-ui-renderer/client'
+import type { } from '@aethroxis/client-ui-theme/client'
+import type { } from '@aethroxis/client-ui-chat/client'
+import type { } from '@aethroxis/api-remotes/client'
 import type { AccountView, AccountDetails } from '@aethroxis/deepseek-account/types'
 import type { OnboardingChange } from './onboarding-contract.ts'
 import type { PlatformBridge } from './PlatformOverlay.tsx'
@@ -30,7 +29,6 @@ import { DesktopOnboardingEntry, type DesktopOnboardingInjected } from './Deskto
 import { readOnboardingApiKeyPresence } from './onboarding-credentials.ts'
 import { refreshAfterReturn } from './account-refresh.ts'
 import { AccountAvatarLoader } from './account-avatar.ts'
-import { bindCyberCoreToAccountStart, createCyberCoreStore } from './cybercore-store.ts'
 export type { AccountSectionInjected, AccountSectionProps } from './AccountSection.tsx'
 export type { AccountMenuProps } from './AccountMenu.tsx'
 export type { AccountSnapshot } from './AccountSection.tsx'
@@ -129,8 +127,10 @@ export function apply(ctx: Context): void {
       const initialize = frame.value.status === 'credential-stored' && frame.value.attempt?.phase === 'succeeded'
         && snapshot.view?.attempt?.phase !== 'succeeded'
       const { notices: previousNotices, ...previous } = snapshot
-      publish({ ...previous, view: frame.value, details: undefined, avatar: undefined, failed: false,
-        ...(frame.value.status === 'credential-stored' && previousNotices ? { notices: previousNotices } : {}) })
+      publish({
+        ...previous, view: frame.value, details: undefined, avatar: undefined, failed: false,
+        ...(frame.value.status === 'credential-stored' && previousNotices ? { notices: previousNotices } : {}),
+      })
       browser.update(frame.value)
       frame.accept()
       if (frame.value.status === 'credential-stored') notices.begin()
@@ -278,13 +278,6 @@ export function apply(ctx: Context): void {
       }),
     }, AccountPlatformHost))
   }
-  const cybercore = createCyberCoreStore()
-  bindCyberCoreToAccountStart(operations.start, { cybercore })
-  ctx.effect(() => () => {
-    cybercore.dispose()
-  }, 'account: cybercore bridge')
-  void cybercore.refresh()
-
   ctx.slots.inject('settings.launcher', () => ctx.slots.register({
     name: 'settings.launcher', locale: 'settings.account',
     inject: () => operations,

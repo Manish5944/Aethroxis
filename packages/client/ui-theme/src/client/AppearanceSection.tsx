@@ -2,7 +2,7 @@
  * Appearance settings section: visual style, mode selector, light & dark theme customizers.
  * Aligned with the standard settings card design system (like AccountSection).
  */
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import {
   IconCheckOutlineRegular,
   IconChevronDownOutlineRegular,
@@ -205,6 +205,228 @@ const FONT_OPTIONS = [
   'Yu Gothic UI',
 ]
 
+interface HsvColor {
+  h: number
+  s: number
+  v: number
+}
+
+function clamp01(value: number): number {
+  return Math.max(0, Math.min(1, value))
+}
+
+function parseHexColor(input: string): { r: number; g: number; b: number } | null {
+  const clean = input.trim().replace(/^#/, '')
+  if (/^[0-9a-fA-F]{3}$/.test(clean)) {
+    const r = clean.charAt(0)
+    const g = clean.charAt(1)
+    const b = clean.charAt(2)
+    return {
+      r: Number.parseInt(r + r, 16),
+      g: Number.parseInt(g + g, 16),
+      b: Number.parseInt(b + b, 16),
+    }
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+    return {
+      r: Number.parseInt(clean.slice(0, 2), 16),
+      g: Number.parseInt(clean.slice(2, 4), 16),
+      b: Number.parseInt(clean.slice(4, 6), 16),
+    }
+  }
+  return null
+}
+
+function rgbToHsv(r: number, g: number, b: number): HsvColor {
+  const rn = r / 255
+  const gn = g / 255
+  const bn = b / 255
+  const max = Math.max(rn, gn, bn)
+  const min = Math.min(rn, gn, bn)
+  const delta = max - min
+  let h = 0
+  if (delta > 0) {
+    if (max === rn) h = 60 * (((gn - bn) / delta) % 6)
+    else if (max === gn) h = 60 * ((bn - rn) / delta + 2)
+    else h = 60 * ((rn - gn) / delta + 4)
+  }
+  if (h < 0) h += 360
+  const s = max === 0 ? 0 : delta / max
+  return { h, s, v: max }
+}
+
+function hsvToHex(h: number, s: number, v: number): string {
+  const c = v * s
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1))
+  const m = v - c
+  let rn = 0
+  let gn = 0
+  let bn = 0
+  if (h < 60) { rn = c; gn = x }
+  else if (h < 120) { rn = x; gn = c }
+  else if (h < 180) { gn = c; bn = x }
+  else if (h < 240) { gn = x; bn = c }
+  else if (h < 300) { rn = x; bn = c }
+  else { rn = c; bn = x }
+  const toHex = (n: number): string => Math.round((n + m) * 255).toString(16).padStart(2, '0').toUpperCase()
+  return `#${toHex(rn)}${toHex(gn)}${toHex(bn)}`
+}
+
+function hexToHsv(input: string, fallbackHue = 96): HsvColor {
+  const parsed = parseHexColor(input)
+  if (!parsed) return { h: fallbackHue, s: 1, v: 1 }
+  const next = rgbToHsv(parsed.r, parsed.g, parsed.b)
+  return next.s === 0 ? { ...next, h: fallbackHue } : next
+}
+
+interface ColorSwatchPickerProps {
+  value: string
+  open: boolean
+  ariaLabel: string
+  onToggle: (e: React.MouseEvent) => void
+  onOpen: () => void
+  onChange: (hex: string) => void
+}
+
+function ColorSwatchPicker({
+  value,
+  open,
+  ariaLabel,
+  onToggle,
+  onOpen,
+  onChange,
+}: ColorSwatchPickerProps): ReactNode {
+  const [hsv, setHsv] = useState<HsvColor>(() => hexToHsv(value))
+  const hsvRef = useRef(hsv)
+  hsvRef.current = hsv
+  const svBoxRef = useRef<HTMLDivElement>(null)
+  const hueTrackRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const parsed = parseHexColor(value)
+    if (!parsed) return
+    const next = rgbToHsv(parsed.r, parsed.g, parsed.b)
+    setHsv(prev => ({
+      h: next.s === 0 ? prev.h : next.h,
+      s: next.s,
+      v: next.v,
+    }))
+  }, [value])
+
+  const commitHsv = (next: HsvColor): void => {
+    hsvRef.current = next
+    setHsv(next)
+    onChange(hsvToHex(next.h, next.s, next.v))
+  }
+
+  const trackDrag = (
+    event: React.PointerEvent<HTMLDivElement>,
+    element: HTMLDivElement | null,
+    updatePoint: (rx: number, ry: number) => void,
+  ): void => {
+    if (!element) return
+    event.preventDefault()
+    event.stopPropagation()
+    const applyClientPoint = (clientX: number, clientY: number): void => {
+      const rect = element.getBoundingClientRect()
+      if (rect.width <= 0 || rect.height <= 0) return
+      const rx = clamp01((clientX - rect.left) / rect.width)
+      const ry = clamp01((clientY - rect.top) / rect.height)
+      updatePoint(rx, ry)
+    }
+    applyClientPoint(event.clientX, event.clientY)
+    const onMove = (moveEvent: PointerEvent): void => {
+      applyClientPoint(moveEvent.clientX, moveEvent.clientY)
+    }
+    const onUp = (): void => {
+      window.removeEventListener('pointermove', onMove)
+      window.removeEventListener('pointerup', onUp)
+      window.removeEventListener('pointercancel', onUp)
+    }
+    window.addEventListener('pointermove', onMove)
+    window.addEventListener('pointerup', onUp)
+    window.addEventListener('pointercancel', onUp)
+  }
+
+  const hueColor = `hsl(${Math.round(hsv.h)}, 100%, 50%)`
+  const previewHex = parseHexColor(value) ? value : hsvToHex(hsv.h, hsv.s, hsv.v)
+
+  return (
+    <div className={css.colorPillWrap}>
+      <div
+        className={css.colorPill}
+        onClick={onToggle}
+      >
+        <span className={css.colorDot} style={{ backgroundColor: previewHex }} />
+        <input
+          type="text"
+          className={css.hexText}
+          aria-label={ariaLabel}
+          value={value}
+          onChange={(e) => { onChange(e.target.value) }}
+          onClick={(e) => {
+            e.stopPropagation()
+            onOpen()
+          }}
+        />
+      </div>
+      {open && (
+        <div
+          className={css.colorPickerPopover}
+          role="dialog"
+          aria-label={ariaLabel}
+          data-color-picker-popover="true"
+          onClick={(e) => { e.stopPropagation() }}
+        >
+          <div
+            ref={svBoxRef}
+            className={css.colorSvBox}
+            style={{ backgroundColor: hueColor }}
+            onPointerDown={(e) => {
+              trackDrag(e, svBoxRef.current, (rx, ry) => {
+                commitHsv({ h: hsvRef.current.h, s: rx, v: 1 - ry })
+              })
+            }}
+          >
+            <div className={css.colorSvWhite} />
+            <div className={css.colorSvBlack} />
+            <div
+              className={css.colorSvThumb}
+              style={{
+                left: `${hsv.s * 100}%`,
+                top: `${(1 - hsv.v) * 100}%`,
+                backgroundColor: previewHex,
+              }}
+            />
+          </div>
+          <div
+            ref={hueTrackRef}
+            className={css.colorHueTrack}
+            role="slider"
+            aria-label={ariaLabel}
+            aria-valuemin={0}
+            aria-valuemax={360}
+            aria-valuenow={Math.round(hsv.h)}
+            onPointerDown={(e) => {
+              trackDrag(e, hueTrackRef.current, (rx) => {
+                commitHsv({ h: rx * 360, s: hsvRef.current.s, v: hsvRef.current.v })
+              })
+            }}
+          >
+            <div
+              className={css.colorHueThumb}
+              style={{
+                left: `${(hsv.h / 360) * 100}%`,
+                backgroundColor: hueColor,
+              }}
+            />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
 function loadStoredConfig(): { light: ThemeCustomization; dark: ThemeCustomization } {
   if (typeof window === 'undefined') return { light: DEFAULT_LIGHT, dark: DEFAULT_DARK }
   try {
@@ -270,12 +492,19 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
     }
   }, [stored, currentMode, theme, getTheme])
 
-  // Close dropdown on outside click
+  // Close dropdown or color picker on outside click or Escape
   useEffect(() => {
-    const handleOutside = () => { setActiveDropdown(null) }
+    const handleOutside = (): void => { setActiveDropdown(null) }
+    const handleKey = (e: KeyboardEvent): void => {
+      if (e.key === 'Escape') setActiveDropdown(null)
+    }
     if (activeDropdown !== null) {
       window.addEventListener('click', handleOutside)
-      return () => { window.removeEventListener('click', handleOutside) }
+      window.addEventListener('keydown', handleKey)
+      return () => {
+        window.removeEventListener('click', handleOutside)
+        window.removeEventListener('keydown', handleKey)
+      }
     }
     return undefined
   }, [activeDropdown])
@@ -564,22 +793,19 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
             </div>
 
             {stored.light.accentName === 'custom' && (
-              <div className={css.colorPill}>
-                <span className={css.colorDot} style={{ backgroundColor: stored.light.accent }} />
-                <input
-                  type="text"
-                  className={css.hexText}
-                  value={stored.light.accent}
-                  onChange={(e) => {
-                    const val = e.target.value
-                    saveConfig(prev => ({
-                      ...prev,
-                      light: { ...prev.light, accent: val, accentName: 'custom', preset: 'custom' },
-                    }))
-                  }}
-                  onClick={(e) => { e.stopPropagation() }}
-                />
-              </div>
+              <ColorSwatchPicker
+                value={stored.light.accent}
+                open={activeDropdown === 'picker:lightAccent'}
+                ariaLabel={`${t('appearance.lightTheme')} ${t('appearance.accent')}`}
+                onToggle={(e) => { toggleDropdown(e, 'picker:lightAccent') }}
+                onOpen={() => { setActiveDropdown('picker:lightAccent') }}
+                onChange={(val) => {
+                  saveConfig(prev => ({
+                    ...prev,
+                    light: { ...prev.light, accent: val, accentName: 'custom', preset: 'custom' },
+                  }))
+                }}
+              />
             )}
           </div>
         </div>
@@ -590,22 +816,19 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
         <div className={css.row}>
           <span className={css.label}>{t('appearance.background')}</span>
           <div className={css.rowEnd}>
-            <div className={css.colorPill}>
-              <span className={css.colorDot} style={{ backgroundColor: stored.light.background }} />
-              <input
-                type="text"
-                className={css.hexText}
-                value={stored.light.background}
-                onChange={(e) => {
-                  const val = e.target.value
-                  saveConfig(prev => ({
-                    ...prev,
-                    light: { ...prev.light, background: val, preset: 'custom' },
-                  }))
-                }}
-                onClick={(e) => { e.stopPropagation() }}
-              />
-            </div>
+            <ColorSwatchPicker
+              value={stored.light.background}
+              open={activeDropdown === 'picker:lightBg'}
+              ariaLabel={`${t('appearance.lightTheme')} ${t('appearance.background')}`}
+              onToggle={(e) => { toggleDropdown(e, 'picker:lightBg') }}
+              onOpen={() => { setActiveDropdown('picker:lightBg') }}
+              onChange={(val) => {
+                saveConfig(prev => ({
+                  ...prev,
+                  light: { ...prev.light, background: val, preset: 'custom' },
+                }))
+              }}
+            />
           </div>
         </div>
 
@@ -615,22 +838,19 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
         <div className={css.row}>
           <span className={css.label}>{t('appearance.foreground')}</span>
           <div className={css.rowEnd}>
-            <div className={css.colorPill}>
-              <span className={css.colorDot} style={{ backgroundColor: stored.light.foreground }} />
-              <input
-                type="text"
-                className={css.hexText}
-                value={stored.light.foreground}
-                onChange={(e) => {
-                  const val = e.target.value
-                  saveConfig(prev => ({
-                    ...prev,
-                    light: { ...prev.light, foreground: val, preset: 'custom' },
-                  }))
-                }}
-                onClick={(e) => { e.stopPropagation() }}
-              />
-            </div>
+            <ColorSwatchPicker
+              value={stored.light.foreground}
+              open={activeDropdown === 'picker:lightFg'}
+              ariaLabel={`${t('appearance.lightTheme')} ${t('appearance.foreground')}`}
+              onToggle={(e) => { toggleDropdown(e, 'picker:lightFg') }}
+              onOpen={() => { setActiveDropdown('picker:lightFg') }}
+              onChange={(val) => {
+                saveConfig(prev => ({
+                  ...prev,
+                  light: { ...prev.light, foreground: val, preset: 'custom' },
+                }))
+              }}
+            />
           </div>
         </div>
 
@@ -848,22 +1068,19 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
             </div>
 
             {stored.dark.accentName === 'custom' && (
-              <div className={css.colorPill}>
-                <span className={css.colorDot} style={{ backgroundColor: stored.dark.accent }} />
-                <input
-                  type="text"
-                  className={css.hexText}
-                  value={stored.dark.accent}
-                  onChange={(e) => {
-                    const val = e.target.value
-                    saveConfig(prev => ({
-                      ...prev,
-                      dark: { ...prev.dark, accent: val, accentName: 'custom', preset: 'custom' },
-                    }))
-                  }}
-                  onClick={(e) => { e.stopPropagation() }}
-                />
-              </div>
+              <ColorSwatchPicker
+                value={stored.dark.accent}
+                open={activeDropdown === 'picker:darkAccent'}
+                ariaLabel={`${t('appearance.darkTheme')} ${t('appearance.accent')}`}
+                onToggle={(e) => { toggleDropdown(e, 'picker:darkAccent') }}
+                onOpen={() => { setActiveDropdown('picker:darkAccent') }}
+                onChange={(val) => {
+                  saveConfig(prev => ({
+                    ...prev,
+                    dark: { ...prev.dark, accent: val, accentName: 'custom', preset: 'custom' },
+                  }))
+                }}
+              />
             )}
           </div>
         </div>
@@ -874,22 +1091,19 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
         <div className={css.row}>
           <span className={css.label}>{t('appearance.background')}</span>
           <div className={css.rowEnd}>
-            <div className={css.colorPill}>
-              <span className={css.colorDot} style={{ backgroundColor: stored.dark.background }} />
-              <input
-                type="text"
-                className={css.hexText}
-                value={stored.dark.background}
-                onChange={(e) => {
-                  const val = e.target.value
-                  saveConfig(prev => ({
-                    ...prev,
-                    dark: { ...prev.dark, background: val, preset: 'custom' },
-                  }))
-                }}
-                onClick={(e) => { e.stopPropagation() }}
-              />
-            </div>
+            <ColorSwatchPicker
+              value={stored.dark.background}
+              open={activeDropdown === 'picker:darkBg'}
+              ariaLabel={`${t('appearance.darkTheme')} ${t('appearance.background')}`}
+              onToggle={(e) => { toggleDropdown(e, 'picker:darkBg') }}
+              onOpen={() => { setActiveDropdown('picker:darkBg') }}
+              onChange={(val) => {
+                saveConfig(prev => ({
+                  ...prev,
+                  dark: { ...prev.dark, background: val, preset: 'custom' },
+                }))
+              }}
+            />
           </div>
         </div>
 
@@ -899,22 +1113,19 @@ export function AppearanceSection({ t, theme, getTheme, subscribe }: AppearanceS
         <div className={css.row}>
           <span className={css.label}>{t('appearance.foreground')}</span>
           <div className={css.rowEnd}>
-            <div className={css.colorPill}>
-              <span className={css.colorDot} style={{ backgroundColor: stored.dark.foreground }} />
-              <input
-                type="text"
-                className={css.hexText}
-                value={stored.dark.foreground}
-                onChange={(e) => {
-                  const val = e.target.value
-                  saveConfig(prev => ({
-                    ...prev,
-                    dark: { ...prev.dark, foreground: val, preset: 'custom' },
-                  }))
-                }}
-                onClick={(e) => { e.stopPropagation() }}
-              />
-            </div>
+            <ColorSwatchPicker
+              value={stored.dark.foreground}
+              open={activeDropdown === 'picker:darkFg'}
+              ariaLabel={`${t('appearance.darkTheme')} ${t('appearance.foreground')}`}
+              onToggle={(e) => { toggleDropdown(e, 'picker:darkFg') }}
+              onOpen={() => { setActiveDropdown('picker:darkFg') }}
+              onChange={(val) => {
+                saveConfig(prev => ({
+                  ...prev,
+                  dark: { ...prev.dark, foreground: val, preset: 'custom' },
+                }))
+              }}
+            />
           </div>
         </div>
 
