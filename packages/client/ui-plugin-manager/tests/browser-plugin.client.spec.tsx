@@ -229,4 +229,51 @@ describe('ui-plugin-manager browser plugin', () => {
     await Promise.resolve()
     expect(b.list).toHaveBeenCalledTimes(3)
   })
+
+  it('activates cleanly when remote.platformIntegrations is pre-mounted or mounts asynchronously without inject declaration', async () => {
+    const b = await bench()
+    declare(b.slots)
+    const getState = vi.fn(async () => ({
+      ok: true as const,
+      value: { platforms: [], customMcps: [] },
+    }))
+    const platformRemote = {
+      getState,
+      syncPlatformState: vi.fn(async () => ({ ok: true as const, value: { platforms: [], customMcps: [] } })),
+      removePlatform: vi.fn(async () => ({ ok: true as const, value: { platforms: [], customMcps: [] } })),
+      saveCustomMcp: vi.fn(async () => ({ ok: true as const, value: { platforms: [], customMcps: [] } })),
+      toggleCustomMcp: vi.fn(async () => ({ ok: true as const, value: { platforms: [], customMcps: [] } })),
+      deleteCustomMcp: vi.fn(async () => ({ ok: true as const, value: { platforms: [], customMcps: [] } })),
+    }
+    // Pre-register remote.platformIntegrations just like api-remotes does at boot.
+    // Test that apply(ctx) activates without throwing "cannot get property without inject".
+    const serviceFiber = b.ctx.plugin((serviceCtx) => {
+      class RemotePlatformIntegrations extends Service {
+        constructor(ctx: Context) { super(ctx, 'remote.platformIntegrations') }
+        getState = platformRemote.getState
+        syncPlatformState = platformRemote.syncPlatformState
+        removePlatform = platformRemote.removePlatform
+        saveCustomMcp = platformRemote.saveCustomMcp
+        toggleCustomMcp = platformRemote.toggleCustomMcp
+        deleteCustomMcp = platformRemote.deleteCustomMcp
+      }
+      new RemotePlatformIntegrations(serviceCtx)
+    })
+    await serviceFiber.await()
+
+    const pluginFiber = b.ctx.plugin({ inject: [...inject], apply })
+    await pluginFiber.await()
+
+    const rawMainInjected: object = b.slots.entries('main')[0]!.inject!()
+    const mainInjected = rawMainInjected as PluginManagerFace
+    expect(mainInjected.platformIntegrations).toBeDefined()
+    expect(mainInjected.platformIntegrationsSource?.getSnapshot()).toBeDefined()
+
+    const listener = vi.fn()
+    const unsubscribe = mainInjected.platformIntegrationsSource!.subscribe(listener)
+    await serviceFiber.dispose()
+    expect(listener).toHaveBeenCalled()
+    expect(mainInjected.platformIntegrationsSource?.getSnapshot()).toBeUndefined()
+    unsubscribe()
+  })
 })

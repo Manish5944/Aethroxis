@@ -119,36 +119,26 @@ export function apply(ctx: ClientContext): void {
   const notifyIntegrationListeners = (): void => {
     for (const listener of integrationListeners) listener()
   }
-  const remoteHolder = ctx.remote as { readonly platformIntegrations?: PlatformIntegrationsRemoteApi } | undefined
-  let platformIntegrationsFace: PlatformIntegrationsFace | undefined = createPlatformIntegrationsFace(
-    remoteHolder?.platformIntegrations,
-  )
+  const initialRemoteApi = ctx.get('remote.platformIntegrations') as PlatformIntegrationsRemoteApi | undefined
+  let platformIntegrationsFace: PlatformIntegrationsFace | undefined = createPlatformIntegrationsFace(initialRemoteApi)
   ctx.inject(['remote.platformIntegrations'], (scopedCtx) => {
-    platformIntegrationsFace = createPlatformIntegrationsFace(scopedCtx.remote.platformIntegrations)
+    const remoteApi = scopedCtx.get('remote.platformIntegrations') as PlatformIntegrationsRemoteApi | undefined
+    platformIntegrationsFace = createPlatformIntegrationsFace(remoteApi)
     notifyIntegrationListeners()
     return () => {
       platformIntegrationsFace = undefined
       notifyIntegrationListeners()
     }
   })
-  const subscribePlatformIntegrations = (listener: () => void): (() => void) => {
-    integrationListeners.add(listener)
-    return () => {
-      integrationListeners.delete(listener)
-    }
+  const platformIntegrationsSource = {
+    getSnapshot: () => platformIntegrationsFace,
+    subscribe: (listener: () => void): (() => void) => {
+      integrationListeners.add(listener)
+      return () => {
+        integrationListeners.delete(listener)
+      }
+    },
   }
-  const withLiveIntegrations = <P extends { platformIntegrations?: PlatformIntegrationsFace | undefined }>(
-    Component: (props: P) => ReactNode,
-  ): ((props: P) => ReactNode) => function LivePlatformIntegrationsWrapper(props: P): ReactNode {
-    const liveFace = useSyncExternalStore(
-      subscribePlatformIntegrations,
-      () => platformIntegrationsFace,
-      () => platformIntegrationsFace,
-    )
-    return h(Component, { ...props, platformIntegrations: props.platformIntegrations ?? liveFace })
-  }
-  const LivePluginManagerPage = withLiveIntegrations(PluginManagerPage)
-  const LivePluginManagerSection = withLiveIntegrations(PluginManagerSection)
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'plugin-manager.refresh-toast', locale: NS,
     inject: (): PluginRefreshToastFace => ({
@@ -167,6 +157,7 @@ export function apply(ctx: ClientContext): void {
       inject: () => ({
         ...face,
         platformIntegrations: platformIntegrationsFace,
+        platformIntegrationsSource,
         pickLocalDirectory: () => pickLocalDirectory(ctx),
         selectPanel: (id: MainPanelId | null) => { ctx.layout.selectPanel(id) },
         startSession: (options?: { prompt?: unknown; clearPreviousDraft?: boolean }) => {
@@ -191,7 +182,7 @@ export function apply(ctx: ClientContext): void {
         'plugins.detail.badge': { kind: 'list', scope: 'root' },
         'plugins.detail.section': { kind: 'list', scope: 'root' },
       },
-    }, LivePluginManagerPage)
+    }, PluginManagerPage)
     yield ctx.layout.panelInfo.subscribe(() => {
       if (ctx.layout.panelInfo.getSnapshot().activePanelId !== PANEL_ID) instance.actions.setView({ kind: 'list' })
     })
@@ -280,6 +271,7 @@ export function apply(ctx: ClientContext): void {
       inject: () => ({
         ...face,
         platformIntegrations: platformIntegrationsFace,
+        platformIntegrationsSource,
         initialSettingsView: true,
         pickLocalDirectory: () => pickLocalDirectory(ctx),
         onBrowseDirectory: () => {
@@ -296,6 +288,6 @@ export function apply(ctx: ClientContext): void {
           },
         }),
       }),
-    }, LivePluginManagerSection)
+    }, PluginManagerSection)
   })
 }

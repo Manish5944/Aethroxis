@@ -332,6 +332,11 @@ export interface PluginManagerFace {
   startSession?: ((options?: { prompt?: unknown; clearPreviousDraft?: boolean }) => void) | undefined
   /** Optional Host bridge for persistent platform credentials, skills, and MCP servers. */
   platformIntegrations?: import('./platform-integrations-bridge.ts').PlatformIntegrationsFace | undefined
+  /** Reactive snapshot source for `platformIntegrations` updates after initial mount. */
+  platformIntegrationsSource?: {
+    readonly subscribe: (listener: () => void) => () => void
+    readonly getSnapshot: () => import('./platform-integrations-bridge.ts').PlatformIntegrationsFace | undefined
+  } | undefined
   /** Resolve local package text in the current Client locale at render time. */
   resolveText: (text: LocalizedText) => string
   /** Resolve a configuration form by the Host entry id. */

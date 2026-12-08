@@ -8,7 +8,7 @@
  * the page declares.
  */
 
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { PluginInstallFailureKind, Registry } from '@aethroxis/api-remotes/client'
 import {
@@ -1731,7 +1731,12 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const [customMcpOpen, setCustomMcpOpen] = useState(false)
   const [customMcpServers, setCustomMcpServers] = useState<readonly CustomMcpServerConfig[]>(() => loadCustomMcpServers())
   const [mcpToast, setMcpToast] = useState<string | null>(null)
-  const hostIntegrations = props.platformIntegrations
+  const liveHostIntegrations = useSyncExternalStore(
+    props.platformIntegrationsSource?.subscribe ?? NOOP_INTEGRATIONS_SUBSCRIBE,
+    () => props.platformIntegrationsSource?.getSnapshot(),
+    () => props.platformIntegrationsSource?.getSnapshot(),
+  )
+  const hostIntegrations = liveHostIntegrations ?? props.platformIntegrations
 
   const platforms = usePlatformIntegrationsState({
     hostIntegrations,
@@ -2893,6 +2898,8 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
     </section>
   )
 }
+
+const NOOP_INTEGRATIONS_SUBSCRIBE = (): (() => void) => () => {}
 
 /** Props passed by the settings.section slot engine. */
 export type PluginManagerSectionProps =
