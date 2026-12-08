@@ -349,6 +349,11 @@ export const zh = {
   platformPublicCatalogValue: '公共市场',
   platformMcpConnectedStatus: '已连接（{count} 个工具）',
   platformMcpStandbyStatus: '待命（需安装本地运行时）',
+  platformInstallingAction: '正在安装 ({percent}%)',
+  platformInstallResolving: '正在连接 GitHub…',
+  platformInstallVerifying: '正在校验 SHA-256…',
+  platformInstallExtracting: '正在解压运行时…',
+  platformInstallFailed: '安装 {name} 失败：{reason}',
   platformLegalNotice: '启用此插件后，配置的凭据仅安全保存在本机 Host 磁盘中，绝不会明文进入模型提示词。外部写入或高风险操作遵循当前会话的权限审批策略，你可以随时在设置中修改或断开连接。',
 } satisfies Record<string, string>
 
@@ -698,5 +703,10 @@ export const en = {
   platformPublicCatalogValue: 'Public Marketplace',
   platformMcpConnectedStatus: 'Connected ({count} tools)',
   platformMcpStandbyStatus: 'Standby (local CLI binary required)',
+  platformInstallingAction: 'Installing ({percent}%)',
+  platformInstallResolving: 'Connecting GitHub…',
+  platformInstallVerifying: 'Verifying SHA-256…',
+  platformInstallExtracting: 'Extracting runtime…',
+  platformInstallFailed: 'Failed to install {name}: {reason}',
   platformLegalNotice: 'When connected to {name}, your stored credentials stay on the local Host and are injected directly into authenticated tool and MCP requests without entering model prompts. External write actions obey your workspace permission and approval settings, and you can disconnect or remove credentials at any time.',
 } satisfies Record<PluginManagerLocaleKey, string>

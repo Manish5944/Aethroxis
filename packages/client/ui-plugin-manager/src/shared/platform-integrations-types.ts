@@ -70,12 +70,20 @@ export interface CommunityAppVersionInfo {
   readonly source: 'github' | 'baseline'
 }
 
+/** Live installation progress reported by Host while downloading/extracting a Community runtime. */
+export interface CommunityInstallProgress {
+  readonly platformId: string
+  readonly phase: 'resolving' | 'downloading' | 'verifying' | 'extracting'
+  readonly percent: number
+}
+
 /** Complete integration snapshot exposed over Typert Remote. */
 export interface PlatformIntegrationsSnapshot {
   readonly platforms: readonly RedactedPlatformState[]
   readonly customMcps: readonly RedactedCustomMcpState[]
   readonly communityVersions?: Readonly<Record<string, CommunityAppVersionInfo>> | undefined
   readonly communityMcpStatuses?: Readonly<Record<string, McpLiveStatus>> | undefined
+  readonly communityInstallProgress?: Readonly<Record<string, CommunityInstallProgress>> | undefined
 }
 
 /** Request payload to create, enable, or disable a platform entry. */

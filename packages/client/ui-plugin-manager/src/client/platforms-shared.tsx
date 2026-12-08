@@ -10,16 +10,19 @@ import {
   IconPlusOutlineMedium,
   IconSettingsOutlineRegular,
   IconTrashOutlineRegular,
+  StateDot,
   Switch,
 } from '@aethroxis/client-ui-primitives'
 import type {
   CommunityAppVersionInfo,
+  CommunityInstallProgress,
   McpLiveStatus,
   PlatformIntegrationsSnapshot,
   SyncPlatformStateInput,
 } from '../shared/platform-integrations-types.ts'
 import {
   findCommunityApp,
+  isCommunityApp,
   type CommunityAppSpec,
 } from '../shared/community-apps-catalog.ts'
 import type { CustomMcpServerConfig } from './custom-mcp-store.ts'
@@ -112,6 +115,8 @@ export interface PlatformIntegrationsState {
   readonly refreshCommunityVersions: (force?: boolean) => void
   readonly communityVersions: Readonly<Record<string, CommunityAppVersionInfo>>
   readonly communityMcpStatuses: Readonly<Record<string, McpLiveStatus>>
+  readonly installingPlatformIds: readonly string[]
+  readonly communityInstallProgress: Readonly<Record<string, CommunityInstallProgress>>
   readonly handleLaunchPlatform: (item: PlatformCatalogItem, commandName?: string) => void
 }
 
@@ -130,7 +135,8 @@ export function usePlatformIntegrationsState({
   onCustomMcpsSnapshot,
 }: PlatformIntegrationsOptions): PlatformIntegrationsState {
   const [installedPlatformIds, setInstalledPlatformIds] = useState<string[]>(() => {
-    return readStoredIds(STORAGE_INSTALLED_PLATFORMS) ?? []
+    // Community apps must reflect genuine Host runtime installation, never stale localStorage.
+    return (readStoredIds(STORAGE_INSTALLED_PLATFORMS) ?? []).filter(id => !isCommunityApp(id))
   })
   const [disabledPlatformIds, setDisabledPlatformIds] = useState<string[]>(() => {
     return readStoredIds(STORAGE_DISABLED_PLATFORMS) ?? []
@@ -139,6 +145,8 @@ export function usePlatformIntegrationsState({
   const [expandedCategories, setExpandedCategories] = useState<Record<string, boolean>>({})
   const [communityVersions, setCommunityVersions] = useState<Readonly<Record<string, CommunityAppVersionInfo>>>({})
   const [communityMcpStatuses, setCommunityMcpStatuses] = useState<Readonly<Record<string, McpLiveStatus>>>({})
+  const [installingPlatformIds, setInstallingPlatformIds] = useState<string[]>([])
+  const [communityInstallProgress, setCommunityInstallProgress] = useState<Readonly<Record<string, CommunityInstallProgress>>>({})
 
   const toggleCategory = (categoryKey: string): void => {
     setExpandedCategories(prev => ({
@@ -158,21 +166,20 @@ export function usePlatformIntegrationsState({
         if (!p.enabled) hostDisabled.push(p.platformId)
       }
     }
-    if (hostInstalled.length > 0) {
-      setInstalledPlatformIds((prev) => {
-        const merged = [...new Set([...prev, ...hostInstalled])]
-        writeStoredIds(STORAGE_INSTALLED_PLATFORMS, merged)
-        return merged
-      })
-      setDisabledPlatformIds((prev) => {
-        const next = prev.filter(id => !knownDisabled.has(id))
-        for (const id of hostDisabled) {
-          if (!next.includes(id)) next.push(id)
-        }
-        writeStoredIds(STORAGE_DISABLED_PLATFORMS, next)
-        return next
-      })
-    }
+    setInstalledPlatformIds((prev) => {
+      const nonCommunityPrev = prev.filter(id => !isCommunityApp(id))
+      const merged = [...new Set([...nonCommunityPrev, ...hostInstalled])]
+      writeStoredIds(STORAGE_INSTALLED_PLATFORMS, merged)
+      return merged
+    })
+    setDisabledPlatformIds((prev) => {
+      const next = prev.filter(id => !knownDisabled.has(id) && !isCommunityApp(id))
+      for (const id of hostDisabled) {
+        if (!next.includes(id)) next.push(id)
+      }
+      writeStoredIds(STORAGE_DISABLED_PLATFORMS, next)
+      return next
+    })
     if (snap.customMcps.length > 0) {
       onCustomMcpsSnapshot?.(snap.customMcps.map(m => m.config))
     }
@@ -181,6 +188,9 @@ export function usePlatformIntegrationsState({
     }
     if (snap.communityMcpStatuses !== undefined) {
       setCommunityMcpStatuses(snap.communityMcpStatuses)
+    }
+    if (snap.communityInstallProgress !== undefined) {
+      setCommunityInstallProgress(snap.communityInstallProgress)
     }
   }
 
@@ -234,6 +244,32 @@ export function usePlatformIntegrationsState({
       uninstallPlatform(platformId)
       return
     }
+    if (isCommunityApp(platformId) && hostIntegrations?.installCommunityPlatform) {
+      if (installingPlatformIds.includes(platformId)) return
+      const communitySpec = findCommunityApp(platformId)
+      setInstallingPlatformIds(prev => prev.includes(platformId) ? prev : [...prev, platformId])
+      const pollTimer = setInterval(() => {
+        void hostIntegrations.getState().then(applyHostSnapshot).catch(() => undefined)
+      }, 350)
+      void hostIntegrations.installCommunityPlatform(platformId)
+        .then((snap) => {
+          applyHostSnapshot(snap)
+          onToast(t('platformConnectionSuccess'))
+        })
+        .catch((err: unknown) => {
+          const reason = err instanceof Error ? err.message : String(err)
+          onToast(t('platformInstallFailed', { name: communitySpec?.name ?? platformId, reason }))
+        })
+        .finally(() => {
+          clearInterval(pollTimer)
+          setInstallingPlatformIds(prev => prev.filter(id => id !== platformId))
+          setCommunityInstallProgress((prev) => {
+            if (!(platformId in prev)) return prev
+            return Object.fromEntries(Object.entries(prev).filter(([k]) => k !== platformId))
+          })
+        })
+      return
+    }
     setInstalledPlatformIds((prev) => {
       if (prev.includes(platformId)) return prev
       const next = [...prev, platformId]
@@ -263,7 +299,7 @@ export function usePlatformIntegrationsState({
       applyHostSnapshot(snap)
       const known = new Set(snap.platforms.map(p => p.platformId))
       for (const id of installedPlatformIds) {
-        if (known.has(id)) continue
+        if (known.has(id) || isCommunityApp(id)) continue
         const nextSnap = await hostIntegrations.syncPlatformState({
           platformId: id,
           installed: true,
@@ -327,6 +363,8 @@ export function usePlatformIntegrationsState({
     refreshCommunityVersions,
     communityVersions,
     communityMcpStatuses,
+    installingPlatformIds,
+    communityInstallProgress,
     handleLaunchPlatform,
   }
 }
@@ -335,6 +373,8 @@ export function usePlatformIntegrationsState({
 export function PlatformCard({
   item,
   isInstalled,
+  isInstalling = false,
+  installProgress,
   isEnabled,
   menuOpen,
   t,
@@ -347,6 +387,8 @@ export function PlatformCard({
 }: {
   readonly item: PlatformCatalogItem
   readonly isInstalled: boolean
+  readonly isInstalling?: boolean | undefined
+  readonly installProgress?: CommunityInstallProgress | undefined
   readonly isEnabled: boolean
   readonly menuOpen: boolean
   readonly t: Translate
@@ -453,6 +495,11 @@ export function PlatformCard({
               onChange={onToggleEnabled}
             />
           </>
+        ) : isInstalling ? (
+          <span className={css.platformInstallingBadge} data-platform-installing={item.id}>
+            <StateDot state="ongoing" size={12} />
+            <span>{installProgress ? `${installProgress.percent}%` : '…'}</span>
+          </span>
         ) : (
           <button
             type="button"
@@ -518,6 +565,8 @@ export function PlatformCatalogSections({
       key={item.id}
       item={item}
       isInstalled={platforms.installedPlatformIds.includes(item.id)}
+      isInstalling={platforms.installingPlatformIds.includes(item.id)}
+      installProgress={platforms.communityInstallProgress[item.id]}
       isEnabled={!platforms.disabledPlatformIds.includes(item.id)}
       menuOpen={platforms.openMenuId === item.id}
       t={t}
@@ -640,6 +689,8 @@ export function ConnectedPlatformDetail({
       mcpStatus={platforms.communityMcpStatuses[platform.id]}
       isEnabled={!platforms.disabledPlatformIds.includes(platform.id)}
       isInstalled={platforms.installedPlatformIds.includes(platform.id)}
+      isInstalling={platforms.installingPlatformIds.includes(platform.id)}
+      installProgress={platforms.communityInstallProgress[platform.id]}
       t={t}
       onBack={onBack}
       onToggleEnabled={(enabled) => {

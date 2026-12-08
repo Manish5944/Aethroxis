@@ -19,6 +19,7 @@ export interface PlatformIntegrationsRemoteApi {
   readonly toggleCustomMcp: (id: string, enabled: boolean) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
   readonly deleteCustomMcp: (id: string) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
   readonly refreshCommunityVersions?: (force?: boolean) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
+  readonly installCommunityPlatform?: (platformId: string) => Promise<RemoteResult<PlatformIntegrationsSnapshot>>
 }
 
 /** Injected UI face allowing PluginManagerPage to persist Host platform state and custom MCPs. */
@@ -37,6 +38,8 @@ export interface PlatformIntegrationsFace {
   readonly deleteCustomMcp: (id: string) => Promise<PlatformIntegrationsSnapshot>
   /** Check latest GitHub release versions for allowlisted Community apps. */
   readonly refreshCommunityVersions?: ((force?: boolean) => Promise<PlatformIntegrationsSnapshot>) | undefined
+  /** Download, verify, extract, and connect an allowlisted Community runtime on the Host. */
+  readonly installCommunityPlatform?: ((platformId: string) => Promise<PlatformIntegrationsSnapshot>) | undefined
 }
 
 function unwrapRemote<T>(result: RemoteResult<T>): T {
@@ -56,6 +59,7 @@ export function createPlatformIntegrationsFace(
 ): PlatformIntegrationsFace | undefined {
   if (remote === undefined || typeof remote.getState !== 'function') return undefined
   const refreshRemoteVersions = remote.refreshCommunityVersions
+  const installRemote = remote.installCommunityPlatform
   return {
     getState: async () => unwrapRemote(await remote.getState()),
     syncPlatformState: async input => unwrapRemote(await remote.syncPlatformState(input)),
@@ -65,6 +69,9 @@ export function createPlatformIntegrationsFace(
     deleteCustomMcp: async id => unwrapRemote(await remote.deleteCustomMcp(id)),
     ...(typeof refreshRemoteVersions === 'function'
       ? { refreshCommunityVersions: async force => unwrapRemote(await refreshRemoteVersions(force)) }
+      : {}),
+    ...(typeof installRemote === 'function'
+      ? { installCommunityPlatform: async platformId => unwrapRemote(await installRemote(platformId)) }
       : {}),
   }
 }

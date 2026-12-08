@@ -502,6 +502,8 @@ describe('Plugins page collapsible Tools section', () => {
 
     const vectorCard = document.querySelector('[data-platform-card="artcraft-vectorcraft"]')
     expect(vectorCard).toBeTruthy()
+    expect(vectorCard?.querySelector('button[aria-label="Connect VectorCraft"]')).toBeTruthy()
+    expect(vectorCard?.querySelector('[role="switch"]')).toBeNull()
     if (vectorCard) {
       fireEvent.click(vectorCard)
     }
@@ -509,5 +511,112 @@ describe('Plugins page collapsible Tools section', () => {
     expect(screen.getByText('vectorcraft')).toBeTruthy()
     expect(document.querySelector('[data-community-commands]')).toBeTruthy()
     expect(document.querySelector('[data-community-information]')).toBeTruthy()
+  })
+
+  it('never leaves Community VectorCraft pre-installed from stale localStorage and installs via Host installCommunityPlatform', async () => {
+    localStorage.setItem('dsh_installed_platform_ids', JSON.stringify(['artcraft-vectorcraft']))
+    let resolveInstall: ((snap: import('../src/shared/platform-integrations-types.ts').PlatformIntegrationsSnapshot) => void) | undefined
+    const installPromise = new Promise<import('../src/shared/platform-integrations-types.ts').PlatformIntegrationsSnapshot>((resolve) => {
+      resolveInstall = resolve
+    })
+    const installCommunityPlatform = vi.fn(() => installPromise)
+    const syncPlatformState = vi.fn()
+    const hostFace: import('../src/client/platform-integrations-bridge.ts').PlatformIntegrationsFace = {
+      getState: vi.fn(async () => ({
+        platforms: [],
+        customMcps: [],
+        communityInstallProgress: {
+          'artcraft-vectorcraft': { platformId: 'artcraft-vectorcraft', phase: 'downloading' as const, percent: 45 },
+        },
+      })),
+      syncPlatformState,
+      removePlatform: vi.fn(),
+      saveCustomMcp: vi.fn(),
+      toggleCustomMcp: vi.fn(),
+      deleteCustomMcp: vi.fn(),
+      refreshCommunityVersions: vi.fn(async () => ({ platforms: [], customMcps: [] })),
+      installCommunityPlatform,
+    }
+
+    const nav = createNavigationStore().create()
+    const pluginManagerState: PluginManagerState = {
+      status: 'ready',
+      refreshStatus: 'idle',
+      packages: [],
+      busy: [],
+      notice: null,
+      install: IDLE_INSTALL,
+      confirm: null,
+      highlight: null,
+    }
+    const ledger: ConfigLedger = { items: [], bundles: new Set(), rows: new Set() }
+    const configSnapshot: ConfigurationsSnapshot = { status: 'ready', error: null, view: { writable: true, hasDocument: true, namespaces: [] } }
+    const standard: Pick<GlobalStandardProps, 'useResource' | 'usePanelInfo' | 'useSessionStatus' | 'useSessionRetainInfo' | 'useSessions' | 'useWorkspaces'> = {
+      useResource: unusedStandardHook,
+      usePanelInfo: unusedStandardHook,
+      useSessionStatus: unusedStandardHook,
+      useSessionRetainInfo: unusedStandardHook,
+      useSessions: unusedStandardHook,
+      useWorkspaces: unusedStandardHook,
+    }
+
+    render(
+      <PluginManagerPage
+        t={t}
+        resolveText={text => typeof text === 'string' ? text : (text.en ?? text.zh ?? '')}
+        ensure={vi.fn()}
+        refresh={vi.fn()}
+        dismissNotice={vi.fn()}
+        setEnabled={vi.fn()}
+        setRowEnabled={vi.fn()}
+        uninstall={vi.fn()}
+        update={vi.fn()}
+        openInstall={vi.fn()}
+        closeInstall={vi.fn()}
+        editInstallSpec={vi.fn()}
+        runInstall={vi.fn()}
+        cancelInstall={vi.fn()}
+        reconcileInstall={vi.fn()}
+        toggleInstallDetails={vi.fn()}
+        enableInstalled={vi.fn()}
+        approveBuildsAndRetry={vi.fn()}
+        installFrom={vi.fn()}
+        installLocalDirectory={vi.fn()}
+        toggleRegistryOptions={vi.fn()}
+        chooseRegistry={vi.fn()}
+        changeRegistry={vi.fn()}
+        useGithubMirror={vi.fn()}
+        clearHighlight={vi.fn()}
+        confirm={vi.fn()}
+        cancelConfirm={vi.fn()}
+        configForm={unusedStandardHook}
+        renderSlot={() => null}
+        usePluginManager={bindSnapshotSelector(makeStore(pluginManagerState))}
+        useConfigLedger={bindSnapshotSelector(makeStore(ledger))}
+        useConfigurations={bindSnapshotSelector(makeStore(configSnapshot))}
+        usePluginTabs={bindSnapshotSelector(makeStore([] as readonly PluginTab[]))}
+        useStore={bindSnapshotSelector(nav)}
+        actions={nav.actions}
+        startSession={vi.fn()}
+        platformIntegrations={hostFace}
+        {...standard}
+        {...allowAllAccess}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
+    expect(syncPlatformState).not.toHaveBeenCalled()
+    const connectBtn = screen.getByRole('button', { name: 'Connect VectorCraft' })
+    fireEvent.click(connectBtn)
+
+    expect(installCommunityPlatform).toHaveBeenCalledWith('artcraft-vectorcraft')
+    expect(document.querySelector('[data-platform-installing="artcraft-vectorcraft"]')).toBeTruthy()
+    expect(screen.queryByRole('switch', { name: 'VectorCraft' })).toBeNull()
+
+    resolveInstall?.({
+      platforms: [{ platformId: 'artcraft-vectorcraft', installed: true, enabled: true }],
+      customMcps: [],
+    })
+    expect(await screen.findByRole('switch', { name: 'VectorCraft' })).toBeTruthy()
   })
 })

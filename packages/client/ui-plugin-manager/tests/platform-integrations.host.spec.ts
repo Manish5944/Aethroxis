@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
@@ -196,5 +198,69 @@ describe('PlatformIntegrationsService Host bridge', () => {
 
     await service.removePlatform('artcraft-vectorcraft')
     expect(registered.has('mcp__vectorcraft__new_document')).toBe(false)
+  })
+
+  it('downloads, SHA-256 verifies, extracts VectorCraft runtime via installCommunityPlatform, and cleans up on uninstall', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'aethroxis-home-'))
+    const origProfile = process.env.USERPROFILE
+    const origHome = process.env.HOME
+    process.env.USERPROFILE = tmpRoot
+    process.env.HOME = tmpRoot
+    onTestFinished(async () => {
+      process.env.USERPROFILE = origProfile
+      process.env.HOME = origHome
+      await fs.rm(tmpRoot, { recursive: true, force: true })
+    })
+
+    // Create a minimal valid zip archive using built-in Windows/POSIX bsdtar.
+    const srcDir = path.join(tmpRoot, 'pkg')
+    const zipPath = path.join(tmpRoot, 'vectorcraft-web-0.25.3.zip')
+    await fs.mkdir(srcDir, { recursive: true })
+    await fs.writeFile(path.join(srcDir, 'index.html'), '<html><body>VectorCraft</body></html>', 'utf8')
+    execFileSync('tar', ['-a', '-cf', zipPath, '-C', srcDir, 'index.html'])
+    const zipBytes = await fs.readFile(zipPath)
+    const zipHash = createHash('sha256').update(zipBytes).digest('hex')
+
+    const assetUrl = 'https://github.com/storytold/vectorcraft/releases/download/v0.25.3/vectorcraft-web-0.25.3.zip'
+    const shaUrl = 'https://github.com/storytold/vectorcraft/releases/download/v0.25.3/SHA256SUMS.txt'
+
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
+      const url = String(input)
+      if (url === 'https://api.github.com/repos/storytold/vectorcraft/releases/latest') {
+        return new Response(JSON.stringify({
+          tag_name: 'v0.25.3',
+          html_url: 'https://github.com/storytold/vectorcraft/releases/tag/v0.25.3',
+          assets: [
+            { name: 'vectorcraft-web-0.25.3.zip', browser_download_url: assetUrl, size: zipBytes.byteLength },
+            { name: 'SHA256SUMS.txt', browser_download_url: shaUrl, size: 120 },
+          ],
+        }), { status: 200 })
+      }
+      if (url === shaUrl) {
+        return new Response(`${zipHash}  vectorcraft-web-0.25.3.zip\n`, { status: 200 })
+      }
+      if (url === assetUrl) {
+        return new Response(new Uint8Array(zipBytes), {
+          status: 200,
+          headers: { 'content-length': String(zipBytes.byteLength) },
+        })
+      }
+      return new Response('{}', { status: 404 })
+    }))
+
+    const { service } = await mountHostIntegrations()
+    const snap = await service.installCommunityPlatform('artcraft-vectorcraft')
+    expect(snap.platforms).toEqual([
+      { platformId: 'artcraft-vectorcraft', installed: true, enabled: true },
+    ])
+
+    const runtimeDir = path.join(tmpRoot, '.aethroxis', 'runtimes', 'artcraft-vectorcraft')
+    const manifestRaw = await fs.readFile(path.join(runtimeDir, 'manifest.json'), 'utf8')
+    expect(manifestRaw).toContain('"0.25.3"')
+    const extractedHtml = await fs.readFile(path.join(runtimeDir, '0.25.3', 'index.html'), 'utf8')
+    expect(extractedHtml).toContain('VectorCraft')
+
+    await service.removePlatform('artcraft-vectorcraft')
+    await expect(fs.access(runtimeDir)).rejects.toThrow()
   })
 })

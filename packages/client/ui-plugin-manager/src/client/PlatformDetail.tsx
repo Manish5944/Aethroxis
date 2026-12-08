@@ -12,6 +12,7 @@ import {
   IconNewChatOutlineRegular,
   IconPlusOutlineMedium,
   IconSettingsOutlineRegular,
+  StateDot,
   Tag,
 } from '@aethroxis/client-ui-primitives'
 import {
@@ -20,6 +21,7 @@ import {
 } from '../shared/community-apps-catalog.ts'
 import type {
   CommunityAppVersionInfo,
+  CommunityInstallProgress,
   McpLiveStatus,
 } from '../shared/platform-integrations-types.ts'
 import {
@@ -43,6 +45,10 @@ export interface PlatformDetailProps {
   readonly isEnabled: boolean
   /** Whether the platform is currently added to the Installed list. */
   readonly isInstalled?: boolean | undefined
+  /** Whether this Community runtime is actively downloading/installing. */
+  readonly isInstalling?: boolean | undefined
+  /** Live runtime installation progress from the Host. */
+  readonly installProgress?: CommunityInstallProgress | undefined
   /** Localization dictionary translate function. */
   readonly t: Translate
   /** Callback to return to the parent directory or settings view. */
@@ -112,6 +118,8 @@ export function PlatformDetail({
   mcpStatus,
   isEnabled,
   isInstalled = true,
+  isInstalling = false,
+  installProgress,
   t,
   onBack,
   onSettings,
@@ -245,10 +253,21 @@ export function PlatformDetail({
               <button
                 type="button"
                 className={css.tryNowPillButton}
+                disabled={isInstalling}
                 onClick={() => { onInstall?.() }}
               >
-                <IconPlusOutlineMedium size={15} />
-                <span>{t('platformInstallPluginAction')}</span>
+                {isInstalling ? <StateDot state="ongoing" size={13} /> : <IconPlusOutlineMedium size={15} />}
+                <span>
+                  {isInstalling
+                    ? (installProgress?.phase === 'verifying'
+                      ? t('platformInstallVerifying')
+                      : (installProgress?.phase === 'extracting'
+                        ? t('platformInstallExtracting')
+                        : (installProgress?.phase === 'downloading'
+                          ? t('platformInstallingAction', { percent: installProgress.percent })
+                          : t('platformInstallResolving'))))
+                    : t('platformInstallPluginAction')}
+                </span>
               </button>
             )}
           </div>

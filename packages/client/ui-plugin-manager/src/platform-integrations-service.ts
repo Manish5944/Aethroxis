@@ -3,9 +3,12 @@
  * and live user-configured custom MCP server supervision via @aethroxis/mcp-client.
  */
 
+import { execFile } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import type { Context, Fiber } from '@aethroxis/cordis'
 import * as mcpClient from '@aethroxis/mcp-client'
 import type { Config as McpClientConfig } from '@aethroxis/mcp-client'
@@ -25,6 +28,7 @@ import {
 } from './vectorcraft-mcp-provider.ts'
 import type {
   CommunityAppVersionInfo,
+  CommunityInstallProgress,
   CustomMcpServerConfig,
   McpLiveStatus,
   PlatformIntegrationsSnapshot,
@@ -44,8 +48,10 @@ const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/
 const REPO_SLUG_PATTERN = /^storytold\/[a-z0-9-]+$/
 const CLI_BASENAME_PATTERN = /^[a-z0-9-]+$/
 const VERSION_CACHE_TTL_MS = 15 * 60 * 1000
-const RELEASE_FETCH_TIMEOUT_MS = 4000
+const RELEASE_FETCH_TIMEOUT_MS = 10_000
+const RUNTIME_DOWNLOAD_TIMEOUT_MS = 180_000
 const RELEASE_FETCH_CONCURRENCY = 4
+const execFileAsync = promisify(execFile)
 
 const storedPlatformSchema = z.object({
   platformId: z.string().min(1),
@@ -135,6 +141,8 @@ export class PlatformIntegrationsService extends TypertRemoteService {
   private readonly mcpForks = new Map<string, { serverName: string; configHash: string; fork: Fiber; status: McpLiveStatus }>()
   private readonly builtinMcpRegistrations = new Map<string, BuiltinMcpRegistration>()
   private readonly communityVersions = new Map<string, CommunityAppVersionInfo>()
+  private readonly communityInstallProgress = new Map<string, CommunityInstallProgress>()
+  private readonly inflightInstalls = new Map<string, Promise<PlatformIntegrationsSnapshot>>()
   private lastVersionRefreshMs = 0
   private inflightVersionRefresh: Promise<void> | undefined
   private readonly lifetime = new AbortController()
@@ -159,6 +167,11 @@ export class PlatformIntegrationsService extends TypertRemoteService {
           this.platformsTable = platformsTable
           this.mcpsTable = mcpsTable
           for (const [k, v] of platformsTable.entries()) {
+            const communitySpec = COMMUNITY_APP_BY_ID.get(v.platformId)
+            if (communitySpec !== undefined && !hasInstalledCommunityRuntime(communitySpec)) {
+              void platformsTable.delete(k)
+              continue
+            }
             this.records.set(k, {
               platformId: v.platformId,
               installed: v.installed,
@@ -224,6 +237,9 @@ export class PlatformIntegrationsService extends TypertRemoteService {
     if (!next.installed) {
       this.records.delete(input.platformId)
       await this.platformsTable?.delete(input.platformId)
+      if (COMMUNITY_APP_BY_ID.has(input.platformId)) {
+        await removeCommunityRuntimeDir(input.platformId)
+      }
     } else {
       this.records.set(input.platformId, next)
       await this.platformsTable?.put(input.platformId, next)
@@ -247,9 +263,35 @@ export class PlatformIntegrationsService extends TypertRemoteService {
     this.records.delete(id)
     await this.platformsTable?.delete(id)
     if (COMMUNITY_APP_BY_ID.has(id)) {
+      await removeCommunityRuntimeDir(id)
       this.syncMcpConnections()
     }
     return this.buildSnapshot()
+  }
+
+  /**
+   * Download, verify against SHA-256, and extract an allowlisted Community runtime from GitHub releases,
+   * then mark it installed and mount its live MCP tools.
+   * @param platformId - Allowlisted Community platform id (e.g. `artcraft-vectorcraft`).
+   * @returns Updated integration snapshot after installation completes.
+   */
+  @Remote
+  async installCommunityPlatform(platformId: string): Promise<PlatformIntegrationsSnapshot> {
+    await this.loadReady
+    const { id } = parseWire('platformIntegrations.installCommunityPlatform', idInputSchema, { id: platformId })
+    const app = COMMUNITY_APP_BY_ID.get(id)
+    if (!app || !REPO_SLUG_PATTERN.test(app.repo)) {
+      throw new RemoteError('gateway/bad-request', `unknown community platform: ${id}`, {})
+    }
+    const existingInstall = this.inflightInstalls.get(id)
+    if (existingInstall) return existingInstall
+
+    const task = this.performCommunityInstall(app).finally(() => {
+      this.inflightInstalls.delete(id)
+      this.communityInstallProgress.delete(id)
+    })
+    this.inflightInstalls.set(id, task)
+    return task
   }
 
   /**
@@ -384,7 +426,101 @@ export class PlatformIntegrationsService extends TypertRemoteService {
       }
     }
 
-    return { platforms, customMcps, communityVersions, communityMcpStatuses }
+    const communityInstallProgress: Record<string, CommunityInstallProgress> = {}
+    for (const [id, progress] of this.communityInstallProgress.entries()) {
+      communityInstallProgress[id] = progress
+    }
+
+    return { platforms, customMcps, communityVersions, communityMcpStatuses, communityInstallProgress }
+  }
+
+  private async performCommunityInstall(app: CommunityAppSpec): Promise<PlatformIntegrationsSnapshot> {
+    this.communityInstallProgress.set(app.id, {
+      platformId: app.id,
+      phase: 'resolving',
+      percent: 5,
+    })
+
+    const existingBinary = resolveAllowlistedCommunityBinary(app)
+    const runtimeRoot = communityRuntimeBaseDir(app.id)
+
+    if (existingBinary === null && !hasManagedRuntimeManifest(app.id)) {
+      const release = await fetchLatestCommunityReleaseAssets(app, this.lifetime.signal)
+      const asset = selectCommunityArchiveAsset(app, release.assets)
+      if (!asset) {
+        throw new RemoteError('gateway/internal', `No downloadable runtime archive found in ${app.repo}`, {})
+      }
+      const checksumUrl = release.assets.find(a => a.name === 'SHA256SUMS.txt')?.browserDownloadUrl
+      const expectedSha256 = checksumUrl ? await fetchAssetChecksum(app, checksumUrl, asset.name, this.lifetime.signal) : null
+
+      await fs.promises.mkdir(runtimeRoot, { recursive: true })
+      const tempZip = path.join(runtimeRoot, `${asset.name}.part`)
+      try {
+        await downloadVerifiedArchive({
+          app,
+          url: asset.browserDownloadUrl,
+          destFile: tempZip,
+          signal: this.lifetime.signal,
+          onProgress: (percent) => {
+            this.communityInstallProgress.set(app.id, {
+              platformId: app.id,
+              phase: 'downloading',
+              percent: Math.min(90, Math.max(8, percent)),
+            })
+          },
+        })
+
+        this.communityInstallProgress.set(app.id, {
+          platformId: app.id,
+          phase: 'verifying',
+          percent: 93,
+        })
+        if (expectedSha256 !== null) {
+          const actual = await sha256File(tempZip)
+          if (actual.toLowerCase() !== expectedSha256.toLowerCase()) {
+            throw new RemoteError('gateway/internal', `SHA-256 verification failed for ${asset.name}`, {})
+          }
+        }
+
+        this.communityInstallProgress.set(app.id, {
+          platformId: app.id,
+          phase: 'extracting',
+          percent: 97,
+        })
+        const versionDir = path.join(runtimeRoot, release.version)
+        await fs.promises.rm(versionDir, { recursive: true, force: true })
+        await fs.promises.mkdir(versionDir, { recursive: true })
+        await extractZipArchive(tempZip, versionDir)
+
+        const manifestPath = path.join(runtimeRoot, 'manifest.json')
+        await fs.promises.writeFile(manifestPath, `${JSON.stringify({
+          platformId: app.id,
+          version: release.version,
+          assetName: asset.name,
+          runtimeDir: versionDir,
+          installedAt: new Date().toISOString(),
+        }, null, 2)}\n`, 'utf8')
+
+        this.communityVersions.set(app.id, {
+          version: release.version,
+          releaseUrl: release.releaseUrl,
+          checkedAt: new Date().toISOString(),
+          source: 'github',
+        })
+      } finally {
+        await fs.promises.rm(tempZip, { force: true }).catch(() => undefined)
+      }
+    }
+
+    const next: StoredPlatformRecord = {
+      platformId: app.id,
+      installed: true,
+      enabled: true,
+    }
+    this.records.set(app.id, next)
+    await this.platformsTable?.put(app.id, next)
+    this.syncMcpConnections()
+    return this.buildSnapshot()
   }
 
   private async fetchAllCommunityReleases(): Promise<void> {
@@ -616,6 +752,231 @@ async function fetchCommunityReleaseVersion(
   } catch {
     // Offline environments, rate limits, and abort signals retain baseline versions safely.
     return null
+  }
+}
+
+function communityRuntimeBaseDir(appId: string): string {
+  return path.join(os.homedir(), '.aethroxis', 'runtimes', appId)
+}
+
+function hasManagedRuntimeManifest(appId: string): boolean {
+  try {
+    fs.accessSync(path.join(communityRuntimeBaseDir(appId), 'manifest.json'), fs.constants.F_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+function hasInstalledCommunityRuntime(app: CommunityAppSpec): boolean {
+  return hasManagedRuntimeManifest(app.id) || resolveAllowlistedCommunityBinary(app) !== null
+}
+
+async function removeCommunityRuntimeDir(appId: string): Promise<void> {
+  if (!COMMUNITY_APP_BY_ID.has(appId)) return
+  try {
+    await fs.promises.rm(communityRuntimeBaseDir(appId), { recursive: true, force: true })
+  } catch {
+    // Ignore runtime cleanup errors when unlinking an absent directory.
+  }
+}
+
+interface ReleaseAssetInfo {
+  readonly name: string
+  readonly browserDownloadUrl: string
+  readonly size: number
+}
+
+interface CommunityReleaseBundle {
+  readonly version: string
+  readonly releaseUrl: string
+  readonly assets: readonly ReleaseAssetInfo[]
+}
+
+function isAllowedGithubDownloadUrl(app: CommunityAppSpec, url: string): boolean {
+  return url.startsWith(`https://github.com/${app.repo}/releases/download/`)
+}
+
+async function fetchLatestCommunityReleaseAssets(
+  app: CommunityAppSpec,
+  lifetimeSignal: AbortSignal,
+): Promise<CommunityReleaseBundle> {
+  if (typeof globalThis.fetch !== 'function') {
+    throw new RemoteError('gateway/internal', 'Network fetch is unavailable for installation', {})
+  }
+  const endpoint = `https://api.github.com/repos/${app.repo}/releases/latest`
+  const controller = new AbortController()
+  const timeout = setTimeout(() => { controller.abort() }, RELEASE_FETCH_TIMEOUT_MS)
+  const onAbort = (): void => { controller.abort() }
+  lifetimeSignal.addEventListener('abort', onAbort, { once: true })
+  try {
+    const response = await globalThis.fetch(endpoint, {
+      headers: {
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'Aethroxis-Plugin-Manager',
+      },
+      signal: controller.signal,
+    })
+    if (!response.ok) {
+      throw new RemoteError('gateway/internal', `GitHub release query failed with HTTP ${response.status}`, {})
+    }
+    const json: unknown = await response.json()
+    if (typeof json !== 'object' || json === null) {
+      throw new RemoteError('gateway/internal', 'Invalid GitHub release metadata response', {})
+    }
+    const rawTag = 'tag_name' in json && typeof json.tag_name === 'string' ? json.tag_name : ''
+    const version = parseValidSemverTag(rawTag)
+    if (version === null) {
+      throw new RemoteError('gateway/internal', 'Release metadata is missing a valid semantic version tag', {})
+    }
+    const expectedPrefix = `https://github.com/${app.repo}/`
+    const rawHtml = 'html_url' in json && typeof json.html_url === 'string' ? json.html_url : ''
+    const releaseUrl = rawHtml.startsWith(expectedPrefix) ? rawHtml : `${expectedPrefix}releases`
+    const rawAssets = 'assets' in json && Array.isArray(json.assets) ? (json.assets as readonly unknown[]) : []
+    const assets: ReleaseAssetInfo[] = []
+    for (const item of rawAssets) {
+      if (typeof item !== 'object' || item === null) continue
+      const obj = item as Record<string, unknown>
+      if (
+        typeof obj.name === 'string'
+        && typeof obj.browser_download_url === 'string'
+        && isAllowedGithubDownloadUrl(app, obj.browser_download_url)
+      ) {
+        assets.push({
+          name: obj.name,
+          browserDownloadUrl: obj.browser_download_url,
+          size: typeof obj.size === 'number' ? obj.size : 0,
+        })
+      }
+    }
+    return { version, releaseUrl, assets }
+  } finally {
+    clearTimeout(timeout)
+    lifetimeSignal.removeEventListener('abort', onAbort)
+  }
+}
+
+function selectCommunityArchiveAsset(
+  app: CommunityAppSpec,
+  assets: readonly ReleaseAssetInfo[],
+): ReleaseAssetInfo | undefined {
+  const webZip = assets.find(a => a.name.startsWith(`${app.serverName}-web-`) && a.name.endsWith('.zip'))
+  if (webZip) return webZip
+  return assets.find(a => a.name.endsWith('.zip'))
+}
+
+async function fetchAssetChecksum(
+  app: CommunityAppSpec,
+  checksumUrl: string,
+  targetAssetName: string,
+  lifetimeSignal: AbortSignal,
+): Promise<string | null> {
+  if (!isAllowedGithubDownloadUrl(app, checksumUrl) || typeof globalThis.fetch !== 'function') return null
+  try {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => { controller.abort() }, RELEASE_FETCH_TIMEOUT_MS)
+    const onAbort = (): void => { controller.abort() }
+    lifetimeSignal.addEventListener('abort', onAbort, { once: true })
+    try {
+      const response = await globalThis.fetch(checksumUrl, {
+        headers: { 'User-Agent': 'Aethroxis-Plugin-Manager' },
+        signal: controller.signal,
+      })
+      if (!response.ok) return null
+      const body = await response.text()
+      for (const line of body.split(/\r?\n/)) {
+        const match = /^([A-Fa-f0-9]{64})\s+\*?(.+)$/.exec(line.trim())
+        if (match && match[2]?.trim() === targetAssetName && match[1] !== undefined) {
+          return match[1]
+        }
+      }
+      return null
+    } finally {
+      clearTimeout(timeout)
+      lifetimeSignal.removeEventListener('abort', onAbort)
+    }
+  } catch {
+    return null
+  }
+}
+
+async function downloadVerifiedArchive({
+  app,
+  url,
+  destFile,
+  signal,
+  onProgress,
+}: {
+  readonly app: CommunityAppSpec
+  readonly url: string
+  readonly destFile: string
+  readonly signal: AbortSignal
+  readonly onProgress: (percent: number) => void
+}): Promise<void> {
+  if (!isAllowedGithubDownloadUrl(app, url)) {
+    throw new RemoteError('gateway/internal', 'Rejected untrusted download URL', {})
+  }
+  const controller = new AbortController()
+  const timeout = setTimeout(() => { controller.abort() }, RUNTIME_DOWNLOAD_TIMEOUT_MS)
+  const onAbort = (): void => { controller.abort() }
+  signal.addEventListener('abort', onAbort, { once: true })
+  try {
+    const response = await globalThis.fetch(url, {
+      headers: { 'User-Agent': 'Aethroxis-Plugin-Manager' },
+      signal: controller.signal,
+    })
+    if (!response.ok) {
+      throw new RemoteError('gateway/internal', `Download failed with HTTP ${response.status}`, {})
+    }
+    const contentLengthHeader = response.headers.get('content-length')
+    const totalBytes = contentLengthHeader !== null ? Number(contentLengthHeader) : 0
+    const reader = response.body?.getReader()
+    if (!reader) {
+      const buf = Buffer.from(await response.arrayBuffer())
+      await fs.promises.writeFile(destFile, buf)
+      onProgress(90)
+      return
+    }
+    const handle = await fs.promises.open(destFile, 'w')
+    let received = 0
+    let lastReportedPercent = 5
+    try {
+      while (true) {
+        const chunk = await reader.read()
+        if (chunk.done) break
+        await handle.write(chunk.value, 0, chunk.value.byteLength, received)
+        received += chunk.value.byteLength
+        if (totalBytes > 0) {
+          const pct = Math.min(90, Math.round((received / totalBytes) * 85) + 5)
+          if (pct !== lastReportedPercent) {
+            lastReportedPercent = pct
+            onProgress(pct)
+          }
+        }
+      }
+    } finally {
+      await handle.close()
+    }
+  } finally {
+    clearTimeout(timeout)
+    signal.removeEventListener('abort', onAbort)
+  }
+}
+
+async function sha256File(filePath: string): Promise<string> {
+  const data = await fs.promises.readFile(filePath)
+  return createHash('sha256').update(data).digest('hex')
+}
+
+async function extractZipArchive(zipPath: string, destDir: string): Promise<void> {
+  try {
+    await execFileAsync('tar', ['-xf', zipPath, '-C', destDir], { timeout: 60_000 })
+  } catch (tarError: unknown) {
+    if (process.platform !== 'win32') {
+      await execFileAsync('unzip', ['-o', '-q', zipPath, '-d', destDir], { timeout: 60_000 })
+      return
+    }
+    throw tarError
   }
 }
 

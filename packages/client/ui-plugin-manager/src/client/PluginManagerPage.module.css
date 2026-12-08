@@ -2635,6 +2635,16 @@ label.registryOption {
   height: 18px;
 }
 
+.platformInstallingBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--dsw-alias-label-secondary, #52525b);
+  padding: 0 8px;
+}
+
 .platformCardRight {
   position: relative;
   display: flex;
