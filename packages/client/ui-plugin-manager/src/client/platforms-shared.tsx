@@ -244,9 +244,16 @@ export function usePlatformIntegrationsState({
       uninstallPlatform(platformId)
       return
     }
-    if (isCommunityApp(platformId) && hostIntegrations?.installCommunityPlatform) {
-      if (installingPlatformIds.includes(platformId)) return
+    if (isCommunityApp(platformId)) {
       const communitySpec = findCommunityApp(platformId)
+      if (!hostIntegrations?.installCommunityPlatform) {
+        onToast(t('platformInstallFailed', {
+          name: communitySpec?.name ?? platformId,
+          reason: 'Host installer service is unavailable',
+        }))
+        return
+      }
+      if (installingPlatformIds.includes(platformId)) return
       setInstallingPlatformIds(prev => prev.includes(platformId) ? prev : [...prev, platformId])
       const pollTimer = setInterval(() => {
         void hostIntegrations.getState().then(applyHostSnapshot).catch(() => undefined)

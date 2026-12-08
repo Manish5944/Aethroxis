@@ -30,7 +30,7 @@ import { tabLedgerSource } from './tab-ledger.ts'
 import { PluginManagerController } from './manager-store.ts'
 import { en, zh, type PluginManagerLocaleKey } from './locales.ts'
 import { createNavigationStore } from './navigation-store.ts'
-import { createPlatformIntegrationsFace, type PlatformIntegrationsFace } from './platform-integrations-bridge.ts'
+import { createPlatformIntegrationsFace, type PlatformIntegrationsFace, type PlatformIntegrationsRemoteApi } from './platform-integrations-bridge.ts'
 import type {} from './slot-contract.ts'
 
 declare module '@aethroxis/cordis' {
@@ -115,13 +115,40 @@ export function apply(ctx: ClientContext): void {
   // page declares here, so the page never names a configurable plugin.
   const configLedger = configLedgerSource(ctx)
   const face = controller.inject(configLedger, tabLedgerSource(ctx), text => ctx.locale.resolveText(text))
-  let platformIntegrationsFace: PlatformIntegrationsFace | undefined
+  const integrationListeners = new Set<() => void>()
+  const notifyIntegrationListeners = (): void => {
+    for (const listener of integrationListeners) listener()
+  }
+  const remoteHolder = ctx.remote as { readonly platformIntegrations?: PlatformIntegrationsRemoteApi } | undefined
+  let platformIntegrationsFace: PlatformIntegrationsFace | undefined = createPlatformIntegrationsFace(
+    remoteHolder?.platformIntegrations,
+  )
   ctx.inject(['remote.platformIntegrations'], (scopedCtx) => {
     platformIntegrationsFace = createPlatformIntegrationsFace(scopedCtx.remote.platformIntegrations)
+    notifyIntegrationListeners()
     return () => {
       platformIntegrationsFace = undefined
+      notifyIntegrationListeners()
     }
   })
+  const subscribePlatformIntegrations = (listener: () => void): (() => void) => {
+    integrationListeners.add(listener)
+    return () => {
+      integrationListeners.delete(listener)
+    }
+  }
+  const withLiveIntegrations = <P extends { platformIntegrations?: PlatformIntegrationsFace | undefined }>(
+    Component: (props: P) => ReactNode,
+  ): ((props: P) => ReactNode) => function LivePlatformIntegrationsWrapper(props: P): ReactNode {
+    const liveFace = useSyncExternalStore(
+      subscribePlatformIntegrations,
+      () => platformIntegrationsFace,
+      () => platformIntegrationsFace,
+    )
+    return h(Component, { ...props, platformIntegrations: props.platformIntegrations ?? liveFace })
+  }
+  const LivePluginManagerPage = withLiveIntegrations(PluginManagerPage)
+  const LivePluginManagerSection = withLiveIntegrations(PluginManagerSection)
   ctx.slots.inject('shell.overlay', () => ctx.slots.register({
     name: 'shell.overlay', id: 'plugin-manager.refresh-toast', locale: NS,
     inject: (): PluginRefreshToastFace => ({
@@ -164,7 +191,7 @@ export function apply(ctx: ClientContext): void {
         'plugins.detail.badge': { kind: 'list', scope: 'root' },
         'plugins.detail.section': { kind: 'list', scope: 'root' },
       },
-    }, PluginManagerPage)
+    }, LivePluginManagerPage)
     yield ctx.layout.panelInfo.subscribe(() => {
       if (ctx.layout.panelInfo.getSnapshot().activePanelId !== PANEL_ID) instance.actions.setView({ kind: 'list' })
     })
@@ -269,6 +296,6 @@ export function apply(ctx: ClientContext): void {
           },
         }),
       }),
-    }, PluginManagerSection)
+    }, LivePluginManagerSection)
   })
 }
