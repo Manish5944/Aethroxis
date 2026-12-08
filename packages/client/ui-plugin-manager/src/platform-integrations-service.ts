@@ -19,6 +19,10 @@ import {
   parseValidSemverTag,
   type CommunityAppSpec,
 } from './shared/community-apps-catalog.ts'
+import {
+  registerBuiltinVectorCraftMcp,
+  type BuiltinMcpRegistration,
+} from './vectorcraft-mcp-provider.ts'
 import type {
   CommunityAppVersionInfo,
   CustomMcpServerConfig,
@@ -129,6 +133,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
   private readonly loadReady: Promise<void>
   private toolsScope: Context | undefined
   private readonly mcpForks = new Map<string, { serverName: string; configHash: string; fork: Fiber; status: McpLiveStatus }>()
+  private readonly builtinMcpRegistrations = new Map<string, BuiltinMcpRegistration>()
   private readonly communityVersions = new Map<string, CommunityAppVersionInfo>()
   private lastVersionRefreshMs = 0
   private inflightVersionRefresh: Promise<void> | undefined
@@ -351,6 +356,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
       communityVersions[app.id] = this.communityVersions.get(app.id) ?? baselineVersionInfo(app)
       const record = this.records.get(app.id)
       const mcpEntry = this.mcpForks.get(`community:${app.id}`)
+      const builtinEntry = this.builtinMcpRegistrations.get(app.id)
       if (mcpEntry) {
         const liveTools = this.listServerTools(app.serverName)
         communityMcpStatuses[app.id] = {
@@ -358,6 +364,15 @@ export class PlatformIntegrationsService extends TypertRemoteService {
           phase: liveTools.length > 0 ? 'connected' : mcpEntry.status.phase,
           toolCount: liveTools.length,
           toolNames: liveTools,
+        }
+      } else if (builtinEntry) {
+        const liveTools = this.listServerTools(app.serverName)
+        const toolNames = liveTools.length > 0 ? liveTools : [...builtinEntry.toolNames]
+        communityMcpStatuses[app.id] = {
+          serverName: app.serverName,
+          phase: toolNames.length > 0 ? 'connected' : 'idle',
+          toolCount: toolNames.length,
+          toolNames,
         }
       } else if (record?.installed === true && record.enabled) {
         communityMcpStatuses[app.id] = {
@@ -398,6 +413,10 @@ export class PlatformIntegrationsService extends TypertRemoteService {
   }
 
   private async clearMcpConnections(): Promise<void> {
+    for (const reg of this.builtinMcpRegistrations.values()) {
+      reg.dispose()
+    }
+    this.builtinMcpRegistrations.clear()
     const entries = [...this.mcpForks.values()]
     this.mcpForks.clear()
     await Promise.allSettled(entries.map(async (entry) => {
@@ -408,6 +427,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
   private syncMcpConnections(): void {
     if (!this.toolsScope) return
     const desired = new Map<string, McpClientConfig>()
+    const desiredBuiltins = new Set<string>()
 
     for (const server of this.customMcps.values()) {
       if (!server.enabled) continue
@@ -418,8 +438,27 @@ export class PlatformIntegrationsService extends TypertRemoteService {
       const record = this.records.get(app.id)
       if (record?.installed !== true || !record.enabled) continue
       const command = resolveAllowlistedCommunityBinary(app)
-      if (command === null) continue
-      desired.set(`community:${app.id}`, toCommunityMcpConfig(app, command))
+      if (command !== null) {
+        desired.set(`community:${app.id}`, toCommunityMcpConfig(app, command))
+      } else if (app.id === 'artcraft-vectorcraft') {
+        desiredBuiltins.add(app.id)
+      }
+    }
+
+    for (const [id, reg] of this.builtinMcpRegistrations.entries()) {
+      if (!desiredBuiltins.has(id)) {
+        reg.dispose()
+        this.builtinMcpRegistrations.delete(id)
+      }
+    }
+
+    for (const id of desiredBuiltins) {
+      if (!this.builtinMcpRegistrations.has(id)) {
+        const reg = registerBuiltinVectorCraftMcp(this.toolsScope)
+        if (reg.toolNames.length > 0) {
+          this.builtinMcpRegistrations.set(id, reg)
+        }
+      }
     }
 
     for (const [key, current] of this.mcpForks.entries()) {
@@ -505,11 +544,14 @@ function toCustomMcpConfig(server: CustomMcpServerConfig): McpClientConfig {
 }
 
 function toCommunityMcpConfig(app: CommunityAppSpec, command: string): McpClientConfig {
+  const args = app.id === 'artcraft-vectorcraft'
+    ? [...app.cliArgs, '--headless', '--when-closed', 'headless']
+    : [...app.cliArgs]
   return {
     transport: 'stdio',
     serverName: app.serverName,
     command,
-    args: [...app.cliArgs],
+    args,
     env: {},
     cwd: '',
     toolCallTimeoutMs: 60_000,

@@ -295,8 +295,8 @@ export function usePlatformIntegrationsState({
     const communityApp: CommunityAppSpec | undefined = findCommunityApp(item.id)
     const draft = communityApp !== undefined
       ? (commandName === 'open'
-        ? `Open ${communityApp.name} using MCP server "${communityApp.serverName}" and help me inspect or edit files in the current workspace.\n\nIf a target file is not specified yet, ask me which file to open or create in ${communityApp.name}.`
-        : `Use ${communityApp.name} (${communityApp.description}) via MCP server "${communityApp.serverName}" to help with my current workspace task.`)
+        ? `Open ${communityApp.name} using the active MCP tools (mcp__${communityApp.serverName}__open, mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_elements, mcp__${communityApp.serverName}__export_svg) and help me inspect or build a vector illustration project in the workspace.\n\nAsk me which .vec/.svg file to open or what artwork to create if not specified yet.`
+        : `Use ${communityApp.name} (${communityApp.description}) with the active MCP tools (mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_elements, mcp__${communityApp.serverName}__inspect_document, mcp__${communityApp.serverName}__export_svg, mcp__${communityApp.serverName}__open) to create and refine a vector project in the workspace.`)
       : createPlatformDraft(item)
     if (typeof startSession === 'function') {
       startSession({ prompt: draft, clearPreviousDraft: true })

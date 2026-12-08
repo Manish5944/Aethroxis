@@ -7,6 +7,7 @@
  */
 
 import type { PlatformCatalogItem } from './platform-integrations-types.ts'
+import { VECTORCRAFT_ICON_URI } from './vectorcraft-icon-data.ts'
 
 /** Command entry exposed by a Community MCP platform on its detail view. */
 export interface CommunityAppCommand {
@@ -44,21 +45,6 @@ export const COMMUNITY_APP_CATEGORIES = [
 /** Strictly validated SemVer pattern matching `v0.25.3` or `0.25.3-rc.1`. */
 const SEMVER_TAG_RE = /^v?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/
 
-/** Encode VectorCraft's rounded-square red dragon-crest vector icon as a static SVG data URI. */
-function buildVectorCraftIconUri(): string {
-  const svg =
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">'
-    + '<defs><linearGradient id="vc_bg" x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">'
-    + '<stop offset="0%" stop-color="#EE4B38"/><stop offset="100%" stop-color="#C8281D"/>'
-    + '</linearGradient></defs>'
-    + '<rect width="40" height="40" rx="10" fill="url(#vc_bg)"/>'
-    + '<path d="M12.5 31c-.8-4.8.7-9.6 4.2-13.2 1.6-1.6 3.5-2.6 5.6-3-1.4 2-1.6 4.2-.6 6.2-2.8-.2-4.8 1-5.8 3.4 2.1-1.1 4.6-.7 6.8.9 1.6-1.8 2.3-4.2 1.9-7-.2-1.8-.9-3.4-2.1-4.8 3.2.8 5.5 2.7 6.8 5.4-1.3-.3-2.6-.1-3.6.5 1.8.8 3.2 2.2 4 4.1-1.9-.6-3.7-.3-5.2.9 1.7.8 3.1 2.1 3.9 3.9-2.9-1-6.1-.8-9.2.6-1.8.8-3.2 1.9-4.1 3.2-.6-.2-2-.5-2.6-1.1z" fill="#FFF7ED"/>'
-    + '<path d="M18.2 12.2l4.1-3.5-.6 4.6 3.4-1.4-2 3.3" stroke="#FDE68A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>'
-    + '<circle cx="19.5" cy="17.2" r="1.25" fill="#991B1B"/>'
-    + '</svg>'
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
-}
-
 /**
  * Curated Community open-source Rust MCP platforms integrated via local stdio MCP.
  */
@@ -66,7 +52,7 @@ export const COMMUNITY_APPS_CATALOG: readonly CommunityAppSpec[] = [
   {
     id: 'artcraft-vectorcraft',
     name: 'VectorCraft',
-    description: 'Open-source vector art tool written in pure Rust with native MCP server tools for programmatic paths, layers, and scenes.',
+    description: 'VectorCraft vector illustration in Aethroxis, with workspace .vec/.svg creation, live MCP tools, and host-mediated exports.',
     category: 'Design, Creative & Media',
     url: 'https://github.com/storytold/vectorcraft',
     serverName: 'vectorcraft',
@@ -76,7 +62,7 @@ export const COMMUNITY_APPS_CATALOG: readonly CommunityAppSpec[] = [
     baselineVersion: '0.25.3',
     developer: 'ArtCraft · Storytold',
     commands: [{ name: 'open', description: 'Open VectorCraft and optionally a workspace file', usage: 'open [file]' }],
-    iconUri: buildVectorCraftIconUri(),
+    iconUri: VECTORCRAFT_ICON_URI,
   },
 ] as const
 

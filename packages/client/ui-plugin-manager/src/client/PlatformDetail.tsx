@@ -160,7 +160,12 @@ export function PlatformDetail({
             <img
               src={platform.iconUri}
               alt=""
-              style={{ width: 36, height: 36, objectFit: 'contain' }}
+              style={{
+                width: 38,
+                height: 38,
+                objectFit: platform.iconUri.startsWith('data:image/png') ? 'cover' : 'contain',
+                borderRadius: 'var(--dsw-radius-sm)',
+              }}
             />
           </span>
           <div className={css.detailActions}>

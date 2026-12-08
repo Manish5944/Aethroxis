@@ -8,8 +8,10 @@
   "files": [
     "src/index.ts",
     "src/platform-integrations-service.ts",
+    "src/vectorcraft-mcp-provider.ts",
     "src/shared/platform-integrations-types.ts",
-    "src/shared/community-apps-catalog.ts"
+    "src/shared/community-apps-catalog.ts",
+    "src/shared/vectorcraft-icon-data.ts"
   ],
   "references": [
     {
