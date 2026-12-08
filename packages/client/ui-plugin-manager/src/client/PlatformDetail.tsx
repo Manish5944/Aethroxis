@@ -7,14 +7,11 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import {
-  Button,
   IconChevronDownOutlineRegular,
   IconLinkOutlineRegular,
   IconNewChatOutlineRegular,
   IconPlusOutlineMedium,
   IconSettingsOutlineRegular,
-  IconTrashOutlineRegular,
-  Switch,
   Tag,
 } from '@aethroxis/client-ui-primitives'
 import {
@@ -84,6 +81,15 @@ function IconCommandPromptTile(): ReactNode {
   )
 }
 
+function IconMinusCircle(): ReactNode {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="6" stroke="currentColor" strokeWidth="1.25" />
+      <path d="M5.5 8h5" stroke="currentColor" strokeWidth="1.25" strokeLinecap="round" />
+    </svg>
+  )
+}
+
 function DetailDotsIcon(): ReactNode {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
@@ -108,7 +114,6 @@ export function PlatformDetail({
   isInstalled = true,
   t,
   onBack,
-  onToggleEnabled,
   onSettings,
   onInstall,
   onUninstall,
@@ -190,7 +195,7 @@ export function PlatformDetail({
                     <span>{t('platformCopyLinkAction')}</span>
                   </button>
 
-                  {isInstalled && onUninstall !== undefined && (
+                  {isInstalled && onUninstall !== undefined ? (
                     <>
                       <div className={css.contextMenuDivider} />
                       <button
@@ -202,50 +207,45 @@ export function PlatformDetail({
                           onUninstall()
                         }}
                       >
-                        <IconTrashOutlineRegular size={16} className={css.contextMenuIcon} />
+                        <IconMinusCircle />
                         <span>{t('platformUninstallAction')}</span>
                       </button>
                     </>
-                  )}
-
-                  {!isInstalled && onInstall !== undefined && (
-                    <>
-                      <div className={css.contextMenuDivider} />
-                      <button
-                        type="button"
-                        className={css.contextMenuItem}
-                        role="menuitem"
-                        onClick={() => {
-                          setOpenMenu(false)
-                          onInstall()
-                        }}
-                      >
-                        <IconPlusOutlineMedium size={16} className={css.contextMenuIcon} />
-                        <span>{t('platformConnectBtn')}</span>
-                      </button>
-                    </>
-                  )}
+                  ) : null}
                 </div>
               )}
             </div>
 
-            <button
-              type="button"
-              className={css.platformSettingsBtn}
-              onClick={onSettings}
-            >
-              <IconSettingsOutlineRegular size={16} />
-              <span>{t('platformSettingsAction')}</span>
-            </button>
+            {isInstalled ? (
+              <>
+                <button
+                  type="button"
+                  className={css.platformSettingsBtn}
+                  onClick={onSettings}
+                >
+                  <IconSettingsOutlineRegular size={16} />
+                  <span>{t('platformSettingsAction')}</span>
+                </button>
 
-            <button
-              type="button"
-              className={css.tryNowPillButton}
-              onClick={() => { onTryNow?.() }}
-            >
-              <IconNewChatOutlineRegular size={15} />
-              <span>{t('platformTryNowAction')}</span>
-            </button>
+                <button
+                  type="button"
+                  className={css.tryNowPillButton}
+                  onClick={() => { onTryNow?.() }}
+                >
+                  <IconNewChatOutlineRegular size={15} />
+                  <span>{t('platformTryNowAction')}</span>
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                className={css.tryNowPillButton}
+                onClick={() => { onInstall?.() }}
+              >
+                <IconPlusOutlineMedium size={15} />
+                <span>{t('platformInstallPluginAction')}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -295,25 +295,6 @@ export function PlatformDetail({
                                 : (!isInstalled ? t('platformNotInstalledBadge') : t('platformDisabledBadge'))))}
                         </span>
                       </div>
-                    </div>
-                    <div className={css.rowEnd}>
-                      {isInstalled && onToggleEnabled !== undefined ? (
-                        <Switch
-                          checked={isEnabled}
-                          label={communityApp.name}
-                          onChange={onToggleEnabled}
-                        />
-                      ) : null}
-                      {!isInstalled && onInstall !== undefined ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          icon={<IconPlusOutlineMedium size={14} />}
-                          onClick={onInstall}
-                        >
-                          {t('platformConnectBtn')}
-                        </Button>
-                      ) : null}
                     </div>
                   </div>
                 </li>
@@ -425,25 +406,6 @@ export function PlatformDetail({
                       </div>
                       <p className={css.rowName}><code>{platform.id}</code></p>
                       <p className={css.rowDesc}>{platform.description}</p>
-                    </div>
-                    <div className={css.rowEnd}>
-                      {isInstalled && onToggleEnabled !== undefined && (
-                        <Switch
-                          checked={isEnabled}
-                          label={platform.name}
-                          onChange={onToggleEnabled}
-                        />
-                      )}
-                      {!isInstalled && onInstall !== undefined && (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          icon={<IconPlusOutlineMedium size={14} />}
-                          onClick={onInstall}
-                        >
-                          {t('platformConnectBtn')}
-                        </Button>
-                      )}
                     </div>
                   </div>
                 </li>

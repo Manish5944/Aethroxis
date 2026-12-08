@@ -55,10 +55,11 @@ describe('PlatformDetail', () => {
     fireEvent.click(screen.getByRole('button', { name: en.platformTryNowAction }))
     expect(onTryNow).toHaveBeenCalledOnce()
 
-    fireEvent.click(screen.getByRole('switch', { name: github.name }))
-    expect(onToggleEnabled).toHaveBeenCalledWith(false)
+    expect(screen.queryByRole('switch')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: en.platformOptionsAria.replace('{name}', github.name) }))
+    expect(screen.getByRole('menuitem', { name: en.platformCopyLinkAction })).toBeTruthy()
+    expect(screen.getByRole('menuitem', { name: en.platformUninstallAction })).toBeTruthy()
     fireEvent.click(screen.getByRole('menuitem', { name: en.platformCopyLinkAction }))
     expect(onToast).toHaveBeenCalledWith(en.platformCopyLinkSuccess)
 
@@ -67,10 +68,12 @@ describe('PlatformDetail', () => {
     expect(onUninstall).toHaveBeenCalledOnce()
   })
 
-  it('shows Connect button when viewing an uninstalled platform without requesting API keys', () => {
-    const supabase = PLATFORMS_CATALOG.find(p => p.id === 'supabase')!
+  it('shows header Install plugin pill and Copy-link-only menu when uninstalled, without lower Connect button', () => {
+    const supabase = PLATFORMS_CATALOG.find(p => p.id === 'supabase')
     expect(supabase).toBeDefined()
+    if (!supabase) return
     const onInstall = vi.fn()
+    const onToast = vi.fn()
 
     render(
       <PlatformDetail
@@ -82,12 +85,22 @@ describe('PlatformDetail', () => {
         onSettings={vi.fn()}
         onInstall={onInstall}
         onTryNow={vi.fn()}
+        onToast={onToast}
       />,
     )
 
     expect(screen.queryByRole('switch')).toBeNull()
-    const connectBtn = screen.getByRole('button', { name: en.platformConnectBtn })
-    fireEvent.click(connectBtn)
+    expect(screen.queryByRole('button', { name: en.platformConnectBtn })).toBeNull()
+    expect(screen.queryByRole('button', { name: en.platformSettingsAction })).toBeNull()
+    expect(screen.queryByRole('button', { name: en.platformTryNowAction })).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: en.platformOptionsAria.replace('{name}', supabase.name) }))
+    expect(screen.getByRole('menuitem', { name: en.platformCopyLinkAction })).toBeTruthy()
+    expect(screen.queryByRole('menuitem', { name: en.platformUninstallAction })).toBeNull()
+    expect(screen.queryByRole('menuitem', { name: en.platformConnectBtn })).toBeNull()
+
+    const installBtn = screen.getByRole('button', { name: en.platformInstallPluginAction })
+    fireEvent.click(installBtn)
     expect(onInstall).toHaveBeenCalledOnce()
   })
 

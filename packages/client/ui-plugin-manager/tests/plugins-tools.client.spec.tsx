@@ -204,7 +204,7 @@ describe('Plugins page collapsible Tools section', () => {
 
     fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
     expect(document.querySelector('[data-plugins-community-panel]')).toBeTruthy()
-    expect(screen.getByText('PhotoCraft')).toBeTruthy()
+    expect(screen.getByText('VectorCraft')).toBeTruthy()
   })
 
   it('filters both tools with switches and platform results when searching', () => {
@@ -490,15 +490,15 @@ describe('Plugins page collapsible Tools section', () => {
     expect(nodeRow?.querySelector('img')).toBeNull()
   })
 
-  it('lists all 17 ArtCraft Community open-source MCP apps and opens their MCP/Commands/Information detail page', () => {
+  it('lists only VectorCraft in Community and opens its MCP/Commands/Information detail page', () => {
     renderPluginsWithTools()
 
     fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
     const cards = document.querySelectorAll('[data-plugins-community-panel] [data-platform-card]')
-    expect(cards.length).toBe(17)
-    expect(screen.getByText('PhotoCraft')).toBeTruthy()
+    expect(cards.length).toBe(1)
     expect(screen.getByText('VectorCraft')).toBeTruthy()
-    expect(screen.getByText('Craft Anything')).toBeTruthy()
+    expect(screen.queryByText('PhotoCraft')).toBeNull()
+    expect(screen.queryByText('Craft Anything')).toBeNull()
 
     const vectorCard = document.querySelector('[data-platform-card="artcraft-vectorcraft"]')
     expect(vectorCard).toBeTruthy()

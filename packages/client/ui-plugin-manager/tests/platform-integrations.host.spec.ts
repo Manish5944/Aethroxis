@@ -68,19 +68,13 @@ describe('PlatformIntegrationsService Host bridge', () => {
     expect(deleted.customMcps).toHaveLength(0)
   })
 
-  it('tracks allowlisted ArtCraft Community apps and refreshes validated GitHub release versions', async () => {
+  it('tracks allowlisted VectorCraft Community app and refreshes validated GitHub release versions', async () => {
     const fetchMock = vi.fn(async (input: string | URL) => {
       const url = String(input)
       if (url === 'https://api.github.com/repos/storytold/vectorcraft/releases/latest') {
         return new Response(JSON.stringify({
-          tag_name: 'v0.3.1',
-          html_url: 'https://github.com/storytold/vectorcraft/releases/tag/v0.3.1',
-        }), { status: 200 })
-      }
-      if (url === 'https://api.github.com/repos/storytold/photocraft/releases/latest') {
-        return new Response(JSON.stringify({
-          tag_name: 'not-semver',
-          html_url: 'https://evil.example.com/override',
+          tag_name: 'v0.26.0',
+          html_url: 'https://github.com/storytold/vectorcraft/releases/tag/v0.26.0',
         }), { status: 200 })
       }
       return new Response('{}', { status: 404 })
@@ -88,6 +82,9 @@ describe('PlatformIntegrationsService Host bridge', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     const { service } = await mountHostIntegrations()
+    expect(COMMUNITY_APPS_CATALOG).toHaveLength(1)
+    expect(COMMUNITY_APPS_CATALOG[0]?.id).toBe('artcraft-vectorcraft')
+
     const installedSnap = await service.syncPlatformState({
       platformId: 'artcraft-vectorcraft',
       installed: true,
@@ -100,20 +97,18 @@ describe('PlatformIntegrationsService Host bridge', () => {
       toolCount: 0,
       toolNames: [],
     })
-    expect(installedSnap.communityVersions?.['artcraft-vectorcraft']?.version).toBe('0.2.4')
+    expect(installedSnap.communityVersions?.['artcraft-vectorcraft']?.version).toBe('0.25.3')
 
     const refreshed = await service.refreshCommunityVersions(true)
-    expect(Object.keys(refreshed.communityVersions ?? {})).toHaveLength(COMMUNITY_APPS_CATALOG.length)
+    expect(Object.keys(refreshed.communityVersions ?? {})).toHaveLength(1)
     expect(refreshed.communityVersions?.['artcraft-vectorcraft']).toMatchObject({
-      version: '0.3.1',
-      releaseUrl: 'https://github.com/storytold/vectorcraft/releases/tag/v0.3.1',
+      version: '0.26.0',
+      releaseUrl: 'https://github.com/storytold/vectorcraft/releases/tag/v0.26.0',
       source: 'github',
     })
-    expect(refreshed.communityVersions?.['artcraft-photocraft']?.version).toBe('0.2.4')
-    expect(refreshed.communityVersions?.['artcraft-photocraft']?.source).toBe('baseline')
 
     for (const [callUrl] of fetchMock.mock.calls) {
-      expect(String(callUrl)).toMatch(/^https:\/\/api\.github\.com\/repos\/storytold\/[a-z0-9-]+\/releases\/latest$/)
+      expect(String(callUrl)).toBe('https://api.github.com/repos/storytold/vectorcraft/releases/latest')
     }
   })
 })
