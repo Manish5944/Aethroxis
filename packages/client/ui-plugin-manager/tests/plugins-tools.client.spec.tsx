@@ -490,15 +490,24 @@ describe('Plugins page collapsible Tools section', () => {
     expect(nodeRow?.querySelector('img')).toBeNull()
   })
 
-  it('lists only VectorCraft in Community and opens its MCP/Commands/Information detail page', () => {
+  it('lists all 18 Community MCP platforms with authentic PNG icons and opens detail pages', () => {
     renderPluginsWithTools()
 
     fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
     const cards = document.querySelectorAll('[data-plugins-community-panel] [data-platform-card]')
-    expect(cards.length).toBe(1)
-    expect(screen.getByText('VectorCraft')).toBeTruthy()
-    expect(screen.queryByText('PhotoCraft')).toBeNull()
-    expect(screen.queryByText('Craft Anything')).toBeNull()
+    expect(cards.length).toBe(18)
+    for (const expectedName of [
+      'VectorCraft', 'PhotoCraft', 'FigCraft', 'DesignCraft', 'AniCraft', 'TextureCraft',
+      'EffectCraft', 'FilmCraft', 'SoundCraft', 'CADCraft', 'SolidCraft',
+      'WordCraft', 'PdfCraft', 'DeckCraft', 'GridCraft', 'NoteCraft', 'MailCraft', 'Craft Anything',
+    ]) {
+      expect(screen.getByText(expectedName)).toBeTruthy()
+    }
+    const imgs = document.querySelectorAll<HTMLImageElement>('[data-plugins-community-panel] [data-platform-card] img')
+    expect(imgs.length).toBe(18)
+    for (const img of imgs) {
+      expect(img.getAttribute('src')?.startsWith('data:image/png;base64,')).toBe(true)
+    }
 
     const vectorCard = document.querySelector('[data-platform-card="artcraft-vectorcraft"]')
     expect(vectorCard).toBeTruthy()

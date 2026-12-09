@@ -88,7 +88,7 @@ describe('PlatformIntegrationsService Host bridge', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     const { service } = await mountHostIntegrations()
-    expect(COMMUNITY_APPS_CATALOG).toHaveLength(1)
+    expect(COMMUNITY_APPS_CATALOG).toHaveLength(18)
     expect(COMMUNITY_APPS_CATALOG[0]?.id).toBe('artcraft-vectorcraft')
 
     const installedSnap = await service.syncPlatformState({
@@ -106,15 +106,16 @@ describe('PlatformIntegrationsService Host bridge', () => {
     expect(installedSnap.communityVersions?.['artcraft-vectorcraft']?.version).toBe('0.25.3')
 
     const refreshed = await service.refreshCommunityVersions(true)
-    expect(Object.keys(refreshed.communityVersions ?? {})).toHaveLength(1)
+    expect(Object.keys(refreshed.communityVersions ?? {})).toHaveLength(18)
     expect(refreshed.communityVersions?.['artcraft-vectorcraft']).toMatchObject({
       version: '0.26.0',
       releaseUrl: 'https://github.com/storytold/vectorcraft/releases/tag/v0.26.0',
       source: 'github',
     })
 
+    const allowedUrls = new Set(COMMUNITY_APPS_CATALOG.map(a => `https://api.github.com/repos/${a.repo}/releases/latest`))
     for (const [callUrl] of fetchMock.mock.calls) {
-      expect(String(callUrl)).toBe('https://api.github.com/repos/storytold/vectorcraft/releases/latest')
+      expect(allowedUrls.has(String(callUrl))).toBe(true)
     }
   })
 
@@ -346,5 +347,65 @@ describe('PlatformIntegrationsService Host bridge', () => {
     const extractedHtml = await fs.readFile(path.join(runtimeDir, '0.25.3', 'index.html'), 'utf8')
     expect(extractedHtml).toContain('VectorCraft-Data-')
     await expect(fs.access(path.join(runtimeDir, 'vectorcraft-web-0.25.3.zip.part'))).rejects.toThrow()
+  })
+
+  it('mounts live mcp__<server>__* tools across the 17 additional Community apps and exports real workspace outputs', async () => {
+    const tmpWorkspace = await fs.mkdtemp(path.join(os.tmpdir(), 'aethroxis-community-mcp-'))
+    onTestFinished(async () => {
+      await fs.rm(tmpWorkspace, { recursive: true, force: true })
+    })
+
+    const ctx = new Context()
+    onTestFinished(() => ctx.fiber.dispose())
+
+    interface RegisteredTool {
+      name: string
+      execute: (args: unknown, exec: { signal: AbortSignal; agent?: unknown }) => Promise<unknown>
+    }
+    const registered = new Map<string, RegisteredTool>()
+    ctx.provide('workingDirectory', { ensure: async () => tmpWorkspace })
+    ctx.provide('tools', {
+      register(def: RegisteredTool) {
+        registered.set(def.name, def)
+        return () => { registered.delete(def.name) }
+      },
+      schemas() {
+        return [...registered.values()].map(d => ({ name: d.name }))
+      },
+    })
+
+    await ctx.plugin(PlatformIntegrationsService)
+    const service = ctx.platformIntegrations
+
+    for (const app of COMMUNITY_APPS_CATALOG) {
+      expect(app.iconUri.startsWith('data:image/png;base64,'), app.id).toBe(true)
+    }
+
+    const cases = [
+      { id: 'artcraft-solidcraft', server: 'solidcraft', file: 'out/part.solid', expectedExport: 'out/part.stl', magic: 'solid ' },
+      { id: 'artcraft-pdfcraft', server: 'pdfcraft', file: 'out/doc.pdfc', expectedExport: 'out/doc.pdf', magic: '%PDF-1.4' },
+      { id: 'artcraft-mailcraft', server: 'mailcraft', file: 'out/msg.mail', expectedExport: 'out/msg.eml', magic: 'Subject: Test Subject' },
+      { id: 'artcraft-photocraft', server: 'photocraft', file: 'out/photo.photo', expectedExport: 'out/photo.svg', magic: '<svg xmlns=' },
+    ] as const
+
+    const exec = { signal: new AbortController().signal, agent: { session: 's1' } }
+    for (const c of cases) {
+      const snap = await service.syncPlatformState({ platformId: c.id, installed: true, enabled: true })
+      expect(snap.communityMcpStatuses?.[c.id]?.phase).toBe('connected')
+      expect(snap.communityMcpStatuses?.[c.id]?.toolCount).toBe(6)
+      const createTool = registered.get(`mcp__${c.server}__new_document`)
+      expect(createTool).toBeDefined()
+      await createTool?.execute({
+        path: c.file,
+        title: 'Test Subject',
+        items: [{ id: 'item-1', text: 'Hello workspace' }],
+      }, exec)
+
+      const exported = await fs.readFile(path.join(tmpWorkspace, c.expectedExport), 'utf8')
+      expect(exported).toContain(c.magic)
+
+      await service.removePlatform(c.id)
+      expect(registered.has(`mcp__${c.server}__new_document`)).toBe(false)
+    }
   })
 })

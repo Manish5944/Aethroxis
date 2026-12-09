@@ -26,6 +26,10 @@ import {
   registerBuiltinVectorCraftMcp,
   type BuiltinMcpRegistration,
 } from './vectorcraft-mcp-provider.ts'
+import {
+  registerBuiltinCommunityMcp,
+  type BuiltinCommunityMcpRegistration,
+} from './community-mcp-provider.ts'
 import type {
   CommunityAppVersionInfo,
   CommunityInstallProgress,
@@ -45,8 +49,9 @@ declare module '@aethroxis/cordis' {
 }
 
 const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/
-const REPO_SLUG_PATTERN = /^storytold\/[a-z0-9-]+$/
+const REPO_SLUG_PATTERN = /^[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+$/
 const CLI_BASENAME_PATTERN = /^[a-z0-9-]+$/
+const ALLOWED_COMMUNITY_REPOS = new Set(COMMUNITY_APPS_CATALOG.map(app => app.repo))
 const VERSION_CACHE_TTL_MS = 15 * 60 * 1000
 const RELEASE_FETCH_TIMEOUT_MS = 30_000
 const DOWNLOAD_STALL_TIMEOUT_MS = 45_000
@@ -142,7 +147,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
   private readonly loadReady: Promise<void>
   private toolsScope: Context | undefined
   private readonly mcpForks = new Map<string, { serverName: string; configHash: string; fork: Fiber; status: McpLiveStatus }>()
-  private readonly builtinMcpRegistrations = new Map<string, BuiltinMcpRegistration>()
+  private readonly builtinMcpRegistrations = new Map<string, BuiltinMcpRegistration | BuiltinCommunityMcpRegistration>()
   private readonly communityVersions = new Map<string, CommunityAppVersionInfo>()
   private readonly communityInstallProgress = new Map<string, CommunityInstallProgress>()
   private readonly inflightInstalls = new Map<string, Promise<PlatformIntegrationsSnapshot>>()
@@ -283,7 +288,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
     await this.loadReady
     const { id } = parseWire('platformIntegrations.installCommunityPlatform', idInputSchema, { id: platformId })
     const app = COMMUNITY_APP_BY_ID.get(id)
-    if (!app || !REPO_SLUG_PATTERN.test(app.repo)) {
+    if (!app || !REPO_SLUG_PATTERN.test(app.repo) || !ALLOWED_COMMUNITY_REPOS.has(app.repo)) {
       throw new RemoteError('gateway/bad-request', `unknown community platform: ${id}`, {})
     }
     const existingInstall = this.inflightInstalls.get(id)
@@ -541,7 +546,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
     const workers = Array.from({ length: RELEASE_FETCH_CONCURRENCY }, async () => {
       while (queue.length > 0 && !this.lifetime.signal.aborted) {
         const app = queue.shift()
-        if (!app || !REPO_SLUG_PATTERN.test(app.repo)) continue
+        if (!app || !REPO_SLUG_PATTERN.test(app.repo) || !ALLOWED_COMMUNITY_REPOS.has(app.repo)) continue
         const info = await fetchCommunityReleaseVersion(app, this.lifetime.signal)
         if (info) {
           this.communityVersions.set(app.id, info)
@@ -589,7 +594,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
       const command = resolveAllowlistedCommunityBinary(app)
       if (command !== null) {
         desired.set(`community:${app.id}`, toCommunityMcpConfig(app, command))
-      } else if (app.id === 'artcraft-vectorcraft') {
+      } else {
         desiredBuiltins.add(app.id)
       }
     }
@@ -603,7 +608,9 @@ export class PlatformIntegrationsService extends TypertRemoteService {
 
     for (const id of desiredBuiltins) {
       if (!this.builtinMcpRegistrations.has(id)) {
-        const reg = registerBuiltinVectorCraftMcp(this.toolsScope)
+        const reg = id === 'artcraft-vectorcraft'
+          ? registerBuiltinVectorCraftMcp(this.toolsScope)
+          : registerBuiltinCommunityMcp(this.toolsScope, id)
         if (reg.toolNames.length > 0) {
           this.builtinMcpRegistrations.set(id, reg)
         }
@@ -873,9 +880,26 @@ function selectCommunityArchiveAsset(
   app: CommunityAppSpec,
   assets: readonly ReleaseAssetInfo[],
 ): ReleaseAssetInfo | undefined {
-  const webZip = assets.find(a => a.name.startsWith(`${app.serverName}-web-`) && a.name.endsWith('.zip'))
+  const candidates = assets.filter(a =>
+    a.name.endsWith('.zip')
+    && !a.name.endsWith('.pdb.zip')
+    && !a.name.includes('-symbols.')
+    && !a.name.includes('policy-templates'),
+  )
+  const webZip = candidates.find(a => a.name.startsWith(`${app.serverName}-web-`))
   if (webZip) return webZip
-  return assets.find(a => a.name.endsWith('.zip'))
+  if (process.platform === 'win32') {
+    const archTag = process.arch === 'arm64' ? 'windows-arm64' : 'windows-x64'
+    const winMatch = candidates.find(a => a.name.includes(archTag))
+      ?? candidates.find(a => a.name.includes('windows-x64'))
+      ?? candidates.find(a => a.name.includes('windows-'))
+    if (winMatch) return winMatch
+  }
+  if (process.platform === 'darwin') {
+    const macMatch = candidates.find(a => a.name.includes('-macos'))
+    if (macMatch) return macMatch
+  }
+  return candidates[0]
 }
 
 async function fetchAssetChecksum(
