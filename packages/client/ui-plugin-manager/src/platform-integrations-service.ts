@@ -48,8 +48,11 @@ const SERVER_NAME_PATTERN = /^[A-Za-z0-9_-]{1,32}$/
 const REPO_SLUG_PATTERN = /^storytold\/[a-z0-9-]+$/
 const CLI_BASENAME_PATTERN = /^[a-z0-9-]+$/
 const VERSION_CACHE_TTL_MS = 15 * 60 * 1000
-const RELEASE_FETCH_TIMEOUT_MS = 10_000
-const RUNTIME_DOWNLOAD_TIMEOUT_MS = 180_000
+const RELEASE_FETCH_TIMEOUT_MS = 30_000
+const DOWNLOAD_STALL_TIMEOUT_MS = 45_000
+const RUNTIME_DOWNLOAD_TIMEOUT_MS = 25 * 60_000
+const MAX_DOWNLOAD_ATTEMPTS = 8
+const EXTRACTION_TIMEOUT_MS = 120_000
 const RELEASE_FETCH_CONCURRENCY = 4
 const execFileAsync = promisify(execFile)
 
@@ -455,11 +458,16 @@ export class PlatformIntegrationsService extends TypertRemoteService {
 
       await fs.promises.mkdir(runtimeRoot, { recursive: true })
       const tempZip = path.join(runtimeRoot, `${asset.name}.part`)
+      const tempMeta = `${tempZip}.meta.json`
+      let cleanupTempFiles = false
       try {
         await downloadVerifiedArchive({
           app,
+          version: release.version,
+          assetName: asset.name,
           url: asset.browserDownloadUrl,
           destFile: tempZip,
+          metaFile: tempMeta,
           signal: this.lifetime.signal,
           onProgress: (percent) => {
             this.communityInstallProgress.set(app.id, {
@@ -478,6 +486,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
         if (expectedSha256 !== null) {
           const actual = await sha256File(tempZip)
           if (actual.toLowerCase() !== expectedSha256.toLowerCase()) {
+            cleanupTempFiles = true
             throw new RemoteError('gateway/internal', `SHA-256 verification failed for ${asset.name}`, {})
           }
         }
@@ -491,6 +500,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
         await fs.promises.rm(versionDir, { recursive: true, force: true })
         await fs.promises.mkdir(versionDir, { recursive: true })
         await extractZipArchive(tempZip, versionDir)
+        cleanupTempFiles = true
 
         const manifestPath = path.join(runtimeRoot, 'manifest.json')
         await fs.promises.writeFile(manifestPath, `${JSON.stringify({
@@ -508,7 +518,10 @@ export class PlatformIntegrationsService extends TypertRemoteService {
           source: 'github',
         })
       } finally {
-        await fs.promises.rm(tempZip, { force: true }).catch(() => undefined)
+        if (cleanupTempFiles) {
+          await fs.promises.rm(tempZip, { force: true }).catch(() => undefined)
+          await fs.promises.rm(tempMeta, { force: true }).catch(() => undefined)
+        }
       }
     }
 
@@ -900,67 +913,293 @@ async function fetchAssetChecksum(
   }
 }
 
+class NonRetryableDownloadError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'NonRetryableDownloadError'
+  }
+}
+
+interface DownloadMetaRecord {
+  readonly version: string
+  readonly assetName: string
+  readonly url: string
+  readonly totalBytes: number
+}
+
+function parseContentRangeHeader(header: string | null): { readonly start: number; readonly end: number; readonly total: number } | null {
+  if (!header) return null
+  const totalMatch = /^bytes\s+\*\/(\d+)$/i.exec(header.trim())
+  if (totalMatch?.[1] !== undefined) {
+    return { start: -1, end: -1, total: Number(totalMatch[1]) }
+  }
+  const rangeMatch = /^bytes\s+(\d+)-(\d+)\/(\d+|\*)$/i.exec(header.trim())
+  if (!rangeMatch?.[1] || !rangeMatch[2]) return null
+  return {
+    start: Number(rangeMatch[1]),
+    end: Number(rangeMatch[2]),
+    total: rangeMatch[3] && rangeMatch[3] !== '*' ? Number(rangeMatch[3]) : 0,
+  }
+}
+
+async function readExistingDownloadMeta(metaFile: string): Promise<DownloadMetaRecord | null> {
+  try {
+    const raw = await fs.promises.readFile(metaFile, 'utf8')
+    const parsed: unknown = JSON.parse(raw)
+    if (typeof parsed !== 'object' || parsed === null) return null
+    const rec = parsed as Record<string, unknown>
+    if (
+      typeof rec.version === 'string'
+      && typeof rec.assetName === 'string'
+      && typeof rec.url === 'string'
+      && typeof rec.totalBytes === 'number'
+    ) {
+      return {
+        version: rec.version,
+        assetName: rec.assetName,
+        url: rec.url,
+        totalBytes: rec.totalBytes,
+      }
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
+async function waitRetryDelay(ms: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) throw new RemoteError('gateway/cancelled', 'Download cancelled', {})
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+    const onAbort = (): void => {
+      clearTimeout(timer)
+      reject(new RemoteError('gateway/cancelled', 'Download cancelled', {}))
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+  })
+}
+
 async function downloadVerifiedArchive({
   app,
+  version,
+  assetName,
   url,
   destFile,
+  metaFile,
   signal,
   onProgress,
 }: {
   readonly app: CommunityAppSpec
+  readonly version: string
+  readonly assetName: string
   readonly url: string
   readonly destFile: string
+  readonly metaFile: string
   readonly signal: AbortSignal
   readonly onProgress: (percent: number) => void
 }): Promise<void> {
   if (!isAllowedGithubDownloadUrl(app, url)) {
     throw new RemoteError('gateway/internal', 'Rejected untrusted download URL', {})
   }
-  const controller = new AbortController()
-  const timeout = setTimeout(() => { controller.abort() }, RUNTIME_DOWNLOAD_TIMEOUT_MS)
-  const onAbort = (): void => { controller.abort() }
-  signal.addEventListener('abort', onAbort, { once: true })
-  try {
-    const response = await globalThis.fetch(url, {
-      headers: { 'User-Agent': 'Aethroxis-Plugin-Manager' },
-      signal: controller.signal,
-    })
-    if (!response.ok) {
-      throw new RemoteError('gateway/internal', `Download failed with HTTP ${response.status}`, {})
+
+  const deadline = Date.now() + RUNTIME_DOWNLOAD_TIMEOUT_MS
+  const existingMeta = await readExistingDownloadMeta(metaFile)
+  if (
+    existingMeta === null
+    || existingMeta.version !== version
+    || existingMeta.assetName !== assetName
+    || existingMeta.url !== url
+  ) {
+    await fs.promises.rm(destFile, { force: true }).catch(() => undefined)
+    await fs.promises.writeFile(metaFile, JSON.stringify({ version, assetName, url, totalBytes: 0 }), 'utf8')
+  }
+
+  let lastReportedPercent = 5
+  let lastErrorMessage = 'network timeout'
+
+  for (let attempt = 1; attempt <= MAX_DOWNLOAD_ATTEMPTS; attempt += 1) {
+    if (signal.aborted) {
+      throw new RemoteError('gateway/cancelled', 'Download cancelled', {})
     }
-    const contentLengthHeader = response.headers.get('content-length')
-    const totalBytes = contentLengthHeader !== null ? Number(contentLengthHeader) : 0
-    const reader = response.body?.getReader()
-    if (!reader) {
-      const buf = Buffer.from(await response.arrayBuffer())
-      await fs.promises.writeFile(destFile, buf)
+
+    let resumeOffset = 0
+    try {
+      const stat = await fs.promises.stat(destFile)
+      resumeOffset = stat.size
+    } catch {
+      resumeOffset = 0
+    }
+
+    const currentMeta = await readExistingDownloadMeta(metaFile)
+    const knownTotal = currentMeta?.totalBytes ?? 0
+    if (knownTotal > 0 && resumeOffset === knownTotal) {
       onProgress(90)
       return
     }
-    const handle = await fs.promises.open(destFile, 'w')
-    let received = 0
-    let lastReportedPercent = 5
+    if (knownTotal > 0 && resumeOffset > knownTotal) {
+      await fs.promises.rm(destFile, { force: true }).catch(() => undefined)
+      resumeOffset = 0
+    }
+    if (resumeOffset > 0 && knownTotal > 0) {
+      const pct = Math.min(90, Math.round((resumeOffset / knownTotal) * 85) + 5)
+      if (pct > lastReportedPercent) {
+        lastReportedPercent = pct
+        onProgress(pct)
+      }
+    }
+
+    const controller = new AbortController()
+    let stallTimer: ReturnType<typeof setTimeout> | undefined
+    const resetStallTimer = (): void => {
+      if (stallTimer !== undefined) clearTimeout(stallTimer)
+      const remainingTotalMs = Math.max(1_000, deadline - Date.now())
+      const nextMs = Math.min(DOWNLOAD_STALL_TIMEOUT_MS, remainingTotalMs)
+      stallTimer = setTimeout(() => { controller.abort(new Error('Download stalled due to inactivity')) }, nextMs)
+    }
+    const abortState: { lifetime: boolean } = { lifetime: false }
+    const onAbort = (): void => {
+      abortState.lifetime = true
+      controller.abort(signal.reason)
+    }
+    signal.addEventListener('abort', onAbort, { once: true })
+    resetStallTimer()
+
     try {
-      while (true) {
-        const chunk = await reader.read()
-        if (chunk.done) break
-        await handle.write(chunk.value, 0, chunk.value.byteLength, received)
-        received += chunk.value.byteLength
-        if (totalBytes > 0) {
-          const pct = Math.min(90, Math.round((received / totalBytes) * 85) + 5)
-          if (pct !== lastReportedPercent) {
-            lastReportedPercent = pct
-            onProgress(pct)
+      const response = await globalThis.fetch(url, {
+        headers: {
+          'User-Agent': 'Aethroxis-Plugin-Manager',
+          ...(resumeOffset > 0 ? { Range: `bytes=${String(resumeOffset)}-` } : {}),
+        },
+        signal: controller.signal,
+      })
+      resetStallTimer()
+
+      if (resumeOffset > 0 && response.status === 416) {
+        const rangeInfo = parseContentRangeHeader(response.headers.get('content-range'))
+        if (rangeInfo !== null && rangeInfo.total > 0 && resumeOffset === rangeInfo.total) {
+          onProgress(90)
+          return
+        }
+        await fs.promises.rm(destFile, { force: true }).catch(() => undefined)
+        continue
+      }
+
+      if (!response.ok) {
+        if (response.status >= 400 && response.status < 500 && response.status !== 408 && response.status !== 429) {
+          throw new NonRetryableDownloadError(`Download failed with HTTP ${response.status}`)
+        }
+        throw new Error(`Download failed with HTTP ${response.status}`)
+      }
+
+      let writeOffset = 0
+      let totalBytes = 0
+      if (resumeOffset > 0 && response.status === 206) {
+        const rangeInfo = parseContentRangeHeader(response.headers.get('content-range'))
+        if (rangeInfo !== null && rangeInfo.start === resumeOffset) {
+          writeOffset = resumeOffset
+          if (rangeInfo.total > 0) {
+            totalBytes = rangeInfo.total
+          } else {
+            const partLen = Number(response.headers.get('content-length') ?? '0')
+            totalBytes = partLen > 0 ? resumeOffset + partLen : 0
           }
         }
+      } else {
+        const contentLengthHeader = response.headers.get('content-length')
+        totalBytes = contentLengthHeader !== null ? Number(contentLengthHeader) : 0
+      }
+
+      if (totalBytes > 0 && totalBytes !== knownTotal) {
+        await fs.promises.writeFile(metaFile, JSON.stringify({ version, assetName, url, totalBytes }), 'utf8')
+      }
+
+      const reader = response.body?.getReader()
+      if (!reader) {
+        const buf = Buffer.from(await response.arrayBuffer())
+        if (writeOffset > 0) {
+          const handle = await fs.promises.open(destFile, 'r+')
+          try {
+            await handle.write(buf, 0, buf.byteLength, writeOffset)
+          } finally {
+            await handle.close()
+          }
+        } else {
+          await fs.promises.writeFile(destFile, buf)
+        }
+        onProgress(90)
+        return
+      }
+
+      const handle = await fs.promises.open(destFile, writeOffset > 0 ? 'r+' : 'w')
+      let currentOffset = writeOffset
+      try {
+        while (true) {
+          resetStallTimer()
+          const chunk = await new Promise<ReadableStreamReadResult<Uint8Array>>((resolve, reject) => {
+            if (controller.signal.aborted) {
+              reject(controller.signal.reason instanceof Error ? controller.signal.reason : new Error('Download aborted'))
+              return
+            }
+            const onChunkAbort = (): void => {
+              reject(controller.signal.reason instanceof Error ? controller.signal.reason : new Error('Download stalled'))
+            }
+            controller.signal.addEventListener('abort', onChunkAbort, { once: true })
+            void reader.read().then(
+              (result) => {
+                controller.signal.removeEventListener('abort', onChunkAbort)
+                resolve(result)
+              },
+              (readErr: unknown) => {
+                controller.signal.removeEventListener('abort', onChunkAbort)
+                reject(readErr instanceof Error ? readErr : new Error(String(readErr)))
+              },
+            )
+          })
+          if (chunk.done) break
+          resetStallTimer()
+          await handle.write(chunk.value, 0, chunk.value.byteLength, currentOffset)
+          currentOffset += chunk.value.byteLength
+          const effectiveTotal = totalBytes > 0 ? totalBytes : knownTotal
+          if (effectiveTotal > 0) {
+            const pct = Math.min(90, Math.round((currentOffset / effectiveTotal) * 85) + 5)
+            if (pct > lastReportedPercent) {
+              lastReportedPercent = pct
+              onProgress(pct)
+            }
+          }
+        }
+      } finally {
+        await handle.close()
+      }
+
+      const expectedTotal = totalBytes > 0 ? totalBytes : knownTotal
+      if (expectedTotal > 0 && currentOffset < expectedTotal) {
+        throw new Error(`Incomplete download (${String(currentOffset)} of ${String(expectedTotal)} bytes)`)
+      }
+      onProgress(90)
+      return
+    } catch (error: unknown) {
+      if (abortState.lifetime) {
+        throw new RemoteError('gateway/cancelled', 'Download cancelled', {})
+      }
+      if (error instanceof NonRetryableDownloadError) {
+        throw new RemoteError('gateway/internal', error.message, {})
+      }
+      lastErrorMessage = error instanceof Error ? error.message : typeof error === 'string' ? error : 'network error'
+      if (attempt < MAX_DOWNLOAD_ATTEMPTS && Date.now() < deadline) {
+        await waitRetryDelay(Math.min(10_000, attempt * 1_500), signal)
+        continue
       }
     } finally {
-      await handle.close()
+      if (stallTimer !== undefined) clearTimeout(stallTimer)
+      signal.removeEventListener('abort', onAbort)
     }
-  } finally {
-    clearTimeout(timeout)
-    signal.removeEventListener('abort', onAbort)
   }
+
+  throw new RemoteError('gateway/internal', `Download interrupted for ${assetName}: ${lastErrorMessage}`, {})
 }
 
 async function sha256File(filePath: string): Promise<string> {
@@ -970,10 +1209,10 @@ async function sha256File(filePath: string): Promise<string> {
 
 async function extractZipArchive(zipPath: string, destDir: string): Promise<void> {
   try {
-    await execFileAsync('tar', ['-xf', zipPath, '-C', destDir], { timeout: 60_000 })
+    await execFileAsync('tar', ['-xf', zipPath, '-C', destDir], { timeout: EXTRACTION_TIMEOUT_MS })
   } catch (tarError: unknown) {
     if (process.platform !== 'win32') {
-      await execFileAsync('unzip', ['-o', '-q', zipPath, '-d', destDir], { timeout: 60_000 })
+      await execFileAsync('unzip', ['-o', '-q', zipPath, '-d', destDir], { timeout: EXTRACTION_TIMEOUT_MS })
       return
     }
     throw tarError

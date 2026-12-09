@@ -263,4 +263,88 @@ describe('PlatformIntegrationsService Host bridge', () => {
     await service.removePlatform('artcraft-vectorcraft')
     await expect(fs.access(runtimeDir)).rejects.toThrow()
   })
+
+  it('automatically resumes interrupted archive downloads using HTTP Range 206 and verifies full SHA-256', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'aethroxis-resume-'))
+    const origProfile = process.env.USERPROFILE
+    const origHome = process.env.HOME
+    process.env.USERPROFILE = tmpRoot
+    process.env.HOME = tmpRoot
+    onTestFinished(async () => {
+      process.env.USERPROFILE = origProfile
+      process.env.HOME = origHome
+      await fs.rm(tmpRoot, { recursive: true, force: true })
+    })
+
+    const srcDir = path.join(tmpRoot, 'pkg')
+    const zipPath = path.join(tmpRoot, 'vectorcraft-web-0.25.3.zip')
+    await fs.mkdir(srcDir, { recursive: true })
+    await fs.writeFile(path.join(srcDir, 'index.html'), `<html><body>${'VectorCraft-Data-'.repeat(200)}</body></html>`, 'utf8')
+    execFileSync('tar', ['-a', '-cf', zipPath, '-C', srcDir, 'index.html'])
+    const zipBytes = await fs.readFile(zipPath)
+    const splitPoint = Math.floor(zipBytes.byteLength / 2)
+    const zipHash = createHash('sha256').update(zipBytes).digest('hex')
+
+    const assetUrl = 'https://github.com/storytold/vectorcraft/releases/download/v0.25.3/vectorcraft-web-0.25.3.zip'
+    const shaUrl = 'https://github.com/storytold/vectorcraft/releases/download/v0.25.3/SHA256SUMS.txt'
+    const rangeHeadersSeen: Array<string | null> = []
+
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {
+      const url = String(input)
+      if (url === 'https://api.github.com/repos/storytold/vectorcraft/releases/latest') {
+        return new Response(JSON.stringify({
+          tag_name: 'v0.25.3',
+          html_url: 'https://github.com/storytold/vectorcraft/releases/tag/v0.25.3',
+          assets: [
+            { name: 'vectorcraft-web-0.25.3.zip', browser_download_url: assetUrl, size: zipBytes.byteLength },
+            { name: 'SHA256SUMS.txt', browser_download_url: shaUrl, size: 120 },
+          ],
+        }), { status: 200 })
+      }
+      if (url === shaUrl) {
+        return new Response(`${zipHash}  vectorcraft-web-0.25.3.zip\n`, { status: 200 })
+      }
+      if (url === assetUrl) {
+        const headers = new Headers(init?.headers)
+        const range = headers.get('range')
+        rangeHeadersSeen.push(range)
+        if (!range) {
+          // Simulate a connection drop after sending the first half of the archive.
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              controller.enqueue(new Uint8Array(zipBytes.subarray(0, splitPoint)))
+              controller.close()
+            },
+          })
+          return new Response(stream, {
+            status: 200,
+            headers: { 'content-length': String(zipBytes.byteLength) },
+          })
+        }
+        const match = /^bytes=(\d+)-$/.exec(range)
+        const start = match?.[1] ? Number(match[1]) : 0
+        const remainder = zipBytes.subarray(start)
+        return new Response(new Uint8Array(remainder), {
+          status: 206,
+          headers: {
+            'content-length': String(remainder.byteLength),
+            'content-range': `bytes ${String(start)}-${String(zipBytes.byteLength - 1)}/${String(zipBytes.byteLength)}`,
+          },
+        })
+      }
+      return new Response('{}', { status: 404 })
+    }))
+
+    const { service } = await mountHostIntegrations()
+    const snap = await service.installCommunityPlatform('artcraft-vectorcraft')
+    expect(snap.platforms).toEqual([
+      { platformId: 'artcraft-vectorcraft', installed: true, enabled: true },
+    ])
+    expect(rangeHeadersSeen).toEqual([null, `bytes=${String(splitPoint)}-`])
+
+    const runtimeDir = path.join(tmpRoot, '.aethroxis', 'runtimes', 'artcraft-vectorcraft')
+    const extractedHtml = await fs.readFile(path.join(runtimeDir, '0.25.3', 'index.html'), 'utf8')
+    expect(extractedHtml).toContain('VectorCraft-Data-')
+    await expect(fs.access(path.join(runtimeDir, 'vectorcraft-web-0.25.3.zip.part'))).rejects.toThrow()
+  })
 })

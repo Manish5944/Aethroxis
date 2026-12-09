@@ -258,7 +258,27 @@ export function usePlatformIntegrationsState({
       const pollTimer = setInterval(() => {
         void hostIntegrations.getState().then(applyHostSnapshot).catch(() => undefined)
       }, 350)
-      void hostIntegrations.installCommunityPlatform(platformId)
+      const installRemote = hostIntegrations.installCommunityPlatform
+      const runInstallWithReconnect = async (): Promise<PlatformIntegrationsSnapshot> => {
+        try {
+          return await installRemote(platformId)
+        } catch (err: unknown) {
+          // Node http.Server can drop long idle unary POST calls (default 5 min requestTimeout);
+          // if the Host download is still active, re-attach to the same in-flight task.
+          const latest = await hostIntegrations.getState().catch(() => null)
+          if (latest !== null) {
+            applyHostSnapshot(latest)
+            if (latest.platforms.some(p => p.platformId === platformId && p.installed)) {
+              return latest
+            }
+            if (latest.communityInstallProgress?.[platformId] !== undefined) {
+              return await runInstallWithReconnect()
+            }
+          }
+          throw err
+        }
+      }
+      void runInstallWithReconnect()
         .then((snap) => {
           applyHostSnapshot(snap)
           onToast(t('platformConnectionSuccess'))
