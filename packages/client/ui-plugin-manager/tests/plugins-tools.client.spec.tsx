@@ -490,21 +490,22 @@ describe('Plugins page collapsible Tools section', () => {
     expect(nodeRow?.querySelector('img')).toBeNull()
   })
 
-  it('lists all 18 Community MCP platforms with authentic PNG icons and opens detail pages', () => {
+  it('lists all 20 Community MCP platforms with authentic PNG icons and opens detail pages', () => {
     renderPluginsWithTools()
 
     fireEvent.click(screen.getByRole('tab', { name: en.communityTab }))
     const cards = document.querySelectorAll('[data-plugins-community-panel] [data-platform-card]')
-    expect(cards.length).toBe(18)
+    expect(cards.length).toBe(20)
     for (const expectedName of [
       'VectorCraft', 'PhotoCraft', 'FigCraft', 'DesignCraft', 'AniCraft', 'TextureCraft',
+      'LightCraft', 'MaterialCraft',
       'EffectCraft', 'FilmCraft', 'SoundCraft', 'CADCraft', 'SolidCraft',
       'WordCraft', 'PdfCraft', 'DeckCraft', 'GridCraft', 'NoteCraft', 'MailCraft', 'Craft Anything',
     ]) {
       expect(screen.getByText(expectedName)).toBeTruthy()
     }
     const imgs = document.querySelectorAll<HTMLImageElement>('[data-plugins-community-panel] [data-platform-card] img')
-    expect(imgs.length).toBe(18)
+    expect(imgs.length).toBe(20)
     for (const img of imgs) {
       expect(img.getAttribute('src')?.startsWith('data:image/png;base64,')).toBe(true)
     }

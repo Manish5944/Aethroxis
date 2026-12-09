@@ -303,7 +303,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
   }
 
   /**
-   * Fetch latest GitHub release tags for allowlisted `storytold/*` Community ArtCraft apps.
+   * Fetch latest GitHub release tags for curated allowlisted Community MCP apps.
    * @param force - Bypass the 15-minute cache TTL when explicitly refreshed.
    * @returns Integration snapshot containing updated `communityVersions`.
    */
@@ -458,7 +458,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
       if (!asset) {
         throw new RemoteError('gateway/internal', `No downloadable runtime archive found in ${app.repo}`, {})
       }
-      const checksumUrl = release.assets.find(a => a.name === 'SHA256SUMS.txt')?.browserDownloadUrl
+      const checksumUrl = release.assets.find(a => a.name.toLowerCase() === 'sha256sums.txt')?.browserDownloadUrl
       const expectedSha256 = checksumUrl ? await fetchAssetChecksum(app, checksumUrl, asset.name, this.lifetime.signal) : null
 
       await fs.promises.mkdir(runtimeRoot, { recursive: true })
@@ -731,11 +731,108 @@ function baselineVersionInfo(app: CommunityAppSpec): CommunityAppVersionInfo {
   }
 }
 
+async function fetchGithubWebReleaseTag(
+  app: CommunityAppSpec,
+  lifetimeSignal: AbortSignal,
+): Promise<{ readonly tag: string; readonly version: string; readonly releaseUrl: string } | null> {
+  if (typeof globalThis.fetch !== 'function') return null
+  const endpoint = `https://github.com/${app.repo}/releases/latest`
+  const controller = new AbortController()
+  const timeout = setTimeout(() => { controller.abort() }, RELEASE_FETCH_TIMEOUT_MS)
+  const onLifetimeAbort = (): void => { controller.abort() }
+  lifetimeSignal.addEventListener('abort', onLifetimeAbort, { once: true })
+  try {
+    const response = await globalThis.fetch(endpoint, {
+      redirect: 'follow',
+      headers: { 'User-Agent': 'Aethroxis-Plugin-Manager' },
+      signal: controller.signal,
+    })
+    if (!response.ok) return null
+    const marker = '/releases/tag/'
+    const idx = response.url.indexOf(marker)
+    const expectedPrefix = `https://github.com/${app.repo}/`
+    if (idx === -1 || !response.url.startsWith(expectedPrefix)) return null
+    const rawTag = decodeURIComponent(response.url.slice(idx + marker.length).split(/[?#]/)[0] ?? '')
+    const version = parseValidSemverTag(rawTag)
+    if (version === null) return null
+    return {
+      tag: rawTag,
+      version,
+      releaseUrl: `${expectedPrefix}releases/tag/${encodeURIComponent(rawTag)}`,
+    }
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timeout)
+    lifetimeSignal.removeEventListener('abort', onLifetimeAbort)
+  }
+}
+
+async function fetchGithubWebReleaseAssets(
+  app: CommunityAppSpec,
+  lifetimeSignal: AbortSignal,
+): Promise<CommunityReleaseBundle | null> {
+  if (typeof globalThis.fetch !== 'function') return null
+  const tagInfo = await fetchGithubWebReleaseTag(app, lifetimeSignal)
+  if (!tagInfo) return null
+
+  const expandedUrl = `https://github.com/${app.repo}/releases/expanded_assets/${encodeURIComponent(tagInfo.tag)}`
+  const controller = new AbortController()
+  const timeout = setTimeout(() => { controller.abort() }, RELEASE_FETCH_TIMEOUT_MS)
+  const onLifetimeAbort = (): void => { controller.abort() }
+  lifetimeSignal.addEventListener('abort', onLifetimeAbort, { once: true })
+  try {
+    const response = await globalThis.fetch(expandedUrl, {
+      headers: { 'User-Agent': 'Aethroxis-Plugin-Manager' },
+      signal: controller.signal,
+    })
+    if (!response.ok) return null
+    const html = await response.text()
+    const seen = new Set<string>()
+    const assets: ReleaseAssetInfo[] = []
+    for (const match of html.matchAll(/href="([^"]*\/releases\/download\/[^"]+)"/g)) {
+      const rawHref = match[1]
+      if (!rawHref) continue
+      const fullUrl = rawHref.startsWith('http')
+        ? rawHref
+        : `https://github.com${rawHref.startsWith('/') ? '' : '/'}${rawHref}`
+      if (!isAllowedGithubDownloadUrl(app, fullUrl) || seen.has(fullUrl)) continue
+      seen.add(fullUrl)
+      const tail = fullUrl.split('/').pop()?.split('?')[0] ?? ''
+      let assetName = tail
+      try {
+        assetName = decodeURIComponent(tail)
+      } catch {
+        // Keep raw filename when URI decoding is not applicable.
+      }
+      if (!assetName) continue
+      assets.push({ name: assetName, browserDownloadUrl: fullUrl, size: 0 })
+    }
+    return assets.length > 0
+      ? { version: tagInfo.version, releaseUrl: tagInfo.releaseUrl, assets }
+      : null
+  } catch {
+    return null
+  } finally {
+    clearTimeout(timeout)
+    lifetimeSignal.removeEventListener('abort', onLifetimeAbort)
+  }
+}
+
 async function fetchCommunityReleaseVersion(
   app: CommunityAppSpec,
   lifetimeSignal: AbortSignal,
 ): Promise<CommunityAppVersionInfo | null> {
   if (typeof globalThis.fetch !== 'function') return null
+  const webTag = await fetchGithubWebReleaseTag(app, lifetimeSignal)
+  if (webTag) {
+    return {
+      version: webTag.version,
+      releaseUrl: webTag.releaseUrl,
+      checkedAt: new Date().toISOString(),
+      source: 'github',
+    }
+  }
   const endpoint = `https://api.github.com/repos/${app.repo}/releases/latest`
   try {
     const controller = new AbortController()
@@ -823,6 +920,10 @@ async function fetchLatestCommunityReleaseAssets(
 ): Promise<CommunityReleaseBundle> {
   if (typeof globalThis.fetch !== 'function') {
     throw new RemoteError('gateway/internal', 'Network fetch is unavailable for installation', {})
+  }
+  const webBundle = await fetchGithubWebReleaseAssets(app, lifetimeSignal)
+  if (webBundle !== null) {
+    return webBundle
   }
   const endpoint = `https://api.github.com/repos/${app.repo}/releases/latest`
   const controller = new AbortController()
@@ -1235,11 +1336,28 @@ async function extractZipArchive(zipPath: string, destDir: string): Promise<void
   try {
     await execFileAsync('tar', ['-xf', zipPath, '-C', destDir], { timeout: EXTRACTION_TIMEOUT_MS })
   } catch (tarError: unknown) {
-    if (process.platform !== 'win32') {
-      await execFileAsync('unzip', ['-o', '-q', zipPath, '-d', destDir], { timeout: EXTRACTION_TIMEOUT_MS })
-      return
+    if (process.platform === 'win32') {
+      const archivePath = zipPath.toLowerCase().endsWith('.zip') ? zipPath : `${zipPath}.zip`
+      if (archivePath !== zipPath) {
+        await fs.promises.copyFile(zipPath, archivePath)
+      }
+      try {
+        const escapedZip = archivePath.replaceAll("'", "''")
+        const escapedDest = destDir.replaceAll("'", "''")
+        await execFileAsync(
+          'powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-Command', `Expand-Archive -LiteralPath '${escapedZip}' -DestinationPath '${escapedDest}' -Force`],
+          { timeout: EXTRACTION_TIMEOUT_MS },
+        )
+        return
+      } finally {
+        if (archivePath !== zipPath) {
+          await fs.promises.rm(archivePath, { force: true }).catch(() => undefined)
+        }
+      }
     }
-    throw tarError
+    await execFileAsync('unzip', ['-o', '-q', zipPath, '-d', destDir], { timeout: EXTRACTION_TIMEOUT_MS })
+    void tarError
   }
 }
 

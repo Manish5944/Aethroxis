@@ -356,11 +356,20 @@ export function usePlatformIntegrationsState({
 
   const handleLaunchPlatform = (item: PlatformCatalogItem, commandName?: string): void => {
     const communityApp: CommunityAppSpec | undefined = findCommunityApp(item.id)
-    const draft = communityApp !== undefined
-      ? (commandName === 'open'
-        ? `Open ${communityApp.name} using the active MCP tools (mcp__${communityApp.serverName}__open, mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_elements, mcp__${communityApp.serverName}__export_svg) and help me inspect or build a vector illustration project in the workspace.\n\nAsk me which .vec/.svg file to open or what artwork to create if not specified yet.`
-        : `Use ${communityApp.name} (${communityApp.description}) with the active MCP tools (mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_elements, mcp__${communityApp.serverName}__inspect_document, mcp__${communityApp.serverName}__export_svg, mcp__${communityApp.serverName}__open) to create and refine a vector project in the workspace.`)
-      : createPlatformDraft(item)
+    let draft: string | ReturnType<typeof createPlatformDraft>
+    if (communityApp !== undefined) {
+      if (communityApp.id === 'artcraft-vectorcraft') {
+        draft = commandName === 'open'
+          ? `Open ${communityApp.name} using the active MCP tools (mcp__${communityApp.serverName}__open, mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_elements, mcp__${communityApp.serverName}__export_svg) and help me inspect or build a vector illustration project in the workspace.\n\nAsk me which .vec/.svg file to open or what artwork to create if not specified yet.`
+          : `Use ${communityApp.name} (${communityApp.description}) with the active MCP tools (mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_elements, mcp__${communityApp.serverName}__inspect_document, mcp__${communityApp.serverName}__export_svg, mcp__${communityApp.serverName}__open) to create and refine a vector project in the workspace.`
+      } else {
+        draft = commandName === 'open'
+          ? `Open ${communityApp.name} using the active MCP tools (mcp__${communityApp.serverName}__open, mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_items, mcp__${communityApp.serverName}__update_document, mcp__${communityApp.serverName}__inspect_document, mcp__${communityApp.serverName}__export_output) and help me inspect or build a project in the workspace.`
+          : `Use ${communityApp.name} (${communityApp.description}) with the active MCP tools (mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_items, mcp__${communityApp.serverName}__update_document, mcp__${communityApp.serverName}__inspect_document, mcp__${communityApp.serverName}__export_output, mcp__${communityApp.serverName}__open) to create, edit, and export a project in the workspace.`
+      }
+    } else {
+      draft = createPlatformDraft(item)
+    }
     if (typeof startSession === 'function') {
       startSession({ prompt: draft, clearPreviousDraft: true })
       return

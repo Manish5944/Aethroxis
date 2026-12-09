@@ -2,8 +2,8 @@
  * Built-in Host Model Context Protocol (MCP) tool engine for curated Community
  * Rust applications (`serverName`: `anicraft`, `cadcraft`, `craft-anything`,
  * `deckcraft`, `designcraft`, `effectcraft`, `figcraft`, `filmcraft`, `gridcraft`,
- * `mailcraft`, `notecraft`, `pdfcraft`, `photocraft`, `solidcraft`, `soundcraft`,
- * `texturecraft`, `wordcraft`).
+ * `lightcraft`, `mailcraft`, `materialcraft`, `notecraft`, `pdfcraft`, `photocraft`,
+ * `solidcraft`, `soundcraft`, `texturecraft`, `wordcraft`).
  *
  * Registers workspace-confined `mcp__<serverName>__*` tools directly onto
  * `@aethroxis/tools` so coding agents can create, edit, inspect, export, and
@@ -55,6 +55,8 @@ const COMMUNITY_PROFILES: readonly CommunityDomainProfile[] = [
   { platformId: 'artcraft-designcraft', serverName: 'designcraft', displayName: 'DesignCraft', projectExt: '.des', exportExt: '.svg', itemNoun: 'spread', defaultTitle: 'DesignCraft Layout' },
   { platformId: 'artcraft-anicraft', serverName: 'anicraft', displayName: 'AniCraft', projectExt: '.ani', exportExt: '.svg', itemNoun: 'keyframe', defaultTitle: 'AniCraft Animation' },
   { platformId: 'artcraft-texturecraft', serverName: 'texturecraft', displayName: 'TextureCraft', projectExt: '.tex', exportExt: '.svg', itemNoun: 'channel', defaultTitle: 'TextureCraft Material' },
+  { platformId: 'artcraft-lightcraft', serverName: 'lightcraft', displayName: 'LightCraft', projectExt: '.light', exportExt: '.svg', itemNoun: 'adjustment', defaultTitle: 'LightCraft Catalog' },
+  { platformId: 'artcraft-materialcraft', serverName: 'materialcraft', displayName: 'MaterialCraft', projectExt: '.mat', exportExt: '.svg', itemNoun: 'node', defaultTitle: 'MaterialCraft Graph' },
   { platformId: 'artcraft-effectcraft', serverName: 'effectcraft', displayName: 'EffectCraft', projectExt: '.efx', exportExt: '.svg', itemNoun: 'effect', defaultTitle: 'EffectCraft Comp' },
   { platformId: 'artcraft-filmcraft', serverName: 'filmcraft', displayName: 'FilmCraft', projectExt: '.film', exportExt: '.json', itemNoun: 'clip', defaultTitle: 'FilmCraft Timeline' },
   { platformId: 'artcraft-soundcraft', serverName: 'soundcraft', displayName: 'SoundCraft', projectExt: '.daw', exportExt: '.wav', itemNoun: 'track', defaultTitle: 'SoundCraft Session' },

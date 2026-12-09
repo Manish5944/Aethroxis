@@ -88,7 +88,7 @@ describe('PlatformIntegrationsService Host bridge', () => {
     vi.stubGlobal('fetch', fetchMock)
 
     const { service } = await mountHostIntegrations()
-    expect(COMMUNITY_APPS_CATALOG).toHaveLength(18)
+    expect(COMMUNITY_APPS_CATALOG).toHaveLength(20)
     expect(COMMUNITY_APPS_CATALOG[0]?.id).toBe('artcraft-vectorcraft')
 
     const installedSnap = await service.syncPlatformState({
@@ -106,14 +106,17 @@ describe('PlatformIntegrationsService Host bridge', () => {
     expect(installedSnap.communityVersions?.['artcraft-vectorcraft']?.version).toBe('0.25.3')
 
     const refreshed = await service.refreshCommunityVersions(true)
-    expect(Object.keys(refreshed.communityVersions ?? {})).toHaveLength(18)
+    expect(Object.keys(refreshed.communityVersions ?? {})).toHaveLength(20)
     expect(refreshed.communityVersions?.['artcraft-vectorcraft']).toMatchObject({
       version: '0.26.0',
       releaseUrl: 'https://github.com/storytold/vectorcraft/releases/tag/v0.26.0',
       source: 'github',
     })
 
-    const allowedUrls = new Set(COMMUNITY_APPS_CATALOG.map(a => `https://api.github.com/repos/${a.repo}/releases/latest`))
+    const allowedUrls = new Set(COMMUNITY_APPS_CATALOG.flatMap(a => [
+      `https://api.github.com/repos/${a.repo}/releases/latest`,
+      `https://github.com/${a.repo}/releases/latest`,
+    ]))
     for (const [callUrl] of fetchMock.mock.calls) {
       expect(allowedUrls.has(String(callUrl))).toBe(true)
     }
@@ -386,6 +389,8 @@ describe('PlatformIntegrationsService Host bridge', () => {
       { id: 'artcraft-pdfcraft', server: 'pdfcraft', file: 'out/doc.pdfc', expectedExport: 'out/doc.pdf', magic: '%PDF-1.4' },
       { id: 'artcraft-mailcraft', server: 'mailcraft', file: 'out/msg.mail', expectedExport: 'out/msg.eml', magic: 'Subject: Test Subject' },
       { id: 'artcraft-photocraft', server: 'photocraft', file: 'out/photo.photo', expectedExport: 'out/photo.svg', magic: '<svg xmlns=' },
+      { id: 'artcraft-lightcraft', server: 'lightcraft', file: 'out/raw.light', expectedExport: 'out/raw.svg', magic: '<svg xmlns=' },
+      { id: 'artcraft-materialcraft', server: 'materialcraft', file: 'out/pbr.mat', expectedExport: 'out/pbr.svg', magic: '<svg xmlns=' },
     ] as const
 
     const exec = { signal: new AbortController().signal, agent: { session: 's1' } }
@@ -407,5 +412,64 @@ describe('PlatformIntegrationsService Host bridge', () => {
       await service.removePlatform(c.id)
       expect(registered.has(`mcp__${c.server}__new_document`)).toBe(false)
     }
+  })
+
+  it('installs LightCraft via GitHub web release redirects even when GitHub REST API returns 403 rate limit', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'aethroxis-web-rel-'))
+    const sampleDir = path.join(tmpRoot, 'sample')
+    await fs.mkdir(sampleDir, { recursive: true })
+    await fs.writeFile(path.join(sampleDir, 'index.html'), '<!doctype html><title>LightCraft</title>\n', 'utf8')
+    const zipPath = path.join(tmpRoot, 'lightcraft-web-0.22.0.zip')
+    execFileSync('tar', ['-a', '-cf', zipPath, '-C', sampleDir, 'index.html'])
+    const zipBytes = await fs.readFile(zipPath)
+    const zipSha256 = createHash('sha256').update(zipBytes).digest('hex')
+
+    const prevHome = process.env.USERPROFILE
+    const prevHomePosix = process.env.HOME
+    process.env.USERPROFILE = tmpRoot
+    process.env.HOME = tmpRoot
+    onTestFinished(async () => {
+      if (prevHome === undefined) delete process.env.USERPROFILE
+      else process.env.USERPROFILE = prevHome
+      if (prevHomePosix === undefined) delete process.env.HOME
+      else process.env.HOME = prevHomePosix
+      await fs.rm(tmpRoot, { recursive: true, force: true })
+    })
+
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
+      const url = String(input)
+      if (url.startsWith('https://api.github.com/')) {
+        return new Response('rate limit exceeded', { status: 403 })
+      }
+      if (url === 'https://github.com/storytold/lightcraft/releases/latest') {
+        const res = new Response('', { status: 200 })
+        Object.defineProperty(res, 'url', { value: 'https://github.com/storytold/lightcraft/releases/tag/v0.22.0' })
+        return res
+      }
+      if (url === 'https://github.com/storytold/lightcraft/releases/expanded_assets/v0.22.0') {
+        return new Response(
+          '<a href="/storytold/lightcraft/releases/download/v0.22.0/lightcraft-web-0.22.0.zip">zip</a>'
+          + '<a href="/storytold/lightcraft/releases/download/v0.22.0/SHA256SUMS.txt">sha</a>',
+          { status: 200 },
+        )
+      }
+      if (url === 'https://github.com/storytold/lightcraft/releases/download/v0.22.0/SHA256SUMS.txt') {
+        return new Response(`${zipSha256}  lightcraft-web-0.22.0.zip\n`, { status: 200 })
+      }
+      if (url === 'https://github.com/storytold/lightcraft/releases/download/v0.22.0/lightcraft-web-0.22.0.zip') {
+        return new Response(new Uint8Array(zipBytes), {
+          status: 200,
+          headers: { 'content-length': String(zipBytes.byteLength) },
+        })
+      }
+      return new Response('{}', { status: 404 })
+    }))
+
+    const { service } = await mountHostIntegrations()
+    const snap = await service.installCommunityPlatform('artcraft-lightcraft')
+    expect(snap.platforms).toEqual([
+      { platformId: 'artcraft-lightcraft', installed: true, enabled: true },
+    ])
+    expect(snap.communityVersions?.['artcraft-lightcraft']?.version).toBe('0.22.0')
   })
 })
