@@ -502,4 +502,72 @@ describe('PlatformIntegrationsService Host bridge', () => {
     ])
     expect(snap.communityVersions?.['artcraft-lightcraft']?.version).toBe('0.22.0')
   })
+
+  it('prefers native portable/CLI archives over -web- when available and discovers extracted -cli binary inside runtime dir', async () => {
+    const tmpRoot = await fs.mkdtemp(path.join(os.tmpdir(), 'aethroxis-native-cli-'))
+    const sampleDir = path.join(tmpRoot, 'pkg', 'photocraft-0.24.4-windows-x64-portable')
+    await fs.mkdir(sampleDir, { recursive: true })
+    const cliExt = process.platform === 'win32' ? '.exe' : ''
+    const nativeArchiveName = process.platform === 'win32'
+      ? (process.arch === 'arm64' ? 'photocraft-0.24.4-windows-arm64-portable.zip' : 'photocraft-0.24.4-windows-x64-portable.zip')
+      : (process.platform === 'darwin'
+        ? 'photocraft-cli-0.24.4-macos-universal.zip'
+        : `photocraft-cli-0.24.4-linux-${process.arch === 'arm64' ? 'aarch64' : 'x86_64'}.tar.gz`)
+
+    await fs.writeFile(path.join(sampleDir, `photocraft-cli${cliExt}`), 'native-cli-stub', { mode: 0o755 })
+    const archivePath = path.join(tmpRoot, nativeArchiveName)
+    execFileSync('tar', ['-a', '-cf', archivePath, '-C', path.join(tmpRoot, 'pkg'), 'photocraft-0.24.4-windows-x64-portable'])
+    const archiveBytes = await fs.readFile(archivePath)
+    const archiveSha256 = createHash('sha256').update(archiveBytes).digest('hex')
+
+    const prevHome = process.env.USERPROFILE
+    const prevHomePosix = process.env.HOME
+    process.env.USERPROFILE = tmpRoot
+    process.env.HOME = tmpRoot
+    onTestFinished(async () => {
+      if (prevHome === undefined) delete process.env.USERPROFILE
+      else process.env.USERPROFILE = prevHome
+      if (prevHomePosix === undefined) delete process.env.HOME
+      else process.env.HOME = prevHomePosix
+      await fs.rm(tmpRoot, { recursive: true, force: true })
+    })
+
+    const requestedAssets: string[] = []
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL) => {
+      const url = String(input)
+      if (url === 'https://github.com/storytold/photocraft/releases/latest') {
+        const res = new Response('', { status: 200 })
+        Object.defineProperty(res, 'url', { value: 'https://github.com/storytold/photocraft/releases/tag/v0.24.4' })
+        return res
+      }
+      if (url === 'https://github.com/storytold/photocraft/releases/expanded_assets/v0.24.4') {
+        return new Response(
+          '<a href="/storytold/photocraft/releases/download/v0.24.4/photocraft-web-0.24.4.zip">web</a>'
+          + `<a href="/storytold/photocraft/releases/download/v0.24.4/${nativeArchiveName}">native</a>`
+          + '<a href="/storytold/photocraft/releases/download/v0.24.4/SHA256SUMS.txt">sha</a>',
+          { status: 200 },
+        )
+      }
+      if (url === 'https://github.com/storytold/photocraft/releases/download/v0.24.4/SHA256SUMS.txt') {
+        return new Response(`${archiveSha256}  ${nativeArchiveName}\n`, { status: 200 })
+      }
+      if (url.startsWith('https://github.com/storytold/photocraft/releases/download/v0.24.4/')) {
+        requestedAssets.push(url.split('/').pop() ?? '')
+        return new Response(new Uint8Array(archiveBytes), {
+          status: 200,
+          headers: { 'content-length': String(archiveBytes.byteLength) },
+        })
+      }
+      return new Response('{}', { status: 404 })
+    }))
+
+    const { service } = await mountHostIntegrations()
+    const snap = await service.installCommunityPlatform('artcraft-photocraft')
+    expect(snap.platforms).toEqual([
+      { platformId: 'artcraft-photocraft', installed: true, enabled: true },
+    ])
+    expect(requestedAssets).toEqual([nativeArchiveName])
+    const manifestRaw = await fs.readFile(path.join(tmpRoot, '.aethroxis', 'runtimes', 'artcraft-photocraft', 'manifest.json'), 'utf8')
+    expect(JSON.parse(manifestRaw)).toMatchObject({ assetName: nativeArchiveName, version: '0.24.4' })
+  })
 })

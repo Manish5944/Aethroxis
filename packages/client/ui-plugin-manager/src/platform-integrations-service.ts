@@ -60,6 +60,13 @@ const MAX_DOWNLOAD_ATTEMPTS = 8
 const EXTRACTION_TIMEOUT_MS = 120_000
 const RELEASE_FETCH_CONCURRENCY = 4
 const execFileAsync = promisify(execFile)
+const CLI_MCP_HELP_CACHE = new Map<string, string>()
+
+interface ManagedRuntimeManifest {
+  readonly version: string
+  readonly assetName: string
+  readonly runtimeDir: string
+}
 
 const storedPlatformSchema = z.object({
   platformId: z.string().min(1),
@@ -135,6 +142,13 @@ function sanitizeCustomMcpForClient(server: CustomMcpServerConfig): CustomMcpSer
   }
 }
 
+interface McpForkEntry {
+  readonly serverName: string
+  readonly configHash: string
+  readonly fork: { dispose(): Promise<unknown> | void }
+  status: McpLiveStatus
+}
+
 /**
  * Host Remote & runtime supervisor managing durable platform toggles
  * and user-configured custom MCP connections.
@@ -146,7 +160,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
   private mcpsTable: KvTable<string, CustomMcpServerConfig> | undefined
   private readonly loadReady: Promise<void>
   private toolsScope: Context | undefined
-  private readonly mcpForks = new Map<string, { serverName: string; configHash: string; fork: Fiber; status: McpLiveStatus }>()
+  private readonly mcpForks = new Map<string, McpForkEntry>()
   private readonly builtinMcpRegistrations = new Map<string, BuiltinMcpRegistration | BuiltinCommunityMcpRegistration>()
   private readonly communityVersions = new Map<string, CommunityAppVersionInfo>()
   private readonly communityInstallProgress = new Map<string, CommunityInstallProgress>()
@@ -451,81 +465,87 @@ export class PlatformIntegrationsService extends TypertRemoteService {
 
     const existingBinary = resolveAllowlistedCommunityBinary(app)
     const runtimeRoot = communityRuntimeBaseDir(app.id)
+    const existingManifest = readManagedRuntimeManifest(app.id)
 
-    if (existingBinary === null && !hasManagedRuntimeManifest(app.id)) {
+    if (existingBinary === null) {
       const release = await fetchLatestCommunityReleaseAssets(app, this.lifetime.signal)
       const asset = selectCommunityArchiveAsset(app, release.assets)
       if (!asset) {
         throw new RemoteError('gateway/internal', `No downloadable runtime archive found in ${app.repo}`, {})
       }
-      const checksumUrl = release.assets.find(a => a.name.toLowerCase() === 'sha256sums.txt')?.browserDownloadUrl
-      const expectedSha256 = checksumUrl ? await fetchAssetChecksum(app, checksumUrl, asset.name, this.lifetime.signal) : null
+      const alreadyCurrent = existingManifest !== null
+        && existingManifest.version === release.version
+        && existingManifest.assetName === asset.name
+      if (!alreadyCurrent) {
+        const checksumUrl = release.assets.find(a => a.name.toLowerCase() === 'sha256sums.txt')?.browserDownloadUrl
+        const expectedSha256 = checksumUrl ? await fetchAssetChecksum(app, checksumUrl, asset.name, this.lifetime.signal) : null
 
-      await fs.promises.mkdir(runtimeRoot, { recursive: true })
-      const tempZip = path.join(runtimeRoot, `${asset.name}.part`)
-      const tempMeta = `${tempZip}.meta.json`
-      let cleanupTempFiles = false
-      try {
-        await downloadVerifiedArchive({
-          app,
-          version: release.version,
-          assetName: asset.name,
-          url: asset.browserDownloadUrl,
-          destFile: tempZip,
-          metaFile: tempMeta,
-          signal: this.lifetime.signal,
-          onProgress: (percent) => {
-            this.communityInstallProgress.set(app.id, {
-              platformId: app.id,
-              phase: 'downloading',
-              percent: Math.min(90, Math.max(8, percent)),
-            })
-          },
-        })
+        await fs.promises.mkdir(runtimeRoot, { recursive: true })
+        const tempZip = path.join(runtimeRoot, `${asset.name}.part`)
+        const tempMeta = `${tempZip}.meta.json`
+        let cleanupTempFiles = false
+        try {
+          await downloadVerifiedArchive({
+            app,
+            version: release.version,
+            assetName: asset.name,
+            url: asset.browserDownloadUrl,
+            destFile: tempZip,
+            metaFile: tempMeta,
+            signal: this.lifetime.signal,
+            onProgress: (percent) => {
+              this.communityInstallProgress.set(app.id, {
+                platformId: app.id,
+                phase: 'downloading',
+                percent: Math.min(90, Math.max(8, percent)),
+              })
+            },
+          })
 
-        this.communityInstallProgress.set(app.id, {
-          platformId: app.id,
-          phase: 'verifying',
-          percent: 93,
-        })
-        if (expectedSha256 !== null) {
-          const actual = await sha256File(tempZip)
-          if (actual.toLowerCase() !== expectedSha256.toLowerCase()) {
-            cleanupTempFiles = true
-            throw new RemoteError('gateway/internal', `SHA-256 verification failed for ${asset.name}`, {})
+          this.communityInstallProgress.set(app.id, {
+            platformId: app.id,
+            phase: 'verifying',
+            percent: 93,
+          })
+          if (expectedSha256 !== null) {
+            const actual = await sha256File(tempZip)
+            if (actual.toLowerCase() !== expectedSha256.toLowerCase()) {
+              cleanupTempFiles = true
+              throw new RemoteError('gateway/internal', `SHA-256 verification failed for ${asset.name}`, {})
+            }
           }
-        }
 
-        this.communityInstallProgress.set(app.id, {
-          platformId: app.id,
-          phase: 'extracting',
-          percent: 97,
-        })
-        const versionDir = path.join(runtimeRoot, release.version)
-        await fs.promises.rm(versionDir, { recursive: true, force: true })
-        await fs.promises.mkdir(versionDir, { recursive: true })
-        await extractZipArchive(tempZip, versionDir)
-        cleanupTempFiles = true
+          this.communityInstallProgress.set(app.id, {
+            platformId: app.id,
+            phase: 'extracting',
+            percent: 97,
+          })
+          const versionDir = path.join(runtimeRoot, release.version)
+          await fs.promises.rm(versionDir, { recursive: true, force: true })
+          await fs.promises.mkdir(versionDir, { recursive: true })
+          await extractZipArchive(tempZip, versionDir)
+          cleanupTempFiles = true
 
-        const manifestPath = path.join(runtimeRoot, 'manifest.json')
-        await fs.promises.writeFile(manifestPath, `${JSON.stringify({
-          platformId: app.id,
-          version: release.version,
-          assetName: asset.name,
-          runtimeDir: versionDir,
-          installedAt: new Date().toISOString(),
-        }, null, 2)}\n`, 'utf8')
+          const manifestPath = path.join(runtimeRoot, 'manifest.json')
+          await fs.promises.writeFile(manifestPath, `${JSON.stringify({
+            platformId: app.id,
+            version: release.version,
+            assetName: asset.name,
+            runtimeDir: versionDir,
+            installedAt: new Date().toISOString(),
+          }, null, 2)}\n`, 'utf8')
 
-        this.communityVersions.set(app.id, {
-          version: release.version,
-          releaseUrl: release.releaseUrl,
-          checkedAt: new Date().toISOString(),
-          source: 'github',
-        })
-      } finally {
-        if (cleanupTempFiles) {
-          await fs.promises.rm(tempZip, { force: true }).catch(() => undefined)
-          await fs.promises.rm(tempMeta, { force: true }).catch(() => undefined)
+          this.communityVersions.set(app.id, {
+            version: release.version,
+            releaseUrl: release.releaseUrl,
+            checkedAt: new Date().toISOString(),
+            source: 'github',
+          })
+        } finally {
+          if (cleanupTempFiles) {
+            await fs.promises.rm(tempZip, { force: true }).catch(() => undefined)
+            await fs.promises.rm(tempMeta, { force: true }).catch(() => undefined)
+          }
         }
       }
     }
@@ -578,14 +598,25 @@ export class PlatformIntegrationsService extends TypertRemoteService {
     }))
   }
 
+  private ensureBuiltinRegistration(id: string): void {
+    if (!this.toolsScope || this.builtinMcpRegistrations.has(id)) return
+    const reg = id === 'artcraft-vectorcraft'
+      ? registerBuiltinVectorCraftMcp(this.toolsScope)
+      : registerBuiltinCommunityMcp(this.toolsScope, id)
+    if (reg.toolNames.length > 0) {
+      this.builtinMcpRegistrations.set(id, reg)
+    }
+  }
+
   private syncMcpConnections(): void {
     if (!this.toolsScope) return
-    const desired = new Map<string, McpClientConfig>()
+    const desired = new Map<string, { readonly cfg: McpClientConfig; readonly nativeApp?: CommunityAppSpec; readonly command?: string }>()
     const desiredBuiltins = new Set<string>()
+    const workspaceRoots = collectHostWorkspaceRoots(this.ctx)
 
     for (const server of this.customMcps.values()) {
       if (!server.enabled) continue
-      desired.set(`custom:${server.id}`, toCustomMcpConfig(server))
+      desired.set(`custom:${server.id}`, { cfg: toCustomMcpConfig(server) })
     }
 
     for (const app of COMMUNITY_APPS_CATALOG) {
@@ -593,7 +624,11 @@ export class PlatformIntegrationsService extends TypertRemoteService {
       if (record?.installed !== true || !record.enabled) continue
       const command = resolveAllowlistedCommunityBinary(app)
       if (command !== null) {
-        desired.set(`community:${app.id}`, toCommunityMcpConfig(app, command))
+        desired.set(`community:${app.id}`, {
+          cfg: toCommunityMcpConfig(app, command, workspaceRoots),
+          nativeApp: app,
+          command,
+        })
       } else {
         desiredBuiltins.add(app.id)
       }
@@ -607,46 +642,107 @@ export class PlatformIntegrationsService extends TypertRemoteService {
     }
 
     for (const id of desiredBuiltins) {
-      if (!this.builtinMcpRegistrations.has(id)) {
-        const reg = id === 'artcraft-vectorcraft'
-          ? registerBuiltinVectorCraftMcp(this.toolsScope)
-          : registerBuiltinCommunityMcp(this.toolsScope, id)
-        if (reg.toolNames.length > 0) {
-          this.builtinMcpRegistrations.set(id, reg)
-        }
-      }
+      this.ensureBuiltinRegistration(id)
     }
 
     for (const [key, current] of this.mcpForks.entries()) {
-      const nextCfg = desired.get(key)
-      const nextHash = nextCfg ? JSON.stringify(nextCfg) : ''
-      if (nextCfg === undefined || current.configHash !== nextHash) {
+      const nextEntry = desired.get(key)
+      const nextHash = nextEntry ? JSON.stringify(nextEntry.cfg) : ''
+      if (nextEntry === undefined || current.configHash !== nextHash) {
         this.mcpForks.delete(key)
         void current.fork.dispose()
       }
     }
 
-    for (const [key, cfg] of desired.entries()) {
+    for (const [key, target] of desired.entries()) {
       if (this.mcpForks.has(key)) continue
       const status: McpLiveStatus = {
-        serverName: cfg.serverName,
+        serverName: target.cfg.serverName,
         phase: 'connecting',
         toolCount: 0,
         toolNames: [],
       }
-      const fork = this.toolsScope.plugin(mcpClient, cfg)
+
+      if (target.nativeApp !== undefined && target.command !== undefined) {
+        const nativeApp = target.nativeApp
+        const command = target.command
+        const initialHash = JSON.stringify(target.cfg)
+        let activeFork: Fiber | undefined
+        const cancelController = new AbortController()
+        const isCancelled = (): boolean => cancelController.signal.aborted
+        const placeholderFork: { dispose(): Promise<unknown> } = {
+          dispose: async () => {
+            cancelController.abort()
+            await activeFork?.dispose()
+          },
+        }
+        this.mcpForks.set(key, {
+          serverName: target.cfg.serverName,
+          configHash: initialHash,
+          fork: placeholderFork,
+          status,
+        })
+        void (async () => {
+          const resolvedArgs = await resolveNativeCommunityMcpArgs(nativeApp, command, workspaceRoots)
+          if (isCancelled() || this.lifetime.signal.aborted || !this.toolsScope || !this.mcpForks.has(key)) return
+          const rec = this.records.get(nativeApp.id)
+          if (rec?.installed !== true || !rec.enabled) return
+
+          const resolvedCfg = toCommunityMcpConfig(nativeApp, command, workspaceRoots, resolvedArgs)
+          const fork = this.toolsScope.plugin(mcpClient, resolvedCfg)
+          activeFork = fork
+          await fork
+          if (isCancelled()) return
+          const entry = this.mcpForks.get(key)
+          if (!entry) return
+          const tools = this.listServerTools(nativeApp.serverName)
+          if (tools.length > 0) {
+            entry.status = {
+              serverName: nativeApp.serverName,
+              phase: 'connected',
+              toolCount: tools.length,
+              toolNames: tools,
+            }
+          } else {
+            this.ensureBuiltinRegistration(nativeApp.id)
+            const fallbackTools = this.listServerTools(nativeApp.serverName)
+            entry.status = {
+              serverName: nativeApp.serverName,
+              phase: fallbackTools.length > 0 ? 'connected' : 'connecting',
+              toolCount: fallbackTools.length,
+              toolNames: fallbackTools,
+            }
+          }
+        })().catch((error: unknown) => {
+          if (isCancelled()) return
+          this.ensureBuiltinRegistration(nativeApp.id)
+          const entry = this.mcpForks.get(key)
+          if (!entry) return
+          const fallbackTools = this.listServerTools(nativeApp.serverName)
+          entry.status = {
+            serverName: nativeApp.serverName,
+            phase: fallbackTools.length > 0 ? 'connected' : 'error',
+            toolCount: fallbackTools.length,
+            toolNames: fallbackTools,
+            error: error instanceof Error ? error.message : String(error),
+          }
+        })
+        continue
+      }
+
+      const fork = this.toolsScope.plugin(mcpClient, target.cfg)
       this.mcpForks.set(key, {
-        serverName: cfg.serverName,
-        configHash: JSON.stringify(cfg),
+        serverName: target.cfg.serverName,
+        configHash: JSON.stringify(target.cfg),
         fork,
         status,
       })
       void Promise.resolve(fork).then(() => {
         const entry = this.mcpForks.get(key)
         if (!entry) return
-        const tools = this.listServerTools(cfg.serverName)
+        const tools = this.listServerTools(target.cfg.serverName)
         entry.status = {
-          serverName: cfg.serverName,
+          serverName: target.cfg.serverName,
           phase: tools.length > 0 ? 'connected' : 'connecting',
           toolCount: tools.length,
           toolNames: tools,
@@ -655,7 +751,7 @@ export class PlatformIntegrationsService extends TypertRemoteService {
         const entry = this.mcpForks.get(key)
         if (!entry) return
         entry.status = {
-          serverName: cfg.serverName,
+          serverName: target.cfg.serverName,
           phase: 'error',
           toolCount: 0,
           toolNames: [],
@@ -699,17 +795,113 @@ function toCustomMcpConfig(server: CustomMcpServerConfig): McpClientConfig {
   }
 }
 
-function toCommunityMcpConfig(app: CommunityAppSpec, command: string): McpClientConfig {
-  const args = app.id === 'artcraft-vectorcraft'
-    ? [...app.cliArgs, '--headless', '--when-closed', 'headless']
-    : [...app.cliArgs]
+function collectHostWorkspaceRoots(ctx: Context): string[] {
+  const candidates: string[] = []
+  const registry = ctx.get('workspaceRegistry') as { list?: () => readonly { readonly path?: string }[] } | undefined
+  if (registry && typeof registry.list === 'function') {
+    for (const ws of registry.list()) {
+      if (typeof ws.path === 'string' && ws.path.trim() !== '') {
+        candidates.push(ws.path.trim())
+      }
+    }
+  }
+  candidates.push(process.cwd())
+  const home = os.homedir()
+  if (home) candidates.push(home)
+
+  const seen = new Set<string>()
+  const valid: string[] = []
+  for (const dir of candidates) {
+    const abs = path.resolve(dir)
+    if (seen.has(abs)) continue
+    try {
+      if (fs.statSync(abs).isDirectory()) {
+        seen.add(abs)
+        valid.push(abs)
+      }
+    } catch {
+      // Ignore absent or inaccessible directory entries.
+    }
+  }
+  return valid.length > 0 ? valid : [path.resolve(os.tmpdir())]
+}
+
+function parseHelpFlagSet(helpText: string): Set<string> {
+  const flags = new Set<string>()
+  for (const match of helpText.matchAll(/--[a-z][a-z0-9-]*/g)) {
+    flags.add(match[0])
+  }
+  return flags
+}
+
+async function resolveNativeCommunityMcpArgs(
+  app: CommunityAppSpec,
+  command: string,
+  roots: readonly string[],
+): Promise<readonly string[]> {
+  let helpText = CLI_MCP_HELP_CACHE.get(command)
+  if (helpText === undefined) {
+    try {
+      const res = await execFileAsync(command, ['mcp', '--help'], { timeout: 5_000 })
+      helpText = `${res.stdout}\n${res.stderr}`
+    } catch (err: unknown) {
+      const holder = err as { readonly stdout?: unknown; readonly stderr?: unknown }
+      const out = typeof holder.stdout === 'string' ? holder.stdout : ''
+      const errOut = typeof holder.stderr === 'string' ? holder.stderr : ''
+      helpText = `${out}\n${errOut}`
+    }
+    CLI_MCP_HELP_CACHE.set(command, helpText)
+  }
+
+  const flags = parseHelpFlagSet(helpText)
+  const args: string[] = ['mcp']
+  if (flags.has('--headless')) {
+    args.push('--headless')
+  } else if (flags.has('--when-closed')) {
+    args.push('--when-closed', 'headless')
+  }
+
+  const primaryRoot = roots[0] ?? process.cwd()
+  if (flags.has('--automation-read-root')) {
+    for (const r of roots) {
+      args.push('--automation-read-root', r)
+    }
+  } else if (flags.has('--read-root')) {
+    args.push('--read-root', primaryRoot)
+  } else if (flags.has('--allow-path')) {
+    for (const r of roots) {
+      args.push('--allow-path', r)
+    }
+  } else if (flags.has('--files')) {
+    args.push('--files', primaryRoot)
+  }
+
+  if (flags.has('--automation-write-root')) {
+    args.push('--automation-write-root', primaryRoot)
+  } else if (flags.has('--write-root')) {
+    args.push('--write-root', primaryRoot)
+  }
+
+  if (app.id === 'artcraft-mailcraft' && flags.has('--sample')) {
+    args.push('--sample')
+  }
+  return args
+}
+
+function toCommunityMcpConfig(
+  app: CommunityAppSpec,
+  command: string,
+  roots: readonly string[],
+  resolvedArgs?: readonly string[],
+): McpClientConfig {
+  const args = resolvedArgs ? [...resolvedArgs] : [...app.cliArgs]
   return {
     transport: 'stdio',
     serverName: app.serverName,
     command,
     args,
     env: {},
-    cwd: '',
+    cwd: roots[0] ?? '',
     toolCallTimeoutMs: 60_000,
     failOnStartupError: false,
     maxInstructionBytes: 32_768,
@@ -876,13 +1068,31 @@ function communityRuntimeBaseDir(appId: string): string {
   return path.join(os.homedir(), '.aethroxis', 'runtimes', appId)
 }
 
-function hasManagedRuntimeManifest(appId: string): boolean {
+function readManagedRuntimeManifest(appId: string): ManagedRuntimeManifest | null {
   try {
-    fs.accessSync(path.join(communityRuntimeBaseDir(appId), 'manifest.json'), fs.constants.F_OK)
-    return true
+    const raw = fs.readFileSync(path.join(communityRuntimeBaseDir(appId), 'manifest.json'), 'utf8')
+    const parsed: unknown = JSON.parse(raw)
+    if (
+      typeof parsed === 'object'
+      && parsed !== null
+      && 'version' in parsed && typeof parsed.version === 'string'
+      && 'assetName' in parsed && typeof parsed.assetName === 'string'
+      && 'runtimeDir' in parsed && typeof parsed.runtimeDir === 'string'
+    ) {
+      return {
+        version: parsed.version,
+        assetName: parsed.assetName,
+        runtimeDir: parsed.runtimeDir,
+      }
+    }
+    return null
   } catch {
-    return false
+    return null
   }
+}
+
+function hasManagedRuntimeManifest(appId: string): boolean {
+  return readManagedRuntimeManifest(appId) !== null
 }
 
 function hasInstalledCommunityRuntime(app: CommunityAppSpec): boolean {
@@ -981,26 +1191,55 @@ function selectCommunityArchiveAsset(
   app: CommunityAppSpec,
   assets: readonly ReleaseAssetInfo[],
 ): ReleaseAssetInfo | undefined {
+  const isTarGzAllowed = process.platform === 'linux'
   const candidates = assets.filter(a =>
-    a.name.endsWith('.zip')
+    (a.name.endsWith('.zip') || (isTarGzAllowed && a.name.endsWith('.tar.gz')))
     && !a.name.endsWith('.pdb.zip')
     && !a.name.includes('-symbols.')
-    && !a.name.includes('policy-templates'),
+    && !a.name.includes('policy-templates')
+    && !a.name.endsWith('.asc')
+    && !a.name.endsWith('.sig')
+    && !a.name.endsWith('.zsync'),
   )
   const webZip = candidates.find(a => a.name.startsWith(`${app.serverName}-web-`))
-  if (webZip) return webZip
+
   if (process.platform === 'win32') {
     const archTag = process.arch === 'arm64' ? 'windows-arm64' : 'windows-x64'
-    const winMatch = candidates.find(a => a.name.includes(archTag))
-      ?? candidates.find(a => a.name.includes('windows-x64'))
-      ?? candidates.find(a => a.name.includes('windows-'))
-    if (winMatch) return winMatch
+    const cliWinMatch = candidates.find(a => a.name.includes('-cli-') && a.name.includes(archTag))
+      ?? candidates.find(a => a.name.includes('-cli-') && a.name.includes('windows-x64'))
+    if (cliWinMatch) return cliWinMatch
+
+    // NoteCraft's Windows portable zip currently ships no headless CLI binary; retain -web- fallback there.
+    if (app.id !== 'artcraft-notecraft') {
+      const portableMatch = candidates.find(a => a.name.includes(`${archTag}-portable`))
+        ?? candidates.find(a => a.name.includes('windows-x64-portable'))
+        ?? candidates.find(a => a.name.includes('windows-') && a.name.includes('portable'))
+      if (portableMatch) return portableMatch
+    }
+    if (webZip) return webZip
+    return candidates.find(a => a.name.includes('windows-')) ?? candidates[0]
   }
+
   if (process.platform === 'darwin') {
-    const macMatch = candidates.find(a => a.name.includes('-macos'))
-    if (macMatch) return macMatch
+    const macArch = process.arch === 'arm64' ? 'aarch64' : 'x86_64'
+    const cliMacMatch = candidates.find(a => a.name.includes('-cli-') && a.name.includes(`macos-${macArch}`))
+      ?? candidates.find(a => a.name.includes('-cli-') && a.name.includes('macos-universal'))
+      ?? candidates.find(a => a.name.includes('-cli-') && a.name.includes('macos'))
+    if (cliMacMatch) return cliMacMatch
+    if (webZip) return webZip
+    return candidates.find(a => a.name.includes('-macos')) ?? candidates[0]
   }
-  return candidates[0]
+
+  if (process.platform === 'linux') {
+    const linuxArch = process.arch === 'arm64' ? 'aarch64' : 'x86_64'
+    const cliLinuxMatch = candidates.find(a => a.name.includes('-cli-') && a.name.includes(`linux-${linuxArch}`))
+      ?? candidates.find(a => a.name.includes('-cli-') && a.name.includes('linux-x86_64'))
+    if (cliLinuxMatch) return cliLinuxMatch
+    if (webZip) return webZip
+    return candidates.find(a => a.name.includes(`linux-${linuxArch}`)) ?? candidates[0]
+  }
+
+  return webZip ?? candidates[0]
 }
 
 async function fetchAssetChecksum(
@@ -1361,7 +1600,46 @@ async function extractZipArchive(zipPath: string, destDir: string): Promise<void
   }
 }
 
+function findExactBinaryInTree(rootDir: string, cliFileName: string, accessMode: number, depth = 0): string | null {
+  if (depth > 3) return null
+  const direct = path.join(rootDir, cliFileName)
+  try {
+    fs.accessSync(direct, accessMode)
+    return direct
+  } catch {
+    // Check immediate version or portable subdirectories next.
+  }
+  let entries: fs.Dirent[]
+  try {
+    entries = fs.readdirSync(rootDir, { withFileTypes: true })
+  } catch {
+    return null
+  }
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+    const found = findExactBinaryInTree(path.join(rootDir, entry.name), cliFileName, accessMode, depth + 1)
+    if (found !== null) return found
+  }
+  return null
+}
+
 function resolveAllowlistedCommunityBinary(app: CommunityAppSpec): string | null {
+  const exts = process.platform === 'win32' ? ['.exe', ''] : ['']
+  const accessMode = process.platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK
+
+  // First check managed extracted runtimes strictly for the headless `-cli` binary (never GUI .exe).
+  if (CLI_BASENAME_PATTERN.test(app.cliCommand)) {
+    const runtimeRoot = communityRuntimeBaseDir(app.id)
+    const manifest = readManagedRuntimeManifest(app.id)
+    const managedRoots = manifest ? [manifest.runtimeDir, runtimeRoot] : [runtimeRoot]
+    for (const dir of managedRoots) {
+      for (const ext of exts) {
+        const hit = findExactBinaryInTree(dir, `${app.cliCommand}${ext}`, accessMode)
+        if (hit !== null) return hit
+      }
+    }
+  }
+
   const candidates = [app.cliCommand, app.cliCommand.replace(/-cli$/, '')]
     .filter(name => CLI_BASENAME_PATTERN.test(name))
   const searchDirs: string[] = []
@@ -1378,8 +1656,6 @@ function resolveAllowlistedCommunityBinary(app: CommunityAppSpec): string | null
     searchDirs.push(path.join(process.env.LOCALAPPDATA, 'ArtCraft', 'bin'))
     searchDirs.push(path.join(process.env.LOCALAPPDATA, 'Programs', 'ArtCraft'))
   }
-  const exts = process.platform === 'win32' ? ['.exe', ''] : ['']
-  const accessMode = process.platform === 'win32' ? fs.constants.F_OK : fs.constants.X_OK
 
   for (const dir of searchDirs) {
     for (const base of candidates) {
