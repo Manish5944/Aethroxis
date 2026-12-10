@@ -220,21 +220,120 @@ function renderMinimalWav(doc: CommunityDocument): Buffer {
   return buf
 }
 
-function renderMinimalStl(doc: CommunityDocument): Buffer {
-  const label = doc.title.replace(/[^A-Za-z0-9_-]/g, '_') || 'solidcraft'
-  const lines = [`solid ${label}`]
-  const count = Math.max(1, doc.items.length)
-  for (let i = 0; i < count; i += 1) {
-    const x = i * 10
+const SVG_SHAPE_TAGS = new Set(['rect', 'circle', 'ellipse', 'line', 'polyline', 'polygon', 'path', 'text', 'group', 'frame'])
+const SAFE_SVG_ATTR_NAME = /^[A-Za-z_:-][A-Za-z0-9_.:-]*$/
+const MAX_SVG_DEPTH = 16
+
+function serializeSvgAttrs(attrs: Readonly<Record<string, unknown>>): string {
+  const parts: string[] = []
+  for (const [key, val] of Object.entries(attrs)) {
+    if (!SAFE_SVG_ATTR_NAME.test(key) || key.toLowerCase().startsWith('on')) continue
+    if (typeof val === 'string' || typeof val === 'number') {
+      parts.push(`${key}="${escapeXml(val)}"`)
+    }
+  }
+  return parts.length > 0 ? ` ${parts.join(' ')}` : ''
+}
+
+function renderSvgShapeItem(
+  item: Readonly<Record<string, unknown>>,
+  indent: string,
+  depth: number,
+): string | null {
+  if (depth > MAX_SVG_DEPTH) return null
+  const rawType = typeof item.type === 'string' ? item.type.toLowerCase() : (typeof item.d === 'string' ? 'path' : '')
+  if (!SVG_SHAPE_TAGS.has(rawType)) return null
+
+  const attrsSource: Record<string, unknown> = {}
+  const nestedAttrs = sanitizeMetadata(item.attrs)
+  for (const [k, v] of Object.entries(nestedAttrs)) {
+    attrsSource[k] = v
+  }
+  for (const field of ['x', 'y', 'width', 'height', 'rx', 'ry', 'cx', 'cy', 'r', 'x1', 'y1', 'x2', 'y2', 'points', 'd', 'fill', 'stroke', 'stroke-width', 'strokeWidth', 'opacity', 'transform', 'font-size', 'fontSize', 'font-family', 'text-anchor']) {
+    if (item[field] !== undefined && attrsSource[field] === undefined) {
+      const normalizedKey = field === 'strokeWidth' ? 'stroke-width' : (field === 'fontSize' ? 'font-size' : field)
+      attrsSource[normalizedKey] = item[field]
+    }
+  }
+  if (typeof item.id === 'string' && attrsSource.id === undefined) {
+    attrsSource.id = item.id
+  }
+
+  const tag = rawType === 'group' || rawType === 'frame' ? 'g' : rawType
+  const attrText = serializeSvgAttrs(attrsSource)
+  if (tag === 'text') {
+    const label = typeof item.text === 'string' ? item.text : (typeof item.title === 'string' ? item.title : '')
+    return `${indent}<text${attrText}>${escapeXml(label)}</text>`
+  }
+  if (tag === 'g') {
+    const children: string[] = []
+    if (rawType === 'frame' && (typeof attrsSource.width === 'number' || typeof attrsSource.fill === 'string')) {
+      const fx = typeof attrsSource.x === 'number' ? attrsSource.x : 0
+      const fy = typeof attrsSource.y === 'number' ? attrsSource.y : 0
+      const fw = typeof attrsSource.width === 'number' ? attrsSource.width : 320
+      const fh = typeof attrsSource.height === 'number' ? attrsSource.height : 200
+      const ffill = typeof attrsSource.fill === 'string' ? attrsSource.fill : '#ffffff'
+      const fstroke = typeof attrsSource.stroke === 'string' ? attrsSource.stroke : '#e5e7eb'
+      children.push(`${indent}  <rect x="${String(fx)}" y="${String(fy)}" width="${String(fw)}" height="${String(fh)}" rx="8" fill="${escapeXml(ffill)}" stroke="${escapeXml(fstroke)}"/>`)
+    }
+    if (Array.isArray(item.children)) {
+      const list: unknown[] = item.children
+      for (const childRaw of list) {
+        const childObj = sanitizeMetadata(childRaw)
+        const rendered = renderSvgShapeItem(childObj, `${indent}  `, depth + 1)
+        if (rendered !== null) children.push(rendered)
+      }
+    }
+    return `${indent}<g${attrText}>\n${children.join('\n')}\n${indent}</g>`
+  }
+  return `${indent}<${tag}${attrText}/>`
+}
+
+function appendStlBox(lines: string[], x0: number, y0: number, z0: number, w: number, h: number, d: number): void {
+  const x1 = x0 + w
+  const y1 = y0 + h
+  const z1 = z0 + d
+  type Vec3 = readonly [number, number, number]
+  const tri = (nx: number, ny: number, nz: number, a: Vec3, b: Vec3, c: Vec3): void => {
     lines.push(
-      '  facet normal 0 0 1',
+      `  facet normal ${String(nx)} ${String(ny)} ${String(nz)}`,
       '    outer loop',
-      `      vertex ${String(x)} 0 0`,
-      `      vertex ${String(x + 10)} 0 0`,
-      `      vertex ${String(x)} 10 0`,
+      `      vertex ${String(a[0])} ${String(a[1])} ${String(a[2])}`,
+      `      vertex ${String(b[0])} ${String(b[1])} ${String(b[2])}`,
+      `      vertex ${String(c[0])} ${String(c[1])} ${String(c[2])}`,
       '    endloop',
       '  endfacet',
     )
+  }
+  tri(0, 0, -1, [x0, y0, z0], [x1, y1, z0], [x1, y0, z0])
+  tri(0, 0, -1, [x0, y0, z0], [x0, y1, z0], [x1, y1, z0])
+  tri(0, 0, 1, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1])
+  tri(0, 0, 1, [x0, y0, z1], [x1, y1, z1], [x0, y1, z1])
+  tri(0, -1, 0, [x0, y0, z0], [x1, y0, z0], [x1, y0, z1])
+  tri(0, -1, 0, [x0, y0, z0], [x1, y0, z1], [x0, y0, z1])
+  tri(0, 1, 0, [x0, y1, z0], [x1, y1, z1], [x1, y1, z0])
+  tri(0, 1, 0, [x0, y1, z0], [x0, y1, z1], [x1, y1, z1])
+  tri(-1, 0, 0, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1])
+  tri(-1, 0, 0, [x0, y0, z0], [x0, y1, z1], [x0, y1, z0])
+  tri(1, 0, 0, [x1, y0, z0], [x1, y1, z1], [x1, y0, z1])
+  tri(1, 0, 0, [x1, y0, z0], [x1, y1, z0], [x1, y1, z1])
+}
+
+function renderMinimalStl(doc: CommunityDocument): Buffer {
+  const label = doc.title.replace(/[^A-Za-z0-9_-]/g, '_') || 'solidcraft'
+  const lines = [`solid ${label}`]
+  if (doc.items.length === 0) {
+    appendStlBox(lines, 0, 0, 0, 10, 10, 10)
+  } else {
+    doc.items.forEach((item, idx) => {
+      const w = typeof item.width === 'number' && item.width > 0 ? item.width : 10
+      const h = typeof item.height === 'number' && item.height > 0 ? item.height : 10
+      const d = typeof item.depth === 'number' && item.depth > 0 ? item.depth : 10
+      const x = typeof item.x === 'number' ? item.x : idx * (w + 4)
+      const y = typeof item.y === 'number' ? item.y : 0
+      const z = typeof item.z === 'number' ? item.z : 0
+      appendStlBox(lines, x, y, z, w, h, d)
+    })
   }
   lines.push(`endsolid ${label}`, '')
   return Buffer.from(lines.join('\n'), 'utf8')
@@ -280,19 +379,26 @@ function renderDomainExport(profile: CommunityDomainProfile, doc: CommunityDocum
     return Buffer.from(`${JSON.stringify(doc, null, 2)}\n`, 'utf8')
   }
 
-  // Visual apps (.svg preview export)
+  // Visual apps (.svg preview export): render vector/UI primitives when specified, else item cards
   const width = typeof doc.metadata.width === 'number' && doc.metadata.width > 0 ? Math.round(doc.metadata.width) : 800
   const height = typeof doc.metadata.height === 'number' && doc.metadata.height > 0 ? Math.round(doc.metadata.height) : 600
   const bg = typeof doc.metadata.background === 'string' ? doc.metadata.background : '#ffffff'
+  const hasShapes = doc.items.some((item) => {
+    const rawType = typeof item.type === 'string' ? item.type.toLowerCase() : (typeof item.d === 'string' ? 'path' : '')
+    return SVG_SHAPE_TAGS.has(rawType)
+  })
   const nodes = doc.items.map((item, idx) => {
+    const shapeSvg = renderSvgShapeItem(item, '  ', 0)
+    if (shapeSvg !== null) return shapeSvg
     const label = escapeXml(item.name ?? item.title ?? item.id ?? `${profile.itemNoun}-${String(idx + 1)}`)
-    const y = 72 + idx * 36
+    const y = (hasShapes ? 44 : 72) + idx * 36
     return `  <g data-item-id="${escapeXml(item.id)}"><rect x="32" y="${String(y - 20)}" width="${String(Math.max(160, width - 64))}" height="28" rx="6" fill="#f3f4f6" stroke="#d1d5db"/><text x="48" y="${String(y)}" font-family="sans-serif" font-size="13" fill="#111827">${label}</text></g>`
   }).join('\n')
   const svg = [
     `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}" viewBox="0 0 ${String(width)} ${String(height)}">`,
+    `  <title>${escapeXml(doc.title)}</title>`,
     `  <rect width="${String(width)}" height="${String(height)}" fill="${escapeXml(bg)}"/>`,
-    `  <text x="32" y="36" font-family="sans-serif" font-size="18" font-weight="600" fill="#111827">${escapeXml(doc.title)}</text>`,
+    ...(hasShapes ? [] : [`  <text x="32" y="36" font-family="sans-serif" font-size="18" font-weight="600" fill="#111827">${escapeXml(doc.title)}</text>`]),
     nodes,
     '</svg>',
     '',
@@ -479,18 +585,27 @@ export function registerBuiltinCommunityMcp(toolsScope: Context, platformId: str
     },
     {
       rawName: 'inspect_document',
-      description: `Inspect ${profile.displayName} project structure, metadata, and ${profile.itemNoun} entries in the workspace.`,
+      description: `Inspect ${profile.displayName} project structure, metadata, ${profile.itemNoun} entries, or exported ${profile.exportExt} files in the workspace.`,
       inputSchema: {
         type: 'object',
         required: ['path'],
         properties: {
-          path: { type: 'string', description: `Workspace path to the ${profile.projectExt} file.` },
+          path: { type: 'string', description: `Workspace path to the ${profile.projectExt} or exported ${profile.exportExt} file.` },
         },
       },
       async call(args, exec) {
         const root = await resolveWorkspaceRoot(toolsScope, exec)
         const target = resolveSafeWorkspacePath(profile.displayName, root, typeof args.path === 'string' ? args.path : defaultPath)
         await fs.access(target.abs)
+        if (target.abs.endsWith(profile.exportExt)) {
+          const buf = await fs.readFile(target.abs)
+          const isBinary = profile.exportExt === '.pdf' || profile.exportExt === '.wav'
+          const preview = isBinary ? `<binary ${profile.exportExt} ${String(buf.byteLength)} bytes>` : buf.toString('utf8').slice(0, 4000)
+          return mcpTextResult(
+            { path: target.rel, format: profile.exportExt.slice(1), bytes: buf.byteLength, ...(isBinary ? {} : { content: preview }) },
+            `${profile.displayName} export "${target.rel}" (${String(buf.byteLength)} bytes):\n${preview}`,
+          )
+        }
         const doc = await readOrCreateDoc(profile, target.abs)
         return mcpTextResult(
           { path: target.rel, title: doc.title, metadata: doc.metadata, items: doc.items },

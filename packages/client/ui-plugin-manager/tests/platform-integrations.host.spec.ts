@@ -409,9 +409,39 @@ describe('PlatformIntegrationsService Host bridge', () => {
       const exported = await fs.readFile(path.join(tmpWorkspace, c.expectedExport), 'utf8')
       expect(exported).toContain(c.magic)
 
+      if (c.id === 'artcraft-photocraft') {
+        const inspectTool = registered.get(`mcp__${c.server}__inspect_document`)
+        const svgInspection = await inspectTool?.execute({ path: c.expectedExport }, exec) as { structuredContent?: { format?: string } }
+        expect(svgInspection.structuredContent?.format).toBe('svg')
+      }
+
       await service.removePlatform(c.id)
       expect(registered.has(`mcp__${c.server}__new_document`)).toBe(false)
     }
+
+    // Verify rich FigCraft SVG frame/shape rendering matching VectorCraft fidelity
+    await service.syncPlatformState({ platformId: 'artcraft-figcraft', installed: true, enabled: true })
+    const figNew = registered.get('mcp__figcraft__new_document')
+    await figNew?.execute({
+      path: 'design/card.fig',
+      title: 'Card UI',
+      items: [
+        {
+          id: 'frame-1',
+          type: 'frame',
+          x: 20,
+          y: 20,
+          width: 320,
+          height: 180,
+          fill: '#f8fafc',
+          children: [{ id: 'badge', type: 'circle', cx: 60, cy: 60, r: 16, fill: '#3b82f6' }],
+        },
+      ],
+    }, exec)
+    const figSvg = await fs.readFile(path.join(tmpWorkspace, 'design/card.svg'), 'utf8')
+    expect(figSvg).toContain('fill="#3b82f6"')
+    expect(figSvg).toContain('<circle')
+    await service.removePlatform('artcraft-figcraft')
   })
 
   it('installs LightCraft via GitHub web release redirects even when GitHub REST API returns 403 rate limit', async () => {
