@@ -605,7 +605,8 @@ export class PlatformIntegrationsService extends TypertRemoteService {
     return [
       '### Installed Community MCP Platforms',
       '',
-      'When the user references `@<PlatformName>` or asks to create, edit, inspect, render, or export using one of these installed Community platforms, invoke its active `mcp__<serverName>__*` tools directly inside the workspace to execute real file and project operations.',
+      'Tokens such as `@EffectCraft` or `@VectorCraft` in user messages refer to the installed Community MCP applications listed below — NOT filesystem paths and NOT Team members (never call `list_agents` or `send_message` to resolve them).',
+      'When the user references `@<PlatformName>` with a task, execute it directly in the workspace using the active `mcp__<serverName>__*` tools below. If the user sends only `@<PlatformName>` without task instructions yet, inspect workspace project files if relevant or ask concisely what they want to create or edit in that application.',
       '',
       ...lines,
     ].join('\n')

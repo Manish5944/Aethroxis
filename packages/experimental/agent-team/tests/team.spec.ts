@@ -1037,6 +1037,8 @@ describe('Team direct messages and waiting', () => {
       .rejects.toMatchObject({ code: 'TEAM_NOT_MEMBER' })
     await expect(ctx.agentTeams.sendMessage(target, { target: 'target', content: content('x'), signal: SIGNAL }))
       .rejects.toMatchObject({ code: 'TEAM_SELF_MESSAGE' })
+    await expect(ctx.agentTeams.sendMessage(target, { target: 'target', content: content('x'), signal: SIGNAL }))
+      .rejects.toThrow('do not retry send_message')
     await expect(ctx.agentTeams.sendMessage(lead, { target: 'missing', content: content('x'), signal: SIGNAL }))
       .rejects.toMatchObject({ code: 'TEAM_MEMBER_NOT_FOUND' })
     const cancellation = new Error('cancel before acceptance')

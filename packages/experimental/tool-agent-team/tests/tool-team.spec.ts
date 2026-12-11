@@ -255,7 +255,9 @@ describe('dsh-tool-team', () => {
     expect(leadPrompt).toContain('Task readiness never starts an owner')
     expect(leadPrompt).toContain('returns noProgress immediately')
     expect(leadPrompt).not.toContain('Your Team role')
-    expect(renderContextSnapshot(leadAssembly)).toContain('You are the Team Lead named "lead".')
+    const soloIdentity = renderContextSnapshot(leadAssembly)
+    expect(soloIdentity).toContain('You are the Team Lead named "lead".')
+    expect(soloIdentity).toContain('No teammates have been spawned yet')
 
     const spawned = await execute(ctx, lead, 'spawn_teammate', {
       name: 'tool-worker',
@@ -263,6 +265,9 @@ describe('dsh-tool-team', () => {
       prompt: 'stay available',
     })
     expect(spawned.isError, text(spawned)).toBe(false)
+    const leadWithTeammateIdentity = renderContextSnapshot(await assembly(ctx, lead))
+    expect(leadWithTeammateIdentity).toContain('To message a spawned teammate')
+    expect(leadWithTeammateIdentity).toContain('never target "lead"')
     const childId = spawnedChildId(ctx, lead, spawned)
     const child = await waitRunning(ctx, childId)
     const childAssembly = await assembly(ctx, child)

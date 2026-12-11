@@ -38,7 +38,7 @@ The Team Lead and all teammates share the same working directory and filesystem.
 
 Prefer read/edit/write for file changes. If a file operation returns FS_STALE_VERSION, read the current file, rebase your intended change onto the new content, and retry. Bash, formatters, code generators, and scripts are not fully protected by the filesystem version guard; coordinate them explicitly and have the Lead review the final diff and run tests.
 
-Use the target returned by spawn_teammate or list_agents for send_message${interrupt ? ' and interrupt_agent' : ''}, or as owner when assigning or filtering shared tasks. send_message steers a running target at its nearest step boundary and starts or resumes an inactive target. inactive means no turn is executing; it does not describe task completion, success, failure, or waiting for other agents. provisioning means member creation is in progress; failed means member creation failed. A peer message starts with its sender name. A successful send does not mean the recipient has processed it. Shared-task workflow is list, get, claim with the current revision, perform the work, then complete. Task readiness never starts an owner. Before wait_agent, use list_agents and make sure another required member is running or provisioning; use send_message first when the required member is inactive. wait_agent observes only changes after that call starts, never wakes a member, and returns noProgress immediately when no other member can produce a change. Re-list after wakeup or timeout. The Lead must wait for required teammates before giving the final answer.`
+Use the target returned by spawn_teammate or list_agents for send_message${interrupt ? ' and interrupt_agent' : ''}, or as owner when assigning or filtering shared tasks. Never call send_message on your own name (for example, the Team Lead must never pass target: "lead"), and do not call list_agents or send_message while working alone with zero spawned teammates. send_message steers a running target at its nearest step boundary and starts or resumes an inactive target. inactive means no turn is executing; it does not describe task completion, success, failure, or waiting for other agents. provisioning means member creation is in progress; failed means member creation failed. A peer message starts with its sender name. A successful send does not mean the recipient has processed it. Shared-task workflow is list, get, claim with the current revision, perform the work, then complete. Task readiness never starts an owner. Before wait_agent, use list_agents and make sure another required member is running or provisioning; use send_message first when the required member is inactive. wait_agent observes only changes after that call starts, never wakes a member, and returns noProgress immediately when no other member can produce a change. Re-list after wakeup or timeout. The Lead must wait for required teammates before giving the final answer.`
 }
 
 const ACTIVE_WAIT_STATUSES: ReadonlySet<TeamMemberView['status']> = new Set(['running', 'provisioning'])
@@ -181,11 +181,14 @@ function install(agent: Agent, ctx: Context, config: Required<Config>): () => vo
       required: true,
       text: () => {
         const { role, name } = ctx.agentTeams.membership(agent)
-        return `${role === 'lead'
-          ? 'You are the Team Lead named "lead".'
-          : `You are teammate "${name}".\nYour Team Lead is named "lead".\nTo message your Team Lead, use send_message({ target: "lead", message: "..." }).`}
-Use list_agents({}) to find your teammates and their names.
-To message another teammate, use send_message({ target: "<teammate name>", message: "..." }).`
+        if (role === 'lead') {
+          const hasTeammates = ctx.agentTeams.listMembers(agent).some(member => member.id !== agent.id)
+          if (!hasTeammates) {
+            return 'You are the Team Lead named "lead". No teammates have been spawned yet: execute the user request directly with your own tools without calling list_agents or send_message, and never pass target: "lead" to send_message.'
+          }
+          return 'You are the Team Lead named "lead".\nUse list_agents({}) to find your teammates and their names.\nTo message a spawned teammate, use send_message({ target: "<teammate name>", message: "..." }) — never target "lead".'
+        }
+        return `You are teammate "${name}".\nYour Team Lead is named "lead".\nTo message your Team Lead, use send_message({ target: "lead", message: "..." }).\nUse list_agents({}) to find your teammates and their names.\nTo message another teammate, use send_message({ target: "<teammate name>", message: "..." }).`
       },
     }))
 
@@ -220,9 +223,9 @@ To message another teammate, use send_message({ target: "<teammate name>", messa
 
     register(scoped.tools.register(defineTool({
       name: 'send_message',
-      description: 'Send one message to another Team member. A running target receives it at the nearest step boundary; an inactive target starts or resumes a turn.',
+      description: 'Send one message to another Team member (never yourself). A running target receives it at the nearest step boundary; an inactive target starts or resumes a turn.',
       parameters: {
-        target: { type: 'string', required: true, description: 'Member target returned by spawn_teammate or list_agents, including lead.' },
+        target: { type: 'string', required: true, description: 'Other member target returned by spawn_teammate or list_agents (teammates may pass "lead" to message the Team Lead; the Lead must pass a spawned teammate name and never "lead").' },
         message: { type: 'string', required: true, description: 'Self-contained message for the target.' },
       },
       output: jsonOutput(SEND_VALUE_SCHEMA),

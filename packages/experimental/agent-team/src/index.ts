@@ -226,7 +226,12 @@ export class TeamService extends Service {
     request.signal.throwIfAborted()
     const { root } = membership
     const target = resolveActiveMember(root, this.journal.state(root), request.target)
-    if (target.id === caller.id) throw new TeamError('a Team member cannot message itself', 'TEAM_SELF_MESSAGE')
+    if (target.id === caller.id) {
+      throw new TeamError(
+        `a Team member ("${membership.name}") cannot message itself — do not retry send_message with target "${request.target}"; work directly with your tools or reply to the user`,
+        'TEAM_SELF_MESSAGE',
+      )
+    }
     const content = [
       { type: 'text' as const, text: `Team message from ${membership.name}:` },
       ...structuredClone(request.content),

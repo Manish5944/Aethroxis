@@ -620,6 +620,7 @@ describe('PlatformIntegrationsService Host bridge', () => {
     expect(guidance).toContain('@EffectCraft')
     expect(guidance).toContain('mcp__effectcraft__new_document')
     expect(guidance).toContain('mcp__effectcraft__export_output')
+    expect(guidance).toContain('NOT Team members')
 
     await service.removePlatform('artcraft-effectcraft')
     expect(registeredSection?.text()).toBe('')
