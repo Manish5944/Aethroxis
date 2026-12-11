@@ -225,6 +225,15 @@ export class PlatformIntegrationsService extends TypertRemoteService {
       }
     })
 
+    ctx.inject(['systemPrompt'], (scope) => {
+      return scope.systemPrompt.section({
+        name: 'platformIntegrations:communityMcp',
+        order: scope.systemPrompt.getSectionOrder('MCP_SERVERS') + 1,
+        interpolate: false,
+        text: () => this.buildCommunityPromptInstructions(),
+      })
+    })
+
     ctx.effect(() => async () => {
       this.lifetime.abort()
       await this.clearMcpConnections()
@@ -575,6 +584,31 @@ export class PlatformIntegrationsService extends TypertRemoteService {
     })
     await Promise.allSettled(workers)
     this.lastVersionRefreshMs = Date.now()
+  }
+
+  private buildCommunityPromptInstructions(): string {
+    const lines: string[] = []
+    for (const app of COMMUNITY_APPS_CATALOG) {
+      const record = this.records.get(app.id)
+      if (record?.installed !== true || !record.enabled) continue
+      const liveTools = this.listServerTools(app.serverName)
+      const builtinEntry = this.builtinMcpRegistrations.get(app.id)
+      const tools = liveTools.length > 0 ? liveTools : (builtinEntry?.toolNames ?? [])
+      const toolList = tools.length > 0
+        ? tools.slice(0, 40).join(', ')
+        : `mcp__${app.serverName}__* (connecting)`
+      lines.push(
+        `- @${app.name} (MCP server \`${app.serverName}\`, tool prefix \`mcp__${app.serverName}__*\`): ${app.description} Active tools: ${toolList}.`,
+      )
+    }
+    if (lines.length === 0) return ''
+    return [
+      '### Installed Community MCP Platforms',
+      '',
+      'When the user references `@<PlatformName>` or asks to create, edit, inspect, render, or export using one of these installed Community platforms, invoke its active `mcp__<serverName>__*` tools directly inside the workspace to execute real file and project operations.',
+      '',
+      ...lines,
+    ].join('\n')
   }
 
   private listServerTools(serverName: string): string[] {

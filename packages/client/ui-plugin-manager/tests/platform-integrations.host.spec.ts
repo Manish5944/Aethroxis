@@ -570,4 +570,58 @@ describe('PlatformIntegrationsService Host bridge', () => {
     const manifestRaw = await fs.readFile(path.join(tmpRoot, '.aethroxis', 'runtimes', 'artcraft-photocraft', 'manifest.json'), 'utf8')
     expect(JSON.parse(manifestRaw)).toMatchObject({ assetName: nativeArchiveName, version: '0.24.4' })
   })
+
+  it('registers systemPrompt guidance mapping @PlatformName mentions to active mcp__<server>__* tools', async () => {
+    const tmpWorkspace = await fs.mkdtemp(path.join(os.tmpdir(), 'aethroxis-community-prompt-'))
+    const prevHome = process.env.USERPROFILE
+    const prevHomePosix = process.env.HOME
+    process.env.USERPROFILE = tmpWorkspace
+    process.env.HOME = tmpWorkspace
+    onTestFinished(async () => {
+      if (prevHome === undefined) delete process.env.USERPROFILE
+      else process.env.USERPROFILE = prevHome
+      if (prevHomePosix === undefined) delete process.env.HOME
+      else process.env.HOME = prevHomePosix
+      await fs.rm(tmpWorkspace, { recursive: true, force: true })
+    })
+
+    const ctx = new Context()
+    onTestFinished(() => ctx.fiber.dispose())
+
+    const registeredTools = new Map<string, { name: string }>()
+    let registeredSection: { name: string; order: number; interpolate: boolean; text: () => string } | undefined
+    ctx.provide('workingDirectory', { ensure: async () => tmpWorkspace })
+    ctx.provide('tools', {
+      register(def: { name: string }) {
+        registeredTools.set(def.name, def)
+        return () => { registeredTools.delete(def.name) }
+      },
+      schemas() {
+        return [...registeredTools.values()]
+      },
+    })
+    ctx.provide('systemPrompt', {
+      getSectionOrder: (name: string) => (name === 'MCP_SERVERS' ? 3100 : 0),
+      section(def: { name: string; order: number; interpolate: boolean; text: () => string }) {
+        registeredSection = def
+        return () => { registeredSection = undefined }
+      },
+    })
+
+    await ctx.plugin(PlatformIntegrationsService)
+    const service = ctx.platformIntegrations
+    expect(registeredSection?.name).toBe('platformIntegrations:communityMcp')
+    expect(registeredSection?.order).toBe(3101)
+    expect(registeredSection?.interpolate).toBe(false)
+    expect(registeredSection?.text()).toBe('')
+
+    await service.syncPlatformState({ platformId: 'artcraft-effectcraft', installed: true, enabled: true })
+    const guidance = registeredSection?.text() ?? ''
+    expect(guidance).toContain('@EffectCraft')
+    expect(guidance).toContain('mcp__effectcraft__new_document')
+    expect(guidance).toContain('mcp__effectcraft__export_output')
+
+    await service.removePlatform('artcraft-effectcraft')
+    expect(registeredSection?.text()).toBe('')
+  })
 })

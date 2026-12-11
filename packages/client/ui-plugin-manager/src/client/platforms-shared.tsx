@@ -356,33 +356,9 @@ export function usePlatformIntegrationsState({
 
   const handleLaunchPlatform = (item: PlatformCatalogItem): void => {
     const communityApp: CommunityAppSpec | undefined = findCommunityApp(item.id)
-    let draft: ReturnType<typeof createPlatformDraft>
-    if (communityApp !== undefined) {
-      const liveTools = communityMcpStatuses[communityApp.id]?.toolNames ?? []
-      const fallbackTools = communityApp.id === 'artcraft-vectorcraft'
-        ? [
-          `mcp__${communityApp.serverName}__open`,
-          `mcp__${communityApp.serverName}__new_document`,
-          `mcp__${communityApp.serverName}__add_elements`,
-          `mcp__${communityApp.serverName}__inspect_document`,
-          `mcp__${communityApp.serverName}__export_svg`,
-        ]
-        : [
-          `mcp__${communityApp.serverName}__new_document`,
-          `mcp__${communityApp.serverName}__add_items`,
-          `mcp__${communityApp.serverName}__update_document`,
-          `mcp__${communityApp.serverName}__inspect_document`,
-          `mcp__${communityApp.serverName}__export_output`,
-          `mcp__${communityApp.serverName}__open`,
-        ]
-      const toolList = (liveTools.length > 0 ? liveTools.slice(0, 12) : fallbackTools).join(', ')
-      const customPrompt = communityApp.id === 'artcraft-vectorcraft'
-        ? `Use the active MCP tools (${toolList}) to create and refine a real vector project in the workspace.`
-        : `Use the active MCP tools (${toolList}) to create, edit, and export a real ${communityApp.name} project in the workspace.`
-      draft = createPlatformDraft(item, customPrompt)
-    } else {
-      draft = createPlatformDraft(item)
-    }
+    const draft = communityApp !== undefined
+      ? createPlatformDraft(item, '')
+      : createPlatformDraft(item)
     if (typeof startSession === 'function') {
       startSession({ prompt: draft, clearPreviousDraft: true })
       return

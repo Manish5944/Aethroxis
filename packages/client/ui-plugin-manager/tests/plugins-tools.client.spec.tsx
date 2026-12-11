@@ -654,7 +654,7 @@ describe('Plugins page collapsible Tools section', () => {
       clearPreviousDraft?: boolean
     }
     expect(launchArg.clearPreviousDraft).toBe(true)
-    expect(launchArg.prompt?.text).toMatch(/^@VectorCraft Use the active MCP tools \(mcp__vectorcraft__/)
+    expect(launchArg.prompt?.text).toBe('@VectorCraft ')
     expect(launchArg.prompt?.references?.[0]).toMatchObject({
       source: 'platform',
       appearance: 'platform',

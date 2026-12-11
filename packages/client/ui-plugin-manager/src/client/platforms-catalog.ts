@@ -3003,10 +3003,11 @@ export function createPlatformDraft(platform: PlatformCatalogItem, customPrompt?
     clipboardText: string
   }>
 } {
-  const trimmed = customPrompt?.trim()
-  const starterPrompt = trimmed && trimmed.length > 0 ? trimmed : resolvePlatformStarterPrompt(platform)
+  const hasExplicitPrompt = customPrompt !== undefined
+  const trimmed = customPrompt?.trim() ?? ''
+  const starterPrompt = hasExplicitPrompt ? trimmed : resolvePlatformStarterPrompt(platform)
   const clipboardText = `@${platform.name}`
-  const text = `${clipboardText} ${starterPrompt}`
+  const text = starterPrompt.length > 0 ? `${clipboardText} ${starterPrompt}` : `${clipboardText} `
   return {
     text,
     references: [
