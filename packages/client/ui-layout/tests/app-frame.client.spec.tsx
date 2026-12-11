@@ -231,6 +231,9 @@ describe('AppFrame', () => {
     document.documentElement.setAttribute('data-windows-titlebar', '')
     try {
       const { frame, instance, sidebarOwner, getByTestId, queryByTestId } = mountFrame()
+      expect(frame.querySelector('[data-content-outline]')).toBeTruthy()
+      act(() => { instance.actions.openRightbar(true, false) })
+      expect(handleFor(frame, 'rightbar').style.left).toBe('1056px')
       act(() => { instance.actions.toggleSidebar() })
       expect(tracks(frame)[0]).toBe(0)
       expect(sidebarOwner()).toMatchObject({ collapsed: true, width: 0 })

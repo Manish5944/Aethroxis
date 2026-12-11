@@ -166,8 +166,8 @@ export function AppFrame({
   // Desktop reopen controls occupy the frame's shell.leading seat (macOS) or
   // the Windows caption row; neither platform keeps an icon rail.
   const darwin = document.documentElement.dataset.platform === 'darwin'
-  const collapsedWidth = darwin
-    || document.documentElement.hasAttribute('data-windows-titlebar') ? 0 : SIDEBAR_COLLAPSED
+  const hasWindowsTitlebar = document.documentElement.hasAttribute('data-windows-titlebar')
+  const collapsedWidth = darwin || hasWindowsTitlebar ? 0 : SIDEBAR_COLLAPSED
   // Opening on a narrow frame collapses the left sidebar. Eligibility must
   // include that space before the occupant's first shown report arrives.
   const normal = computeColumns(viewport, !layoutInfo.rightbarShown && narrow ? 0 : sidebarPreference, rightbarPreference, collapsedWidth)
@@ -268,8 +268,7 @@ export function AppFrame({
       className={css.frame}
       style={{
         '--dsh-sidebar-width': `${cols.sidebar}px`,
-        ...(document.documentElement.hasAttribute('data-windows-titlebar')
-          ? { '--dsh-windows-sidebar-width': `${cols.sidebar}px` } : {}),
+        ...(hasWindowsTitlebar ? { '--dsh-windows-sidebar-width': `${cols.sidebar}px` } : {}),
         gridTemplateColumns:
           `${cols.sidebar}px minmax(${cols.rightbar === 0 ? 0 : CENTER_MIN}px, 1fr) minmax(0px, ${rightbarMax}px)`,
       } as CSSProperties}
@@ -298,6 +297,7 @@ export function AppFrame({
         {renderSlot('shell.bottom.terminal', {})}
         {renderSlot('shell.bottom', {})}
       </div>
+      <div className={css.contentOutline} data-content-outline aria-hidden="true" />
       <div className={css.overlayLayer} data-shell-overlay>
         {overlays}
       </div>
