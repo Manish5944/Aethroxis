@@ -2778,30 +2778,6 @@ label.registryOption {
   color: var(--dsw-alias-label-caption, #71717a);
 }
 
-.detailCommandButton {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  padding: 2px 4px;
-  margin: -2px -4px;
-  border: none;
-  border-radius: var(--dsw-radius-sm);
-  background: transparent;
-  text-align: left;
-  cursor: pointer;
-  color: inherit;
-  transition: background-color 120ms ease;
-}
-
-.detailCommandButton:hover {
-  background: var(--dsw-alias-bg-hover, rgba(0, 0, 0, 0.04));
-}
-
-:global([data-theme='dark']) .detailCommandButton:hover {
-  background: rgba(255, 255, 255, 0.06);
-}
-
 .platformSettingsBtn {
   display: inline-flex;
   align-items: center;

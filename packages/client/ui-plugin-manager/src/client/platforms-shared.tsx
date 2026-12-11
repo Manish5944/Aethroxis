@@ -117,7 +117,7 @@ export interface PlatformIntegrationsState {
   readonly communityMcpStatuses: Readonly<Record<string, McpLiveStatus>>
   readonly installingPlatformIds: readonly string[]
   readonly communityInstallProgress: Readonly<Record<string, CommunityInstallProgress>>
-  readonly handleLaunchPlatform: (item: PlatformCatalogItem, commandName?: string) => void
+  readonly handleLaunchPlatform: (item: PlatformCatalogItem) => void
 }
 
 /**
@@ -354,28 +354,32 @@ export function usePlatformIntegrationsState({
     }
   }, [openMenuId])
 
-  const handleLaunchPlatform = (item: PlatformCatalogItem, commandName?: string): void => {
+  const handleLaunchPlatform = (item: PlatformCatalogItem): void => {
     const communityApp: CommunityAppSpec | undefined = findCommunityApp(item.id)
-    let draft: string | ReturnType<typeof createPlatformDraft>
+    let draft: ReturnType<typeof createPlatformDraft>
     if (communityApp !== undefined) {
       const liveTools = communityMcpStatuses[communityApp.id]?.toolNames ?? []
-      if (liveTools.length > 0 && communityApp.id !== 'artcraft-vectorcraft') {
-        const toolList = liveTools.slice(0, 12).join(', ')
-        draft = commandName === 'open'
-          ? `Open ${communityApp.name} using the active MCP tools (${toolList}) and help me inspect or build a project in the workspace.`
-          : `Use ${communityApp.name} (${communityApp.description}) with the active MCP tools (${toolList}) to create, edit, and export a project in the workspace.`
-      } else if (communityApp.id === 'artcraft-vectorcraft') {
-        const toolList = liveTools.length > 0
-          ? liveTools.slice(0, 12).join(', ')
-          : `mcp__${communityApp.serverName}__open, mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_elements, mcp__${communityApp.serverName}__inspect_document, mcp__${communityApp.serverName}__export_svg`
-        draft = commandName === 'open'
-          ? `Open ${communityApp.name} using the active MCP tools (${toolList}) and help me inspect or build a project in the workspace.`
-          : `Use ${communityApp.name} (${communityApp.description}) with the active MCP tools (${toolList}) to create and refine a vector project in the workspace.`
-      } else {
-        draft = commandName === 'open'
-          ? `Open ${communityApp.name} using the active MCP tools (mcp__${communityApp.serverName}__open, mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_items, mcp__${communityApp.serverName}__update_document, mcp__${communityApp.serverName}__inspect_document, mcp__${communityApp.serverName}__export_output) and help me inspect or build a project in the workspace.`
-          : `Use ${communityApp.name} (${communityApp.description}) with the active MCP tools (mcp__${communityApp.serverName}__new_document, mcp__${communityApp.serverName}__add_items, mcp__${communityApp.serverName}__update_document, mcp__${communityApp.serverName}__inspect_document, mcp__${communityApp.serverName}__export_output, mcp__${communityApp.serverName}__open) to create, edit, and export a project in the workspace.`
-      }
+      const fallbackTools = communityApp.id === 'artcraft-vectorcraft'
+        ? [
+          `mcp__${communityApp.serverName}__open`,
+          `mcp__${communityApp.serverName}__new_document`,
+          `mcp__${communityApp.serverName}__add_elements`,
+          `mcp__${communityApp.serverName}__inspect_document`,
+          `mcp__${communityApp.serverName}__export_svg`,
+        ]
+        : [
+          `mcp__${communityApp.serverName}__new_document`,
+          `mcp__${communityApp.serverName}__add_items`,
+          `mcp__${communityApp.serverName}__update_document`,
+          `mcp__${communityApp.serverName}__inspect_document`,
+          `mcp__${communityApp.serverName}__export_output`,
+          `mcp__${communityApp.serverName}__open`,
+        ]
+      const toolList = (liveTools.length > 0 ? liveTools.slice(0, 12) : fallbackTools).join(', ')
+      const customPrompt = communityApp.id === 'artcraft-vectorcraft'
+        ? `Use the active MCP tools (${toolList}) to create and refine a real vector project in the workspace.`
+        : `Use the active MCP tools (${toolList}) to create, edit, and export a real ${communityApp.name} project in the workspace.`
+      draft = createPlatformDraft(item, customPrompt)
     } else {
       draft = createPlatformDraft(item)
     }
@@ -747,8 +751,8 @@ export function ConnectedPlatformDetail({
           platforms.toggleInstallPlatform(platform.id)
         }
       }}
-      onTryNow={(commandName) => {
-        platforms.handleLaunchPlatform(platform, commandName)
+      onTryNow={() => {
+        platforms.handleLaunchPlatform(platform)
       }}
       onToast={onToast}
       onUninstall={() => {

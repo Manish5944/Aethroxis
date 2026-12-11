@@ -145,7 +145,11 @@ describe('PlatformDetail', () => {
     expect(screen.getByText(vectorCraft.developer)).toBeTruthy()
     expect(screen.getByText('0.3.1')).toBeTruthy()
 
-    fireEvent.click(screen.getByRole('button', { name: /open/i }))
-    expect(onTryNow).toHaveBeenCalledWith('open')
+    expect(document.querySelector('[data-community-command="open"] button')).toBeNull()
+    fireEvent.click(screen.getByText('open'))
+    expect(onTryNow).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: en.platformTryNowAction }))
+    expect(onTryNow).toHaveBeenCalledOnce()
   })
 })

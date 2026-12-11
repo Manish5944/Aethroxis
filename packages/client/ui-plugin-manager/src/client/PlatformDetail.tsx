@@ -61,8 +61,8 @@ export interface PlatformDetailProps {
   readonly onInstall?: (() => void) | undefined
   /** Callback to disconnect and uninstall the platform. */
   readonly onUninstall?: (() => void) | undefined
-  /** Callback to launch Try now chat session (or run a command) for this platform. */
-  readonly onTryNow?: ((commandName?: string) => void) | undefined
+  /** Callback to launch a Try now chat session with this platform's reference draft. */
+  readonly onTryNow?: (() => void) | undefined
   /** Callback for notification toasts. */
   readonly onToast?: ((message: string) => void) | undefined
 }
@@ -333,23 +333,21 @@ export function PlatformDetail({
               <ul className={css.rows}>
                 {communityApp.commands.map(cmd => (
                   <li key={cmd.name} className={css.row} data-community-command={cmd.name}>
-                    <button
-                      type="button"
-                      className={css.detailCommandButton}
-                      onClick={() => { onTryNow?.(cmd.name) }}
-                    >
-                      <span className={css.detailFeatureTile} aria-hidden="true">
-                        <IconCommandPromptTile />
-                      </span>
-                      <div className={css.rowMain}>
-                        <span className={css.detailFeatureName}>{cmd.name}</span>
-                        <span className={css.detailFeatureDesc}>
-                          {cmd.name === 'open'
-                            ? t('platformCommandOpenDesc', { name: communityApp.name })
-                            : cmd.description}
+                    <div className={css.rowHead}>
+                      <div className={css.detailFeatureRow}>
+                        <span className={css.detailFeatureTile} aria-hidden="true">
+                          <IconCommandPromptTile />
                         </span>
+                        <div className={css.rowMain}>
+                          <span className={css.detailFeatureName}>{cmd.name}</span>
+                          <span className={css.detailFeatureDesc}>
+                            {cmd.name === 'open'
+                              ? t('platformCommandOpenDesc', { name: communityApp.name })
+                              : cmd.description}
+                          </span>
+                        </div>
                       </div>
-                    </button>
+                    </div>
                   </li>
                 ))}
               </ul>

@@ -529,22 +529,26 @@ describe('Plugins page collapsible Tools section', () => {
     const installPromise = new Promise<import('../src/shared/platform-integrations-types.ts').PlatformIntegrationsSnapshot>((resolve) => {
       resolveInstall = resolve
     })
-    const installCommunityPlatform = vi.fn(() => installPromise)
+    let installedPlatformsState: Array<{ platformId: string; installed: boolean; enabled: boolean }> = []
+    const installCommunityPlatform = vi.fn(() => installPromise.then((snap) => {
+      installedPlatformsState = snap.platforms.map(p => ({ ...p }))
+      return snap
+    }))
     const syncPlatformState = vi.fn()
     const hostFace: import('../src/client/platform-integrations-bridge.ts').PlatformIntegrationsFace = {
       getState: vi.fn(async () => ({
-        platforms: [],
+        platforms: installedPlatformsState,
         customMcps: [],
-        communityInstallProgress: {
-          'artcraft-vectorcraft': { platformId: 'artcraft-vectorcraft', phase: 'downloading' as const, percent: 45 },
-        },
+        communityInstallProgress: installedPlatformsState.length > 0
+          ? {}
+          : { 'artcraft-vectorcraft': { platformId: 'artcraft-vectorcraft', phase: 'downloading' as const, percent: 45 } },
       })),
       syncPlatformState,
       removePlatform: vi.fn(),
       saveCustomMcp: vi.fn(),
       toggleCustomMcp: vi.fn(),
       deleteCustomMcp: vi.fn(),
-      refreshCommunityVersions: vi.fn(async () => ({ platforms: [], customMcps: [] })),
+      refreshCommunityVersions: vi.fn(async () => ({ platforms: installedPlatformsState, customMcps: [] })),
       installCommunityPlatform,
     }
 
@@ -570,6 +574,7 @@ describe('Plugins page collapsible Tools section', () => {
       useWorkspaces: unusedStandardHook,
     }
 
+    const startSession = vi.fn()
     render(
       <PluginManagerPage
         t={t}
@@ -607,7 +612,7 @@ describe('Plugins page collapsible Tools section', () => {
         usePluginTabs={bindSnapshotSelector(makeStore([] as readonly PluginTab[]))}
         useStore={bindSnapshotSelector(nav)}
         actions={nav.actions}
-        startSession={vi.fn()}
+        startSession={startSession}
         platformIntegrations={hostFace}
         {...standard}
         {...allowAllAccess}
@@ -628,5 +633,33 @@ describe('Plugins page collapsible Tools section', () => {
       customMcps: [],
     })
     expect(await screen.findByRole('switch', { name: 'VectorCraft' })).toBeTruthy()
+
+    const vectorCard = document.querySelector('[data-platform-card="artcraft-vectorcraft"]')
+    expect(vectorCard).toBeTruthy()
+    if (vectorCard) {
+      fireEvent.click(vectorCard)
+    }
+    expect(document.querySelector('[data-community-command="open"] button')).toBeNull()
+    fireEvent.click(screen.getByText('open'))
+    expect(startSession).not.toHaveBeenCalled()
+
+    const tryNowBtn = await screen.findByRole('button', { name: en.platformTryNowAction })
+    fireEvent.click(tryNowBtn)
+    expect(startSession).toHaveBeenCalledOnce()
+    const launchArg = startSession.mock.calls[0]?.[0] as {
+      prompt?: {
+        text?: string
+        references?: Array<{ source?: string; appearance?: string; iconUri?: string; label?: string }>
+      }
+      clearPreviousDraft?: boolean
+    }
+    expect(launchArg.clearPreviousDraft).toBe(true)
+    expect(launchArg.prompt?.text).toMatch(/^@VectorCraft Use the active MCP tools \(mcp__vectorcraft__/)
+    expect(launchArg.prompt?.references?.[0]).toMatchObject({
+      source: 'platform',
+      appearance: 'platform',
+      label: 'VectorCraft',
+    })
+    expect(launchArg.prompt?.references?.[0]?.iconUri?.startsWith('data:image/png;base64,')).toBe(true)
   })
 })
