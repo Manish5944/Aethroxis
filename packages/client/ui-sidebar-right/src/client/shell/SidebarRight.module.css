@@ -85,11 +85,6 @@
 :global([data-windows-titlebar]) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-column='0'][data-dockkit-pane]) {
   border-radius: var(--dsh-windows-content-radius) 0 0 0;
   corner-shape: round;
-  border-left: none;
-}
-
-:global(html:not([data-platform='darwin']):not([data-windows-titlebar])) .panel[data-sidebar-right-panel='fullscreen'] :global([data-dockkit-column='0'][data-dockkit-pane]) {
-  border-left: none;
 }
 
 /* macOS fullscreen: the panel reaches the window's top-left corner, where the

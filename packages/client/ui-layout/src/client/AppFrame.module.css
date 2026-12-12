@@ -49,51 +49,6 @@
   border-right: none;
 }
 
-/* Unified top and left rounded hairline outline around the active content viewport
-   (covers conversation, plugins, automations, bottom terminal, and fullscreen right panels). */
-.contentOutline {
-  display: none;
-  grid-column: 2 / -1;
-  grid-row: 1 / -1;
-  position: relative;
-  z-index: 45;
-  pointer-events: none;
-  box-sizing: border-box;
-}
-
-:global([data-windows-titlebar]) .contentOutline {
-  display: block;
-  clip-path: inset(0);
-  border-top: 0.5px solid var(--dsw-alias-border-l4);
-  border-left: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsh-windows-content-radius) 0 0 0;
-  corner-shape: round;
-  box-shadow: 0 0 0 var(--dsh-windows-content-radius) var(--dsw-specific-sidebar-fill);
-}
-
-:global(html:not([data-platform='darwin']):not([data-windows-titlebar])) .frame {
-  --dsh-web-content-radius: 14px;
-  background: var(--dsw-specific-sidebar-fill);
-}
-
-:global(html:not([data-platform='darwin']):not([data-windows-titlebar])) .sidebarCol {
-  border-right: none;
-}
-
-:global(html:not([data-platform='darwin']):not([data-windows-titlebar])) .centerCol {
-  background: var(--dsw-alias-bg-base);
-}
-
-:global(html:not([data-platform='darwin']):not([data-windows-titlebar])) .contentOutline {
-  display: block;
-  clip-path: inset(0);
-  border-top: 0.5px solid var(--dsw-alias-border-l4);
-  border-left: 0.5px solid var(--dsw-alias-border-l4);
-  border-radius: var(--dsh-web-content-radius) 0 0 0;
-  corner-shape: round;
-  box-shadow: 0 0 0 var(--dsh-web-content-radius) var(--dsw-specific-sidebar-fill);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .frame[data-animating] {
     transition: none;
