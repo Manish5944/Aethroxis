@@ -90,7 +90,7 @@
     - id: agent-default-model
       name: '@aethroxis/agent-default-model'
       config:
-        provider: deepseek
+        provider: deepseek-account
         model: deepseek-flash
 
     - id: jobs
@@ -134,46 +134,6 @@
     # document.
     - id: llm-pi-ai
       name: '@aethroxis/llm-pi-ai'
-      config:
-        providers:
-          deepseek:
-            displayName: DeepSeek
-            apiKeyEnv: DEEPSEEK_API_KEY
-            models:
-              - id: deepseek-flash
-              - id: deepseek-v4-pro
-          anthropic:
-            displayName: Anthropic
-            apiKeyEnv: ANTHROPIC_API_KEY
-            models:
-              - id: claude-opus-5-5
-              - id: claude-sonnet-5-5
-              - id: claude-opus-4-8
-              - id: claude-sonnet-4-6
-              - id: claude-opus-4-6
-              - id: claude-haiku-5-5
-          openai:
-            displayName: OpenAI
-            apiKeyEnv: OPENAI_API_KEY
-            models:
-              - id: gpt-6.1-sol
-              - id: gpt-6-sol
-              - id: gpt-6-astra
-              - id: gpt-5.5
-              - id: gpt-5.4
-              - id: gpt-5.3-codex
-              - id: o3
-          zai:
-            displayName: Z.ai
-            apiKeyEnv: ZAI_API_KEY
-            models:
-              - id: glm-5.3
-              - id: glm-5.3-highspeed
-              - id: glm-5.3-flash
-              - id: glm-5.2
-              - id: glm-5.2-highspeed
-              - id: glm-5-turbo
-              - id: glm-4.7
 
     - id: session-persistence-jsonl
       name: '@aethroxis/session-persistence-jsonl'
@@ -568,4 +528,3 @@
 
     - id: llm-deepseek-account
       name: '@aethroxis/llm-deepseek-account'
-      disabled: true

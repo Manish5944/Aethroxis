@@ -44,6 +44,8 @@ describe('dsh-base bundle', () => {
     expect(rows.find(row => row.id === 'web')?.config).toMatchObject({ fetchProvider: 'http' })
     expect(rows.find(row => row.id === 'web-fetch-http')).toBeDefined()
     expect(rows.find(row => row.id === 'tool-web')?.config).toMatchObject({ fetch: true })
+    expect(rows.find(row => row.id === 'llm-pi-ai')?.config).toBeUndefined()
+    expect(rows.find(row => row.id === 'llm-deepseek-account')?.disabled).toBeUndefined()
     expect(manifest.dependencies).not.toHaveProperty('@aethroxis/subagent-codex')
     expect(manifest.dependencies).not.toHaveProperty('@aethroxis/subagent-claude-code')
     expect(manifest.dependencies).toHaveProperty('@aethroxis/web-fetch-http')
