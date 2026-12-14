@@ -1,8 +1,8 @@
 /**
  * Host Remote owner for the configuration surfaces over the settings-domain
- * seams. Two namespaces: `settings`, the redacted reads and writes of
- * `ctx.settings`, owned by the class below; and `credentials`, mounted from
- * here as its own plugin.
+ * seams. Three namespaces: `settings` (redacted reads and writes of
+ * `ctx.settings`), `credentials` (reference metadata/writes), and `aiPlan`
+ * (subscription OAuth connectors and free OpenCode runtime management).
  *
  * @module @aethroxis/api-settings-controller
  */
@@ -19,9 +19,13 @@ import { Remote, RemoteError, TypertRemoteService } from '@aethroxis/typert-prot
 import type { JsonValue } from '@aethroxis/util-values'
 import { z } from 'zod'
 import { CredentialsController } from './credentials.ts'
+import { AiPlanController, type AiPlanControllerInternals } from './ai-plan.ts'
 import type { SettingsDocumentOpenValue } from './types.ts'
 
 export { CredentialsController } from './credentials.ts'
+export { AiPlanController } from './ai-plan.ts'
+export type { AiPlanControllerInternals } from './ai-plan.ts'
+export type { OpenCodeRuntimeInternals } from './opencode-runtime.ts'
 export type * from './types.ts'
 
 const settingsNamespaceRequestSchema = z.object({ ns: z.string().min(1) })
@@ -35,6 +39,8 @@ function isAborted(signal: AbortSignal): boolean {
 export interface SettingsControllerInternals {
   /** Host text-editor integration used to open the settings document. */
   readonly openTextFile?: (path: string, signal: AbortSignal) => Promise<void>
+  /** Optional overrides passed to the mounted `AiPlanController`. */
+  readonly aiPlan?: AiPlanControllerInternals
 }
 
 /**
@@ -86,6 +92,7 @@ export class SettingsController extends TypertRemoteService {
     super(ctx, 'settingsController', { namespace: 'settings' })
     this.openTextFile = internals.openTextFile ?? openNativeTextFile
     ctx.plugin(CredentialsController)
+    ctx.plugin(AiPlanController, internals.aiPlan)
   }
 
   /**

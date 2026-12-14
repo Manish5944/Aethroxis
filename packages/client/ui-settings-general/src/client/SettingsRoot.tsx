@@ -18,6 +18,7 @@ import {
   IconAgentPresetOutlineMedium, IconArchiveOutlineMedium, IconCloseOutlineRegular, IconDataOutlineMedium,
   IconSettingsOutlineMedium, IconUserOutlineMedium, IconLightOutlineMedium,
   IconSearchOutlineRegular, IconKeyboardOutlineMedium, IconPluginPinwheelOutlineMedium,
+  IconPlanOutlineMedium,
 } from '@aethroxis/client-ui-primitives'
 import type { ConnectionIndicatorState } from '@aethroxis/client-ui-primitives'
 import type { SettingsRootComponentProps, SettingsSectionRow } from './shell-contract.ts'
@@ -35,6 +36,7 @@ function navIcon(id: string) {
   if (id === 'account') return <IconUserOutlineMedium className={css.navIcon} size={20} />
   if (id === 'appearance') return <IconLightOutlineMedium className={css.navIcon} size={20} />
   if (id === 'models' || id === 'manage-models') return <IconDataOutlineMedium className={css.navIcon} size={20} />
+  if (id === 'ai-plan') return <IconPlanOutlineMedium className={css.navIcon} size={20} />
   if (id === 'agent-presets') return <IconAgentPresetOutlineMedium className={css.navIcon} size={20} />
   if (id === 'plugins') return <IconPluginPinwheelOutlineMedium className={css.navIcon} size={20} />
   if (id === 'archived-sessions') return <IconArchiveOutlineMedium className={css.navIcon} size={20} />
