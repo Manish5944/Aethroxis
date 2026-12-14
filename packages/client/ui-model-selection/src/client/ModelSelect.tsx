@@ -41,6 +41,7 @@ import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@aethroxis/cli
 import type { ModelLabelOwner, ModelSelectInjected } from './slots.ts'
 import css from './ModelSelect.module.css'
 import {
+  isModelDisabled,
   loadDisabledModelIds,
   loadDisabledProviderIds,
   MODEL_VISIBILITY_CHANGE_EVENT,
@@ -114,25 +115,17 @@ export function ModelSelect(
   const accountProviderName = t('provider.account')
   const groups = useMemo(() => {
     if (state.groups.length === 0) return []
-    const ordered = orderModelProviders(state.groups)
+    return orderModelProviders(state.groups)
       .filter(group => !disabledProviders.has(group.id))
       .map(group => ({
         ...group,
-        models: group.models.filter(m => !disabledIds.has(m.id)),
+        models: group.models.filter(m => !isModelDisabled(disabledIds, group.id, m.id)),
         provider: {
           id: group.id,
           name: group.id === 'deepseek-account' ? accountProviderName : group.name,
         },
       }))
-    const nonEmpty = ordered.filter(group => group.models.length > 0)
-    if (nonEmpty.length > 0) return nonEmpty
-    return orderModelProviders(state.groups).map(group => ({
-      ...group,
-      provider: {
-        id: group.id,
-        name: group.id === 'deepseek-account' ? accountProviderName : group.name,
-      },
-    }))
+      .filter(group => group.models.length > 0)
   }, [state.groups, disabledIds, disabledProviders, accountProviderName])
   const choices = useMemo(() => groups.flatMap(group =>
     group.models.map(model => ({

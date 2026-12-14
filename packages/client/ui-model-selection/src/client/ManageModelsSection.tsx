@@ -15,11 +15,13 @@ import type { SnapshotStore } from '@aethroxis/client-store'
 import type { ModelCatalogState } from './catalog.ts'
 import type { ModelKey } from './locales.ts'
 import {
+  isModelDisabled,
   loadDisabledModelIds,
   loadDisabledProviderIds,
   MODEL_VISIBILITY_CHANGE_EVENT,
   saveDisabledModelIds,
   saveDisabledProviderIds,
+  setModelDisabled,
 } from './model-visibility.ts'
 import { orderModelProviders } from './provider-order.ts'
 import css from './ManageModelsSection.module.css'
@@ -96,7 +98,7 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
   }, [orderedGroups, needle, t])
 
   const isModelEnabled = (providerId: string, modelId: string): boolean =>
-    !disabledProviders.has(providerId) && !disabledIds.has(modelId)
+    !disabledProviders.has(providerId) && !isModelDisabled(disabledIds, providerId, modelId)
 
   const enabledCount = allModels.filter(({ group, model }) => isModelEnabled(group.id, model.id)).length
   const totalCount = allModels.length
@@ -122,9 +124,9 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
     }
     nextProviders.delete(providerId)
     updateDisabledProviders(nextProviders)
-    if (models.every(model => disabledIds.has(model.id))) {
-      const nextModels = new Set(disabledIds)
-      for (const model of models) nextModels.delete(model.id)
+    if (models.every(model => isModelDisabled(disabledIds, providerId, model.id))) {
+      let nextModels = new Set(disabledIds)
+      for (const model of models) nextModels = setModelDisabled(nextModels, providerId, model.id, false)
       updateDisabledModels(nextModels)
     }
   }
@@ -134,20 +136,18 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
       const nextProviders = new Set(disabledProviders)
       nextProviders.delete(providerId)
       updateDisabledProviders(nextProviders)
-      const nextModels = new Set(disabledIds)
-      nextModels.delete(modelId)
-      updateDisabledModels(nextModels)
+      updateDisabledModels(setModelDisabled(disabledIds, providerId, modelId, false))
       return
     }
-    const nextModels = new Set(disabledIds)
-    if (nextModels.has(modelId)) nextModels.delete(modelId)
-    else nextModels.add(modelId)
-    updateDisabledModels(nextModels)
+    updateDisabledModels(
+      setModelDisabled(disabledIds, providerId, modelId, !isModelDisabled(disabledIds, providerId, modelId)),
+    )
   }
 
   const toggleAll = (): void => {
     if (allEnabled) {
-      const nextModels = new Set(allModels.map(({ model }) => model.id))
+      let nextModels = new Set(disabledIds)
+      for (const { group, model } of allModels) nextModels = setModelDisabled(nextModels, group.id, model.id, true)
       updateDisabledModels(nextModels)
     } else {
       updateDisabledProviders(new Set())
@@ -210,7 +210,7 @@ export function ManageModelsSection({ t, catalog }: ManageModelsSectionProps) {
             const providerTitle = group.id === 'deepseek-account' ? t('provider.account') : group.name
             const providerEnabled = !disabledProviders.has(group.id)
             const providerEnabledCount = providerEnabled
-              ? group.models.filter(model => !disabledIds.has(model.id)).length
+              ? group.models.filter(model => !isModelDisabled(disabledIds, group.id, model.id)).length
               : 0
 
             return (

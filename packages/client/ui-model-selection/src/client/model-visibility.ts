@@ -36,7 +36,7 @@ function writeIdSet(key: string, ids: ReadonlySet<string>): void {
 
 /**
  * Load the set of individually hidden model IDs from localStorage.
- * @returns set of disabled model IDs.
+ * @returns set of disabled model IDs (provider-scoped keys plus legacy bare IDs).
  */
 export function loadDisabledModelIds(): Set<string> {
   return readIdSet(DISABLED_MODELS_KEY)
@@ -48,6 +48,56 @@ export function loadDisabledModelIds(): Set<string> {
  */
 export function saveDisabledModelIds(ids: ReadonlySet<string>): void {
   writeIdSet(DISABLED_MODELS_KEY, ids)
+}
+
+/**
+ * Compose the provider-scoped storage key for one model so the same model id
+ * can be shown by one provider and hidden by another.
+ * @param providerId - provider route id.
+ * @param modelId - model id within the provider.
+ * @returns provider-scoped visibility key.
+ */
+export function modelVisibilityKey(providerId: string, modelId: string): string {
+  return `${providerId}/${modelId}`
+}
+
+/**
+ * Whether a model is individually hidden, honoring provider-scoped keys and
+ * legacy unscoped ids written before visibility became provider-scoped.
+ * @param disabledIds - stored disabled model keys.
+ * @param providerId - provider route id.
+ * @param modelId - model id within the provider.
+ * @returns `true` when a scoped or legacy key hides the model.
+ */
+export function isModelDisabled(
+  disabledIds: ReadonlySet<string>,
+  providerId: string,
+  modelId: string,
+): boolean {
+  return disabledIds.has(modelVisibilityKey(providerId, modelId)) || disabledIds.has(modelId)
+}
+
+/**
+ * Return a copy of `disabledIds` with one model hidden or shown. The copy drops
+ * the model's legacy unscoped key so a re-enabled model is not hidden again.
+ * @param disabledIds - stored disabled model keys.
+ * @param providerId - provider route id.
+ * @param modelId - model id within the provider.
+ * @param disabled - whether the model should be hidden.
+ * @returns updated disabled model key set.
+ */
+export function setModelDisabled(
+  disabledIds: ReadonlySet<string>,
+  providerId: string,
+  modelId: string,
+  disabled: boolean,
+): Set<string> {
+  const next = new Set(disabledIds)
+  const key = modelVisibilityKey(providerId, modelId)
+  next.delete(modelId)
+  if (disabled) next.add(key)
+  else next.delete(key)
+  return next
 }
 
 /**

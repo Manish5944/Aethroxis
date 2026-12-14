@@ -1,10 +1,10 @@
 /**
  * Free-models runtime backed by `@opencode/cli` (`opencode --standalone`).
  *
- * Downloads the platform tarball from npm, extracts only the `opencode` binary
- * into `$AETHROXIS_HOME/runtimes/opencode/bin/`, discovers free `opencode/*`
- * models, persists metadata to `state.json`, and registers an `opencode-free`
- * {@link LlmAdapter} with `ctx.llm`.
+ * Downloads the pinned, SHA-256-verified platform tarball from npm, extracts
+ * only the `opencode` binary into `$AETHROXIS_HOME/runtimes/opencode/bin/`,
+ * discovers free `opencode/*` models, persists metadata to `state.json`, and
+ * registers an `opencode-free` {@link LlmAdapter} with `ctx.llm`.
  *
  * @module @aethroxis/api-settings-controller/src/opencode-runtime.ts
  */
@@ -36,6 +36,7 @@ import type {
   ToolSchema,
 } from '@aethroxis/llm'
 import { OPENCODE_FREE_MODEL_FALLBACKS } from './plan-catalog.ts'
+import { sha256Hex } from './runtime-archive.ts'
 import type { AiPlanFreeModel, AiPlanFreeRuntimeState, AiPlanFreeRuntimeStatus } from './types.ts'
 
 /** LLM provider route id registered when `@opencode/cli` free models are enabled. */
@@ -43,15 +44,19 @@ export const OPENCODE_FREE_PROVIDER_ID = 'opencode-free'
 
 /** Human-facing display name for the local OpenCode free-models provider. */
 export const OPENCODE_FREE_PROVIDER_NAME = 'OpenCode (Free)'
-const OPENCODE_CLI_LATEST_URL = 'https://registry.npmjs.org/@opencode/cli/latest'
+/** Pinned `@opencode/cli` release matching OpenBot's native runtime lock. */
+const OPENCODE_CLI_VERSION = '2.4.5'
 const DEFAULT_CONTEXT_WINDOW = 128_000
 const DEFAULT_MAX_TOKENS = 16_384
 
 interface PlatformTarballTarget {
+  readonly version: string
   readonly pkgName: string
   readonly tarballPrefix: string
   readonly entryPath: string
   readonly binaryName: string
+  readonly assetSha256: string
+  readonly downloadBytes: number
 }
 
 interface PersistedOpenCodeState {
@@ -69,8 +74,8 @@ export interface OpenCodeRuntimeInternals {
   readonly platform?: NodeJS.Platform
   /** Override CPU architecture detection when selecting a platform tarball. */
   readonly arch?: string
-  /** Fetch and decode a JSON metadata document. */
-  readonly fetchJson?: (url: string, signal: AbortSignal) => Promise<unknown>
+  /** Override the pinned tarball digest when a test supplies a synthesized archive. */
+  readonly expectedSha256?: string
   /** Download binary tarball bytes, reporting bounded byte progress when known. */
   readonly downloadBytes?: (
     url: string,
@@ -97,42 +102,57 @@ export interface OpenCodeRuntimeInternals {
 export function resolveOpenCodeTarget(platform: NodeJS.Platform, arch: string): PlatformTarballTarget {
   if (platform === 'win32' && arch === 'x64') {
     return {
+      version: OPENCODE_CLI_VERSION,
       pkgName: '@opencode/cli-windows-x64',
       tarballPrefix: 'cli-windows-x64',
       entryPath: 'package/bin/opencode.exe',
       binaryName: 'opencode.exe',
+      assetSha256: 'ff0db34450e5f956b02398b6715d7a5ee64ec7a82fa5b8e0242426d9df7fd026',
+      downloadBytes: 134901455,
     }
   }
   if (platform === 'darwin' && arch === 'arm64') {
     return {
+      version: OPENCODE_CLI_VERSION,
       pkgName: '@opencode/cli-darwin-arm64',
       tarballPrefix: 'cli-darwin-arm64',
       entryPath: 'package/bin/opencode',
       binaryName: 'opencode',
+      assetSha256: '6d3574347b05616daca69153ea3b0e571893466582be60c29f50e7a651bc079a',
+      downloadBytes: 117366346,
     }
   }
   if (platform === 'darwin' && arch === 'x64') {
     return {
+      version: OPENCODE_CLI_VERSION,
       pkgName: '@opencode/cli-darwin-x64',
       tarballPrefix: 'cli-darwin-x64',
       entryPath: 'package/bin/opencode',
       binaryName: 'opencode',
+      assetSha256: '1d6a1adbefb1f7840a8fd97d0a33053c98ce17f8022b7d48c2a3bfbd9a328cfe',
+      downloadBytes: 117617645,
     }
   }
   if (platform === 'linux' && arch === 'x64') {
     return {
+      version: OPENCODE_CLI_VERSION,
       pkgName: '@opencode/cli-linux-x64',
       tarballPrefix: 'cli-linux-x64',
       entryPath: 'package/bin/opencode',
       binaryName: 'opencode',
+      assetSha256: 'b8267b620dc96ff1b093c25a601226e315c346b9eb9a5ab0a8be5849ac871c7e',
+      downloadBytes: 132779833,
     }
   }
   if (platform === 'linux' && arch === 'arm64') {
     return {
+      version: OPENCODE_CLI_VERSION,
       pkgName: '@opencode/cli-linux-arm64',
       tarballPrefix: 'cli-linux-arm64',
       entryPath: 'package/bin/opencode',
       binaryName: 'opencode',
+      assetSha256: '057ac6274a93efb63f6356d4f3f32b3c76873a787abcdbd913a540c841939bfa',
+      downloadBytes: 130547971,
     }
   }
   throw new Error(`OpenCode CLI does not publish a prebuilt binary for ${platform}/${arch}.`)
@@ -284,17 +304,6 @@ function resolveDefaultRuntimeDir(ctx: Context): string {
 
 function isAborted(signal: AbortSignal): boolean {
   return signal.aborted
-}
-
-async function defaultFetchJson(url: string, signal: AbortSignal): Promise<unknown> {
-  const response = await fetch(url, {
-    signal,
-    headers: { accept: 'application/json' },
-  })
-  if (!response.ok) {
-    throw new Error(`HTTP ${String(response.status)} fetching ${url}`)
-  }
-  return response.json() as Promise<unknown>
 }
 
 async function defaultDownloadBytes(
@@ -638,7 +647,7 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
   override async *stream(options: GenerateOptions): AsyncIterable<StreamChunk> {
     const binaryPath = this.getBinaryPath()
     if (binaryPath === undefined) {
-      throw new LlmError('OpenCode CLI is not installed. Install it from Settings -> Ai Plan first.', 'NO_ADAPTER')
+      throw new LlmError('OpenCode CLI is not installed. Install it from Settings -> AI Plan first.', 'NO_ADAPTER')
     }
 
     const tempConfigPath = join(tmpdir(), `aethroxis-opencode-${randomUUID()}.json`)
@@ -812,7 +821,7 @@ export class OpenCodeFreeRuntime {
   private readonly runtimeDir: string
   private readonly platform: NodeJS.Platform
   private readonly arch: string
-  private readonly fetchJsonFn: NonNullable<OpenCodeRuntimeInternals['fetchJson']>
+  private readonly expectedSha256: string | undefined
   private readonly downloadBytesFn: NonNullable<OpenCodeRuntimeInternals['downloadBytes']>
   private readonly runCommandFn: NonNullable<OpenCodeRuntimeInternals['runCommand']>
   private readonly adapter: OpenCodeFreeAdapter
@@ -838,7 +847,7 @@ export class OpenCodeFreeRuntime {
     this.runtimeDir = internals.runtimeDir ?? resolveDefaultRuntimeDir(ctx)
     this.platform = internals.platform ?? process.platform
     this.arch = internals.arch ?? process.arch
-    this.fetchJsonFn = internals.fetchJson ?? defaultFetchJson
+    this.expectedSha256 = internals.expectedSha256
     this.downloadBytesFn = internals.downloadBytes ?? defaultDownloadBytes
     this.runCommandFn = internals.runCommand ?? defaultRunCommand
     this.adapter = new OpenCodeFreeAdapter({
@@ -884,7 +893,7 @@ export class OpenCodeFreeRuntime {
     const abort = new AbortController()
     this.installAbort = abort
     this.status = 'installing'
-    this.phase = 'fetching_metadata'
+    this.phase = 'preparing'
     this.progressPercent = 8
     this.error = undefined
     void this.runInstall(abort)
@@ -972,26 +981,26 @@ export class OpenCodeFreeRuntime {
     const { signal } = abort
     try {
       const target = resolveOpenCodeTarget(this.platform, this.arch)
-      const meta = await this.fetchJsonFn(OPENCODE_CLI_LATEST_URL, signal)
-      const version = typeof meta === 'object' && meta !== null && typeof Reflect.get(meta, 'version') === 'string'
-        ? String(Reflect.get(meta, 'version')).trim()
-        : ''
-      if (version.length === 0) {
-        throw new Error('npm metadata for @opencode/cli did not include a version string.')
-      }
 
       if (isAborted(signal)) return
       this.phase = 'downloading'
       this.progressPercent = 15
-      const tarballUrl = `https://registry.npmjs.org/${target.pkgName}/-/${target.tarballPrefix}-${version}.tgz`
+      const tarballUrl = `https://registry.npmjs.org/${target.pkgName}/-/${target.tarballPrefix}-${target.version}.tgz`
       const tarball = await this.downloadBytesFn(tarballUrl, signal, (received, total) => {
         if (isAborted(signal)) return
-        if (total !== undefined && total > 0) {
-          this.progressPercent = Math.min(78, Math.max(15, Math.round(15 + (received / total) * 63)))
+        const denom = total !== undefined && total > 0 ? total : target.downloadBytes
+        if (denom > 0) {
+          this.progressPercent = Math.min(78, Math.max(15, Math.round(15 + (received / denom) * 63)))
         }
       })
 
       if (isAborted(signal)) return
+      this.phase = 'verifying'
+      this.progressPercent = 80
+      if (sha256Hex(tarball) !== (this.expectedSha256 ?? target.assetSha256)) {
+        throw new Error(`Downloaded @opencode/cli ${target.version} tarball failed SHA-256 verification.`)
+      }
+
       this.phase = 'extracting'
       this.progressPercent = 82
       const binaryBytes = extractTarGzEntry(tarball, target.entryPath)
@@ -1021,7 +1030,7 @@ export class OpenCodeFreeRuntime {
 
       if (isAborted(signal)) return
       const persisted: PersistedOpenCodeState = {
-        version,
+        version: target.version,
         binaryPath: finalBinaryPath,
         models,
         installedAt: new Date().toISOString(),
@@ -1030,7 +1039,7 @@ export class OpenCodeFreeRuntime {
       await writeFile(this.stateFilePath(), `${JSON.stringify(persisted, null, 2)}\n`, 'utf8')
 
       this.binaryPath = finalBinaryPath
-      this.version = version
+      this.version = target.version
       this.models = models
       this.status = 'installed'
       this.phase = undefined

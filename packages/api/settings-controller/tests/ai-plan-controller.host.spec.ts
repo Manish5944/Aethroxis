@@ -14,6 +14,12 @@ import {
   parseOpenCodeModelsOutput,
   resolveOpenCodeTarget,
 } from '../src/opencode-runtime.ts'
+import { sha256Hex } from '../src/runtime-archive.ts'
+import {
+  PLAN_CATALOG,
+  resolvePlanDownloadSpec,
+  type PlanTargetPlatform,
+} from '../src/plan-catalog.ts'
 import { configurationFixture } from '../../../settings/settings/tests/configuration-fixture.ts'
 
 const tempDirs: string[] = []
@@ -137,6 +143,24 @@ describe('OpenCode runtime helpers', () => {
     ])
     expect(formatOpenCodeModelName('opencode/glm-4-free')).toBe('GLM 4 Free')
   })
+
+  it('pins a SHA-256 digest and payload size for every plan target', () => {
+    const targets: readonly PlanTargetPlatform[] = [
+      'win32-x64',
+      'darwin-arm64',
+      'darwin-x64',
+      'linux-x64',
+      'linux-arm64',
+    ]
+    for (const entry of PLAN_CATALOG) {
+      for (const target of targets) {
+        const spec = resolvePlanDownloadSpec(entry.id, target)
+        expect(spec.assetSha256, `${entry.id} ${target}`).toMatch(/^[0-9a-f]{64}$/)
+        expect(spec.downloadBytes, `${entry.id} ${target}`).toBeGreaterThan(0)
+        expect(spec.url).toMatch(/^https:\/\//)
+      }
+    }
+  })
 })
 
 describe('AiPlanController', () => {
@@ -166,14 +190,14 @@ describe('AiPlanController', () => {
           runtimeDir,
           platform: 'win32',
           arch: 'x64',
-          fetchJson: async () => ({ version: '2.5.1' }),
+          expectedSha256: sha256Hex(archive),
           downloadBytes: async (_url, _signal, onProgress) => {
             onProgress(50, 100)
             onProgress(100, 100)
             return archive
           },
           runCommand: async (_bin, args) => {
-            if (args[0] === '--version') return '2.5.1\n'
+            if (args[0] === '--version') return '2.4.5\n'
             return 'opencode/big-pickle\nopencode/mimo-v2.6-flash-free\n'
           },
           streamCommand: streamSpy,
@@ -190,7 +214,7 @@ describe('AiPlanController', () => {
     })
 
     const state = controller.getState()
-    expect(state.freeModels.version).toBe('2.5.1')
+    expect(state.freeModels.version).toBe('2.4.5')
     expect(state.freeModels.models.some(m => m.id === 'opencode/big-pickle')).toBe(true)
     expect(state.freeModels.models.some(m => m.id === 'opencode/beam-free')).toBe(true)
     expect(state.freeModels.models.length).toBeGreaterThanOrEqual(12)
@@ -244,7 +268,7 @@ describe('AiPlanController', () => {
     const fixture = await configurationFixture()
     await fixture.ctx.plugin(LlmRuntime)
 
-    const antigravityZip = buildZipFixture('bin/antigravity.exe', 'stub-antigravity-exe')
+    const antigravityZip = buildZipFixture('antigravity.exe', 'stub-antigravity-exe')
 
     await fixture.ctx.plugin(SettingsController, {
       aiPlan: {
@@ -253,6 +277,7 @@ describe('AiPlanController', () => {
         arch: 'x64',
         disableSystemDetection: true,
         opencode: { runtimeDir },
+        expectedPlanSha256: () => sha256Hex(antigravityZip),
         downloadPlanBytes: async (_url, _signal, onProgress) => {
           onProgress(60, 100)
           onProgress(100, 100)

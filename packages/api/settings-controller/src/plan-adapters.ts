@@ -565,7 +565,7 @@ export class PlanCliAdapter extends LlmAdapter {
     const binaryPath = this.getBinaryPath()
     if (binaryPath === undefined || !this.isConnected()) {
       throw new LlmError(
-        `${this.entry.name} plan is not downloaded and connected. Open Settings -> Ai Plan first.`,
+        `${this.entry.name} plan is not downloaded and connected. Open Settings -> AI Plan first.`,
         'NO_ADAPTER',
       )
     }

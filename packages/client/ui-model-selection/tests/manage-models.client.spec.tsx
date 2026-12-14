@@ -68,7 +68,8 @@ describe('ManageModelsSection provider & model toggles', () => {
     // Turn off individual model "Beam Free"
     const beamSwitch = screen.getByRole('switch', { name: 'Beam Free' })
     fireEvent.click(beamSwitch)
-    expect(loadDisabledModelIds().has('opencode/beam-free')).toBe(true)
+    expect(loadDisabledModelIds().has('opencode-free/opencode/beam-free')).toBe(true)
+    expect(loadDisabledModelIds().has('opencode/beam-free')).toBe(false)
     expect(loadDisabledProviderIds().has('opencode-free')).toBe(false)
 
     // Turn off entire "Gemini Plan" provider
