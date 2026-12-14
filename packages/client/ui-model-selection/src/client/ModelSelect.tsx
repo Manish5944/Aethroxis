@@ -40,7 +40,11 @@ import {
 import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@aethroxis/client-ui-slots'
 import type { ModelLabelOwner, ModelSelectInjected } from './slots.ts'
 import css from './ModelSelect.module.css'
-import { loadDisabledModelIds } from './model-visibility.ts'
+import {
+  loadDisabledModelIds,
+  loadDisabledProviderIds,
+  MODEL_VISIBILITY_CHANGE_EVENT,
+} from './model-visibility.ts'
 import { orderModelProviders } from './provider-order.ts'
 
 /** Which pane the dropdown shows: the two-row root or one drilled-in list. */
@@ -77,11 +81,19 @@ export function ModelSelect(
   const [highlightedIndex, setHighlightedIndex] = useState<number | null>(null)
   const [selectionFocus, setSelectionFocus] = useState(false)
   const [disabledIds, setDisabledIds] = useState<Set<string>>(() => loadDisabledModelIds())
+  const [disabledProviders, setDisabledProviders] = useState<Set<string>>(() => loadDisabledProviderIds())
 
   useEffect(() => {
-    const handleStorage = () => { setDisabledIds(loadDisabledModelIds()) }
-    window.addEventListener('storage', handleStorage)
-    return () => { window.removeEventListener('storage', handleStorage) }
+    const syncVisibility = () => {
+      setDisabledIds(loadDisabledModelIds())
+      setDisabledProviders(loadDisabledProviderIds())
+    }
+    window.addEventListener('storage', syncVisibility)
+    window.addEventListener(MODEL_VISIBILITY_CHANGE_EVENT, syncVisibility)
+    return () => {
+      window.removeEventListener('storage', syncVisibility)
+      window.removeEventListener(MODEL_VISIBILITY_CHANGE_EVENT, syncVisibility)
+    }
   }, [])
   // The in-menu error strip serves catalog loads (its Retry re-runs the
   // load); a rejected SELECTION announces through the transient toast
@@ -102,14 +114,16 @@ export function ModelSelect(
   const accountProviderName = t('provider.account')
   const groups = useMemo(() => {
     if (state.groups.length === 0) return []
-    const ordered = orderModelProviders(state.groups).map(group => ({
-      ...group,
-      models: group.models.filter(m => !disabledIds.has(m.id)),
-      provider: {
-        id: group.id,
-        name: group.id === 'deepseek-account' ? accountProviderName : group.name,
-      },
-    }))
+    const ordered = orderModelProviders(state.groups)
+      .filter(group => !disabledProviders.has(group.id))
+      .map(group => ({
+        ...group,
+        models: group.models.filter(m => !disabledIds.has(m.id)),
+        provider: {
+          id: group.id,
+          name: group.id === 'deepseek-account' ? accountProviderName : group.name,
+        },
+      }))
     const nonEmpty = ordered.filter(group => group.models.length > 0)
     if (nonEmpty.length > 0) return nonEmpty
     return orderModelProviders(state.groups).map(group => ({
@@ -119,7 +133,7 @@ export function ModelSelect(
         name: group.id === 'deepseek-account' ? accountProviderName : group.name,
       },
     }))
-  }, [state.groups, disabledIds, accountProviderName])
+  }, [state.groups, disabledIds, disabledProviders, accountProviderName])
   const choices = useMemo(() => groups.flatMap(group =>
     group.models.map(model => ({
       group,

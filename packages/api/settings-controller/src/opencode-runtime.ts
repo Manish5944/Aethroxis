@@ -35,6 +35,7 @@ import type {
   StreamChunk,
   ToolSchema,
 } from '@aethroxis/llm'
+import { OPENCODE_FREE_MODEL_FALLBACKS } from './plan-catalog.ts'
 import type { AiPlanFreeModel, AiPlanFreeRuntimeState, AiPlanFreeRuntimeStatus } from './types.ts'
 
 /** LLM provider route id registered when `@opencode/cli` free models are enabled. */
@@ -135,6 +136,25 @@ export function resolveOpenCodeTarget(platform: NodeJS.Platform, arch: string): 
     }
   }
   throw new Error(`OpenCode CLI does not publish a prebuilt binary for ${platform}/${arch}.`)
+}
+
+/**
+ * Merge live `opencode models --standalone` output with curated OpenBot free models
+ * so OpenCode always exposes free models immediately after install or restart.
+ * @param stdout - raw stdout from `opencode models --standalone`.
+ * @returns merged deduplicated free models list.
+ */
+export function mergeOpenCodeFreeModels(stdout: string): AiPlanFreeModel[] {
+  const discovered = parseOpenCodeModelsOutput(stdout)
+  const seen = new Set(discovered.map(model => model.id))
+  const merged = [...discovered]
+  for (const fallback of OPENCODE_FREE_MODEL_FALLBACKS) {
+    if (!seen.has(fallback.id)) {
+      seen.add(fallback.id)
+      merged.push(fallback)
+    }
+  }
+  return merged
 }
 
 /**
@@ -919,12 +939,13 @@ export class OpenCodeFreeRuntime {
       if (typeof parsed.binaryPath === 'string' && parsed.binaryPath.length > 0 && existsSync(parsed.binaryPath)) {
         this.binaryPath = parsed.binaryPath
         this.version = typeof parsed.version === 'string' ? parsed.version : undefined
-        this.models = Array.isArray(parsed.models)
+        const restored = Array.isArray(parsed.models)
           ? parsed.models.filter((item: unknown): item is AiPlanFreeModel => {
             if (typeof item !== 'object' || item === null) return false
             return typeof Reflect.get(item, 'id') === 'string' && typeof Reflect.get(item, 'name') === 'string'
           })
           : []
+        this.models = restored.length > 0 ? restored : [...OPENCODE_FREE_MODEL_FALLBACKS]
         this.status = 'installed'
       }
     } catch {
@@ -989,8 +1010,14 @@ export class OpenCodeFreeRuntime {
       this.phase = 'verifying'
       this.progressPercent = 92
       await this.runCommandFn(finalBinaryPath, ['--version'], signal)
-      const modelsStdout = await this.runCommandFn(finalBinaryPath, ['models', '--standalone'], signal)
-      const models = parseOpenCodeModelsOutput(modelsStdout)
+      let modelsStdout = ''
+      try {
+        modelsStdout = await this.runCommandFn(finalBinaryPath, ['models', '--standalone'], signal)
+      } catch (modelsError: unknown) {
+        if (isAborted(signal)) throw modelsError
+        // Fall back to the curated free catalog when CLI discovery is offline.
+      }
+      const models = mergeOpenCodeFreeModels(modelsStdout)
 
       if (isAborted(signal)) return
       const persisted: PersistedOpenCodeState = {

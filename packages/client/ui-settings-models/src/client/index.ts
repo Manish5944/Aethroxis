@@ -166,7 +166,7 @@ export function apply(ctx: ClientContext): void {
   ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
     id: 'ai-plan',
-    order: 11,
+    order: 12,
     label: () => t('aiPlanNav'),
     inject: aiPlanInjected,
   }, AiPlanSection))

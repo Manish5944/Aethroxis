@@ -33,36 +33,65 @@ export interface SettingsDocumentOpenValue {
   readonly opened: true
 }
 
-/** Supported subscription plan connectors backed by `@aethroxis/llm-pi-ai` OAuth flows. */
+/** Supported subscription/runtime plan platforms modeled on OpenBot's downloadable account connectors. */
 export type AiPlanId =
-  | 'openai-codex'
-  | 'anthropic'
-  | 'xai'
-  | 'github-copilot'
-  | 'kimi-coding'
-  | 'meta'
-  | 'openrouter'
+  | 'codex'
+  | 'claude'
+  | 'antigravity'
+  | 'grok'
+  | 'cursor'
+  | 'cline'
+  | 'kimi'
+  | 'devin'
+  | 'copilot'
+  | 'mistral'
+  | 'pi'
+  | 'muse'
+  | 'opencode'
 
-/** Section placement of a subscription plan on the Connect Your Plan screen. */
+/** Section placement of a plan platform on the Connect your plan screen vs. More providers modal. */
 export type AiPlanGroup = 'featured' | 'more'
 
-/** Wire projection of one AI subscription plan connector. */
+/** Binary installation state of a downloadable subscription plan CLI runtime. */
+export type AiPlanRuntimeStatus = 'not_downloaded' | 'downloading' | 'ready' | 'error'
+
+/** Wire projection of one downloadable AI subscription plan connector. */
 export interface AiPlanInfo {
-  /** Provider route and pi-ai authorization record id (`llm-pi-ai/<id>`). */
+  /** Plan identifier (`codex`, `claude`, `antigravity`, `grok`, `cursor`, `cline`, etc.). */
   readonly id: AiPlanId
-  /** User-facing plan title (e.g. ChatGPT, Claude, Grok). */
+  /** User-facing plan title (e.g. ChatGPT, Claude, Gemini, Grok). */
   readonly name: string
   /** Concise subtitle shown under the plan title. */
   readonly description: string
-  /** Primary card list vs. More plans picker. */
+  /** Secondary hint explaining how the account connects once downloaded. */
+  readonly signInMessage: string
+  /** Primary Connect your plan screen (`featured`) vs. More providers picker (`more`). */
   readonly group: AiPlanGroup
-  /** Whether an OAuth authorization flow is registered for this plan. */
+  /** Provider route id registered in `ctx.llm` when downloaded and connected. */
+  readonly llmProviderId: string
+  /** Local CLI binary installation lifecycle state. */
+  readonly runtimeStatus: AiPlanRuntimeStatus
+  /** Whether the runtime comes from Aethroxis-managed download or system PATH detection. */
+  readonly runtimeSource?: 'managed' | 'system'
+  /** Installed CLI runtime version string when known. */
+  readonly version?: string
+  /** Coarse installation stage (`fetching_metadata`, `downloading`, `extracting`, `verifying`). */
+  readonly downloadPhase?: string
+  /** Bounded download progress percentage (0..100) while downloading. */
+  readonly progressPercent?: number
+  /** Failure detail if the last runtime download failed. */
+  readonly downloadError?: string
+  /** Whether the plan runtime is usable and ready for connection. */
   readonly available: boolean
-  /** Whether a durable credential record exists for this plan. */
+  /** Whether a durable account session exists for this plan. */
   readonly connected: boolean
+  /** Signed-in account email or handle when reported by the plan CLI. */
+  readonly email?: string
+  /** Number of models currently registered for this plan provider. */
+  readonly modelsCount: number
   /** Whether the provider route is currently active in `ctx.llm`. */
   readonly routeActive: boolean
-  /** Whether an authorization attempt is currently running for this plan. */
+  /** Whether a connection attempt is currently running for this plan. */
   readonly inFlight: boolean
 }
 

@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
-/** Tests for Settings -> Ai Plan UI, brand SVG logos, OpenCode install flow, OAuth dialog, and theme tokens. */
+/**
+ * Tests for Settings -> Ai Plan UI, brand SVG logos, OpenCode download banner,
+ * Gemini/ChatGPT/Claude flow, More providers modal, and theme tokens.
+ */
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
@@ -26,13 +29,104 @@ function ok<T>(value: T): Promise<RemoteResult<T>> {
 
 function makePlanList(): AiPlanState['plans'] {
   return [
-    { id: 'openai-codex', name: 'ChatGPT', description: 'Use your ChatGPT Plus or Pro plan', group: 'featured', available: true, connected: false, routeActive: false, inFlight: false },
-    { id: 'anthropic', name: 'Claude', description: 'Use your Claude Pro or Max plan', group: 'featured', available: true, connected: false, routeActive: false, inFlight: false },
-    { id: 'xai', name: 'Grok', description: 'Use your SuperGrok or X Premium plan', group: 'featured', available: true, connected: false, routeActive: false, inFlight: false },
-    { id: 'github-copilot', name: 'GitHub Copilot', description: 'Use your GitHub Copilot subscription', group: 'more', available: true, connected: false, routeActive: false, inFlight: false },
-    { id: 'kimi-coding', name: 'Kimi Code', description: 'Use your Kimi Code membership', group: 'more', available: true, connected: false, routeActive: false, inFlight: false },
-    { id: 'meta', name: 'Meta', description: 'Use your Meta AI account', group: 'more', available: true, connected: false, routeActive: false, inFlight: false },
-    { id: 'openrouter', name: 'OpenRouter', description: 'Use your OpenRouter OAuth account', group: 'more', available: true, connected: false, routeActive: false, inFlight: false },
+    {
+      id: 'codex',
+      name: 'ChatGPT',
+      description: 'Use your ChatGPT Plus or Pro plan',
+      signInMessage: 'Sign in with your OpenAI ChatGPT account.',
+      group: 'featured',
+      llmProviderId: 'chatgpt-plan',
+      runtimeStatus: 'not_downloaded',
+      available: false,
+      connected: false,
+      modelsCount: 4,
+      routeActive: false,
+      inFlight: false,
+    },
+    {
+      id: 'claude',
+      name: 'Claude',
+      description: 'Use your Claude Pro or Max plan',
+      signInMessage: 'Sign in with your Anthropic Claude account.',
+      group: 'featured',
+      llmProviderId: 'claude-plan',
+      runtimeStatus: 'not_downloaded',
+      available: false,
+      connected: false,
+      modelsCount: 3,
+      routeActive: false,
+      inFlight: false,
+    },
+    {
+      id: 'antigravity',
+      name: 'Gemini',
+      description: 'Google AI Pro or Ultra plan',
+      signInMessage: 'Sign in with Google to use Gemini.',
+      group: 'featured',
+      llmProviderId: 'gemini-plan',
+      runtimeStatus: 'ready',
+      available: true,
+      connected: false,
+      modelsCount: 4,
+      routeActive: false,
+      inFlight: false,
+    },
+    {
+      id: 'grok',
+      name: 'Grok',
+      description: 'SuperGrok or X Premium plan',
+      signInMessage: 'Sign in with your xAI Grok account.',
+      group: 'more',
+      llmProviderId: 'grok-plan',
+      runtimeStatus: 'not_downloaded',
+      available: false,
+      connected: false,
+      modelsCount: 2,
+      routeActive: false,
+      inFlight: false,
+    },
+    {
+      id: 'cursor',
+      name: 'Cursor',
+      description: 'Cursor plan',
+      signInMessage: 'Sign in with your Cursor account.',
+      group: 'more',
+      llmProviderId: 'cursor-plan',
+      runtimeStatus: 'ready',
+      available: true,
+      connected: false,
+      modelsCount: 2,
+      routeActive: false,
+      inFlight: false,
+    },
+    {
+      id: 'copilot',
+      name: 'GitHub Copilot',
+      description: 'Many models with a Copilot plan',
+      signInMessage: 'Sign in with your GitHub account.',
+      group: 'more',
+      llmProviderId: 'copilot-plan',
+      runtimeStatus: 'ready',
+      available: true,
+      connected: false,
+      modelsCount: 2,
+      routeActive: false,
+      inFlight: false,
+    },
+    {
+      id: 'opencode',
+      name: 'OpenCode',
+      description: 'Free models, no account needed',
+      signInMessage: 'No sign-in required.',
+      group: 'more',
+      llmProviderId: 'opencode-free',
+      runtimeStatus: 'not_downloaded',
+      available: false,
+      connected: false,
+      modelsCount: 12,
+      routeActive: false,
+      inFlight: false,
+    },
   ]
 }
 
@@ -49,12 +143,43 @@ function createHarness() {
 
   const aiPlanRemote = {
     getState: vi.fn(async () => ok(state)),
+    downloadPlanRuntime: vi.fn(async (planId: string) => {
+      state = {
+        ...state,
+        plans: state.plans.map(plan => plan.id === (planId as AiPlanId)
+          ? { ...plan, runtimeStatus: 'downloading', progressPercent: 55 }
+          : plan),
+      }
+      return ok(state)
+    }),
+    cancelPlanDownload: vi.fn(async (planId: string) => {
+      state = {
+        ...state,
+        plans: state.plans.map((plan) => {
+          if (plan.id !== (planId as AiPlanId)) return plan
+          const next = { ...plan, runtimeStatus: 'not_downloaded' as const }
+          delete next.progressPercent
+          return next
+        }),
+      }
+      return ok(state)
+    }),
+    removePlanDownload: vi.fn(async (planId: string) => {
+      state = {
+        ...state,
+        plans: state.plans.map(plan => plan.id === (planId as AiPlanId)
+          ? { ...plan, runtimeStatus: 'not_downloaded', available: false, connected: false, routeActive: false }
+          : plan),
+      }
+      return ok(state)
+    }),
+    recheckPlanRuntime: vi.fn(async () => ok(state)),
     startFreeModelsInstall: vi.fn(async () => {
       const installing: AiPlanFreeRuntimeState = {
         provider: 'opencode-free',
         status: 'installing',
         phase: 'downloading',
-        progressPercent: 42,
+        progressPercent: 71,
         models: [],
       }
       state = { ...state, freeModels: installing }
@@ -82,7 +207,7 @@ function createHarness() {
         notices: [
           {
             message: 'Open verification URL and enter the code.',
-            url: 'https://auth.example.com/verify',
+            url: 'https://accounts.google.com/o/oauth2/v2/auth',
             code: 'WXYZ-9876',
           },
         ],
@@ -108,7 +233,7 @@ function createHarness() {
       state = {
         ...state,
         plans: state.plans.map(plan => plan.id === settled.planId
-          ? { ...plan, connected: true, routeActive: true }
+          ? { ...plan, connected: true, routeActive: true, email: 'user@gmail.com' }
           : plan),
       }
       return ok(settled)
@@ -121,9 +246,12 @@ function createHarness() {
     disconnectPlan: vi.fn(async (planId: string) => {
       state = {
         ...state,
-        plans: state.plans.map(plan => plan.id === (planId as AiPlanId)
-          ? { ...plan, connected: false, routeActive: false }
-          : plan),
+        plans: state.plans.map((plan) => {
+          if (plan.id !== (planId as AiPlanId)) return plan
+          const next = { ...plan, connected: false, routeActive: false }
+          delete next.email
+          return next
+        }),
       }
       return ok(state)
     }),
@@ -140,7 +268,7 @@ function createHarness() {
 }
 
 describe('AiPlanSection UI', () => {
-  it('renders the 2-card root layout with brand SVG logos and triggers free-model installation', async () => {
+  it('renders the 2-card root layout, OpenCode download banner, and free model default selection', async () => {
     const h = createHarness()
     const { container } = render(
       <AiPlanSection controller={h.controller} useSnapshot={h.useSnapshot} t={t} />,
@@ -153,41 +281,41 @@ describe('AiPlanSection UI', () => {
     expect(screen.getByText(en.aiPlanChoiceSubTitle)).toBeTruthy()
     expect(screen.getByText(en.aiPlanChoiceSubHint)).toBeTruthy()
 
-    expect(container.querySelector('[data-provider-logo="openai-codex"]')).not.toBeNull()
-    expect(container.querySelector('[data-provider-logo="anthropic"]')).not.toBeNull()
-    expect(container.querySelector('[data-provider-logo="xai"]')).not.toBeNull()
+    expect(container.querySelector('[data-provider-logo="codex"]')).not.toBeNull()
+    expect(container.querySelector('[data-provider-logo="claude"]')).not.toBeNull()
+    expect(container.querySelector('[data-provider-logo="antigravity"]')).not.toBeNull()
     expect(container.querySelector('[data-provider-logo="opencode-free"]')).not.toBeNull()
 
     fireEvent.click(screen.getByText(en.aiPlanChoiceFreeTitle))
     await waitFor(() => {
       expect(h.aiPlanRemote.startFreeModelsInstall).toHaveBeenCalledTimes(1)
     })
-    expect(screen.getByRole('progressbar')).toBeTruthy()
+    expect(screen.getByText(en.aiPlanFreeTopProgress)).toBeTruthy()
+    expect(screen.getByText('71%')).toBeTruthy()
 
-    // Simulate download completion and model discovery
     h.setState({
       plans: makePlanList(),
       freeModels: {
         provider: 'opencode-free',
         status: 'installed',
-        version: '2.5.1',
-        models: [{ id: 'opencode/big-pickle', name: 'Big Pickle' }],
+        version: '2.4.5',
+        models: [{ id: 'opencode/beam-free', name: 'Beam Free' }],
       },
     })
     await h.controller.load()
 
     await waitFor(() => {
-      expect(screen.getByText('Big Pickle')).toBeTruthy()
+      expect(screen.getByText('Beam Free')).toBeTruthy()
     })
     fireEvent.click(screen.getByRole('button', { name: en.aiPlanFreeUseDefault }))
     await waitFor(() => {
-      expect(h.aiPlanRemote.setDefaultModel).toHaveBeenCalledWith('opencode-free', 'opencode/big-pickle')
+      expect(h.aiPlanRemote.setDefaultModel).toHaveBeenCalledWith('opencode-free', 'opencode/beam-free')
       expect(screen.getByText(en.aiPlanFreeDefaultActive)).toBeTruthy()
     })
     h.controller.dispose()
   })
 
-  it('connects subscription plans via OAuth modal, filters More plans, and disconnects cleanly', async () => {
+  it('renders ChatGPT, Claude, Gemini with Download/Connect (no API key button) and filters More providers', async () => {
     const h = createHarness()
     render(<AiPlanSection controller={h.controller} useSnapshot={h.useSnapshot} t={t} />)
 
@@ -197,22 +325,18 @@ describe('AiPlanSection UI', () => {
     fireEvent.click(screen.getByText(en.aiPlanChoiceSubTitle))
 
     expect(screen.getByText(en.aiPlanConnectTitle)).toBeTruthy()
-    expect(screen.getByText(en.aiPlanConnectSubtitle)).toBeTruthy()
     expect(screen.getByText('ChatGPT')).toBeTruthy()
     expect(screen.getByText('Claude')).toBeTruthy()
-    expect(screen.getByText('Grok')).toBeTruthy()
+    expect(screen.getByText('Gemini')).toBeTruthy()
 
-    // Open More plans modal and search for GitHub Copilot
-    fireEvent.click(screen.getByRole('button', { name: en.aiPlanMorePlans }))
-    const searchInput = await screen.findByLabelText(en.aiPlanMoreSearch)
-    fireEvent.change(searchInput, { target: { value: 'Copilot' } })
-    expect(screen.getByText('GitHub Copilot')).toBeTruthy()
-    expect(screen.queryByText('OpenRouter')).toBeNull()
+    // Ensure no API key button is shown anywhere on Ai Plan
+    expect(screen.queryByRole('button', { name: /api key/i })).toBeNull()
 
-    // Start OAuth connect for GitHub Copilot
-    const copilotRow = screen.getByText('GitHub Copilot').closest('[data-plan-row="github-copilot"]')!
-    fireEvent.click(within(copilotRow as HTMLElement).getByRole('button', { name: en.aiPlanConnectCta }))
+    // Ready Gemini row shows "Not connected" and Connect button
+    const geminiRow = screen.getByText('Gemini').closest('[data-plan-row="antigravity"]')!
+    expect(within(geminiRow as HTMLElement).getByText(en.aiPlanNotConnectedBadge)).toBeTruthy()
 
+    fireEvent.click(within(geminiRow as HTMLElement).getByRole('button', { name: en.aiPlanConnectCta }))
     await waitFor(() => {
       expect(screen.getByText('WXYZ-9876')).toBeTruthy()
     })
@@ -226,15 +350,17 @@ describe('AiPlanSection UI', () => {
     fireEvent.click(screen.getByRole('button', { name: en.aiPlanModalDone }))
 
     await waitFor(() => {
-      const row = screen.getByText('GitHub Copilot').closest('[data-plan-row="github-copilot"]')!
-      expect(within(row as HTMLElement).getByText(en.aiPlanConnectedBadge)).toBeTruthy()
+      const updated = screen.getByText('Gemini').closest('[data-plan-row="antigravity"]')!
+      expect(within(updated as HTMLElement).getByText(en.aiPlanConnectedBadge)).toBeTruthy()
     })
 
-    const rowAfterConnect = screen.getByText('GitHub Copilot').closest('[data-plan-row="github-copilot"]')!
-    fireEvent.click(within(rowAfterConnect as HTMLElement).getByRole('button', { name: en.aiPlanDisconnect }))
-    await waitFor(() => {
-      expect(h.aiPlanRemote.disconnectPlan).toHaveBeenCalledWith('github-copilot')
-    })
+    // Open More providers modal (no API-key-only providers like DeepSeek/Inception)
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(en.aiPlanMoreProviders, 'i') }))
+    const searchInput = await screen.findByLabelText(en.aiPlanMoreSearch)
+    expect(screen.queryByText('DeepSeek')).toBeNull()
+    expect(screen.queryByText('Inception')).toBeNull()
+    fireEvent.change(searchInput, { target: { value: 'Copilot' } })
+    expect(screen.getByText('GitHub Copilot')).toBeTruthy()
     h.controller.dispose()
   })
 })

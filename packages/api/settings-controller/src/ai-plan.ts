@@ -1,108 +1,72 @@
 /**
- * Host owner of the `aiPlan` Remote namespace: bridges subscription plan OAuth
- * authorization flows (`@aethroxis/authorization` + `llm-pi-ai`) and local free
- * model execution (`@opencode/cli` via {@link OpenCodeFreeRuntime}) onto typed
- * Remote operations for the `Ai Plan` settings section.
+ * Host owner of the `aiPlan` Remote namespace: manages OpenBot-style
+ * downloadable CLI runtimes (`codex`, `claude`, `antigravity`, `grok`,
+ * `cursor`, `cline`, `kimi`, `devin`, `copilot`, `mistral`, `pi`, `muse`,
+ * `opencode`), live Google/OAuth/device-code/ACP account sign-in, persistent
+ * plan state, and dynamic `LlmAdapter` registration on `ctx.llm`.
  *
  * @module @aethroxis/api-settings-controller/src/ai-plan.ts
  */
 
 import type {} from '@aethroxis/agent-default-model'
 import { randomUUID } from 'node:crypto'
-import type {
-  AuthorizationInteraction,
-  AuthorizationNotice,
-  AuthorizationPrompt,
-  AuthorizationService,
-} from '@aethroxis/authorization'
-import { AuthorizationDeclinedError } from '@aethroxis/authorization'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmod, mkdir, rm, writeFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { dirname, join } from 'node:path'
 import type { Context } from '@aethroxis/cordis'
-import { credentialKey } from '@aethroxis/credentials'
-import type { CredentialProvider } from '@aethroxis/credentials'
-import type { SettingsForms } from '@aethroxis/settings'
+import { launchEnvironmentOf } from '@aethroxis/launch-environment'
+import type { AdapterRegistrationHandle } from '@aethroxis/llm'
 import { Remote, RemoteError, TypertRemoteService } from '@aethroxis/typert-protocol'
 import { z } from 'zod'
 import { OpenCodeFreeRuntime, type OpenCodeRuntimeInternals } from './opencode-runtime.ts'
+import {
+  authenticatePlanBinary,
+  discoverAcpPlanModels,
+  PlanCliAdapter,
+  type PlanConnectOutcome,
+  type PlanExecutionHooks,
+} from './plan-adapters.ts'
+import {
+  findPlanCatalogEntry,
+  findSystemPlanBinary,
+  PLAN_CATALOG,
+  type PlanCatalogEntry,
+  type PlanTargetPlatform,
+  resolvePlanDownloadSpec,
+  resolvePlanTargetPlatform,
+} from './plan-catalog.ts'
+import { extractTarGzTree, extractZipTree, sha256Hex } from './runtime-archive.ts'
 import type {
   AiPlanConnectAttemptStatus,
   AiPlanConnectAttemptView,
   AiPlanConnectNotice,
   AiPlanConnectPrompt,
+  AiPlanFreeModel,
   AiPlanFreeRuntimeState,
-  AiPlanGroup,
   AiPlanId,
   AiPlanInfo,
+  AiPlanRuntimeStatus,
   AiPlanState,
 } from './types.ts'
 
-const PI_AI_NS = 'llm-pi-ai'
+const ALL_PLAN_IDS = [
+  'codex',
+  'claude',
+  'antigravity',
+  'grok',
+  'cursor',
+  'cline',
+  'kimi',
+  'devin',
+  'copilot',
+  'mistral',
+  'pi',
+  'muse',
+  'opencode',
+] as const satisfies readonly AiPlanId[]
 
-interface PlanCatalogEntry {
-  readonly id: AiPlanId
-  readonly name: string
-  readonly description: string
-  readonly group: AiPlanGroup
-}
-
-/**
- * Curated subscription plan connectors offered on `Settings -> Ai Plan`.
- * Every entry maps directly to an OAuth flow registered by `@aethroxis/llm-pi-ai`.
- */
-export const AI_PLANS: readonly PlanCatalogEntry[] = [
-  {
-    id: 'openai-codex',
-    name: 'ChatGPT',
-    description: 'Use your ChatGPT Plus or Pro plan',
-    group: 'featured',
-  },
-  {
-    id: 'anthropic',
-    name: 'Claude',
-    description: 'Use your Claude Pro or Max plan',
-    group: 'featured',
-  },
-  {
-    id: 'xai',
-    name: 'Grok',
-    description: 'Use your SuperGrok or X Premium plan',
-    group: 'featured',
-  },
-  {
-    id: 'github-copilot',
-    name: 'GitHub Copilot',
-    description: 'Use your GitHub Copilot subscription',
-    group: 'more',
-  },
-  {
-    id: 'kimi-coding',
-    name: 'Kimi Code',
-    description: 'Use your Kimi Code membership',
-    group: 'more',
-  },
-  {
-    id: 'meta',
-    name: 'Meta',
-    description: 'Use your Meta AI account',
-    group: 'more',
-  },
-  {
-    id: 'openrouter',
-    name: 'OpenRouter',
-    description: 'Use your OpenRouter OAuth account',
-    group: 'more',
-  },
-] as const
-
-const planIdSchema = z.enum([
-  'openai-codex',
-  'anthropic',
-  'xai',
-  'github-copilot',
-  'kimi-coding',
-  'meta',
-  'openrouter',
-])
-
+const planIdSchema = z.enum(ALL_PLAN_IDS)
 const attemptIdSchema = z.object({ attemptId: z.string().min(1) })
 const submitPromptSchema = z.object({
   attemptId: z.string().min(1),
@@ -139,10 +103,63 @@ interface ActiveAttemptRecord {
   error?: string
 }
 
-/** Host internals replaceable by direct unit tests. */
+interface PersistedPlanRecord {
+  readonly binaryPath?: string
+  readonly runtimeSource?: 'managed' | 'system'
+  readonly version?: string
+  readonly connected?: boolean
+  readonly email?: string
+  readonly models?: readonly AiPlanFreeModel[]
+}
+
+interface PlanRuntimeSlot {
+  runtimeStatus: AiPlanRuntimeStatus
+  runtimeSource?: 'managed' | 'system' | undefined
+  binaryPath?: string | undefined
+  version?: string | undefined
+  downloadPhase?: string | undefined
+  progressPercent?: number | undefined
+  downloadError?: string | undefined
+  connected: boolean
+  email?: string | undefined
+  models: readonly AiPlanFreeModel[]
+  downloadAbort?: AbortController | undefined
+  registration?: AdapterRegistrationHandle | undefined
+}
+
+/** Injectable hooks used by tests to exercise downloads, auth, and execution without network I/O. */
 export interface AiPlanControllerInternals {
   /** Override filesystem/network/subprocess hooks for the OpenCode free-models runtime. */
   readonly opencode?: OpenCodeRuntimeInternals
+  /** Override directory storing `plans/<id>` runtimes and `plans-state.json`. */
+  readonly plansDir?: string
+  /** Override host platform when resolving download targets. */
+  readonly platform?: NodeJS.Platform
+  /** Override host CPU architecture when resolving download targets. */
+  readonly arch?: string
+  /** Disable probing system PATH for preinstalled CLIs during tests. */
+  readonly disableSystemDetection?: boolean
+  /** Override binary downloader for subscription plan runtimes. */
+  readonly downloadPlanBytes?: (
+    url: string,
+    signal: AbortSignal,
+    onProgress: (received: number, total?: number) => void,
+  ) => Promise<Uint8Array>
+  /** Override JSON metadata fetch (used for npm latest tarball lookup fallback). */
+  readonly fetchJson?: (url: string, signal: AbortSignal) => Promise<unknown>
+  /** Override ACP model discovery after install/connect. */
+  readonly discoverPlanModels?: (planId: AiPlanId, binaryPath: string) => Promise<readonly AiPlanFreeModel[]>
+  /** Override binary sign-in runner (Google/Codex/Claude/ACP) for tests. */
+  readonly authenticatePlan?: (
+    planId: AiPlanId,
+    binaryPath: string,
+    callbacks: {
+      readonly onNotice: (notice: AiPlanConnectNotice) => void
+      readonly signal: AbortSignal
+    },
+  ) => Promise<PlanConnectOutcome>
+  /** Override non-ACP streaming command executor for tests. */
+  readonly executionHooks?: PlanExecutionHooks
 }
 
 declare module '@aethroxis/cordis' {
@@ -152,98 +169,407 @@ declare module '@aethroxis/cordis' {
   }
 }
 
+function resolveDefaultPlansDir(ctx: Context): string {
+  const envHome = launchEnvironmentOf(ctx).get('AETHROXIS_HOME')?.value.trim()
+  const baseHome = envHome !== undefined && envHome.length > 0 ? envHome : join(homedir(), '.aethroxis')
+  return join(baseHome, 'runtimes', 'plans')
+}
+
+async function defaultFetchJson(url: string, signal: AbortSignal): Promise<unknown> {
+  const response = await fetch(url, { signal, headers: { accept: 'application/json' } })
+  if (!response.ok) {
+    throw new Error(`HTTP ${String(response.status)} fetching ${url}`)
+  }
+  return response.json() as Promise<unknown>
+}
+
+async function defaultDownloadBytes(
+  url: string,
+  signal: AbortSignal,
+  onProgress: (received: number, total?: number) => void,
+): Promise<Uint8Array> {
+  const response = await fetch(url, { signal })
+  if (!response.ok || response.body === null) {
+    throw new Error(`HTTP ${String(response.status)} downloading ${url}`)
+  }
+  const lengthHeader = response.headers.get('content-length')
+  const total = lengthHeader !== null && /^\d+$/.test(lengthHeader) ? Number(lengthHeader) : undefined
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let received = 0
+  try {
+    while (true) {
+      const next = await reader.read()
+      if (next.done) break
+      chunks.push(next.value)
+      received += next.value.byteLength
+      onProgress(received, total)
+    }
+  } finally {
+    reader.releaseLock()
+  }
+  const buffer = new Uint8Array(received)
+  let cursor = 0
+  for (const chunk of chunks) {
+    buffer.set(chunk, cursor)
+    cursor += chunk.byteLength
+  }
+  return buffer
+}
+
+function prop(target: unknown, key: string): unknown {
+  if (typeof target !== 'object' || target === null) return undefined
+  return (target as Record<string, unknown>)[key]
+}
+
+function isAborted(signal: AbortSignal): boolean {
+  return signal.aborted
+}
+
+function mergePlanModels(
+  discovered: readonly AiPlanFreeModel[],
+  defaults: readonly AiPlanFreeModel[],
+): readonly AiPlanFreeModel[] {
+  const merged = [...discovered]
+  const seen = new Set(discovered.map(model => model.id))
+  for (const fallback of defaults) {
+    if (!seen.has(fallback.id)) {
+      seen.add(fallback.id)
+      merged.push(fallback)
+    }
+  }
+  return merged
+}
+
 /**
  * Host service backing `ctx.remote.aiPlan`.
  *
- * Manages subscription OAuth connections through `ctx.authorization`, activates
- * connected `llm-pi-ai` provider routes in `ctx.settings`, and owns installation
- * and runtime registration of `@opencode/cli` free models.
+ * Manages OpenBot-compatible downloadable plan CLIs, browser/device-code/ACP
+ * account authentication, persistent runtime metadata, and dynamic LLM adapter
+ * routes registered into `ctx.llm`.
  */
 export class AiPlanController extends TypertRemoteService {
   /** Local `@opencode/cli` free-models runtime manager owned by this controller. */
   readonly openCode: OpenCodeFreeRuntime
+
+  private readonly plansDir: string
+  private readonly platform: NodeJS.Platform
+  private readonly arch: string
+  private readonly disableSystemDetection: boolean
+  private readonly downloadBytesFn: NonNullable<AiPlanControllerInternals['downloadPlanBytes']>
+  private readonly fetchJsonFn: NonNullable<AiPlanControllerInternals['fetchJson']>
+  private readonly discoverPlanModelsFn: NonNullable<AiPlanControllerInternals['discoverPlanModels']>
+  private readonly authenticatePlanFn: (
+    planId: AiPlanId,
+    binaryPath: string,
+    callbacks: { readonly onNotice: (notice: AiPlanConnectNotice) => void; readonly signal: AbortSignal },
+  ) => Promise<PlanConnectOutcome>
+  private readonly executionHooks: PlanExecutionHooks | undefined
+
+  private readonly slots = new Map<AiPlanId, PlanRuntimeSlot>()
+  private readonly adapters = new Map<AiPlanId, PlanCliAdapter>()
   private readonly attempts = new Map<string, ActiveAttemptRecord>()
   private latestAttemptId: string | undefined
 
   /**
-   * @param ctx - Host context hosting optional authorization, credentials, settings, and llm seams.
-   * @param internals - optional runtime overrides for unit tests.
+   * @param ctx - Host context hosting optional `llm`, `agentDefaultModel`, and launch environment services.
+   * @param internals - optional filesystem, network, and CLI overrides for unit tests.
    */
   constructor(ctx: Context, internals: AiPlanControllerInternals = {}) {
     super(ctx, 'aiPlanController', { namespace: 'aiPlan' })
     this.openCode = new OpenCodeFreeRuntime(ctx, internals.opencode)
+    this.plansDir = internals.plansDir ?? resolveDefaultPlansDir(ctx)
+    this.platform = internals.platform ?? process.platform
+    this.arch = internals.arch ?? process.arch
+    this.disableSystemDetection = internals.disableSystemDetection ?? false
+    this.downloadBytesFn = internals.downloadPlanBytes ?? defaultDownloadBytes
+    this.fetchJsonFn = internals.fetchJson ?? defaultFetchJson
+    this.discoverPlanModelsFn = internals.discoverPlanModels
+      ?? ((planId, binaryPath) => discoverAcpPlanModels(planId, binaryPath))
+    this.authenticatePlanFn = internals.authenticatePlan
+      ?? ((planId, binaryPath, callbacks) => authenticatePlanBinary(planId, binaryPath, callbacks))
+    this.executionHooks = internals.executionHooks
+
+    for (const entry of PLAN_CATALOG) {
+      if (entry.id === 'opencode') continue
+      const slot: PlanRuntimeSlot = {
+        runtimeStatus: 'not_downloaded',
+        connected: false,
+        models: entry.defaultModels,
+      }
+      this.slots.set(entry.id, slot)
+      this.adapters.set(entry.id, new PlanCliAdapter({
+        entry,
+        getBinaryPath: () => slot.binaryPath,
+        isConnected: () => slot.runtimeStatus === 'ready' && slot.connected,
+        getModels: () => slot.models,
+        ...this.executionHooks === undefined ? {} : { streamCommand: this.executionHooks.streamCommand },
+      }))
+    }
+
+    this.restorePlansFromDisk()
+    ctx.inject(['llm'], (llmCtx) => {
+      for (const entry of PLAN_CATALOG) {
+        if (entry.id === 'opencode') continue
+        const slot = this.slots.get(entry.id)
+        if (slot !== undefined && slot.runtimeStatus === 'ready' && slot.connected) {
+          this.registerPlanOnLlm(entry, slot, llmCtx)
+        }
+      }
+    })
+
     ctx.effect(() => () => {
       for (const attempt of this.attempts.values()) {
         attempt.abortController.abort()
         attempt.pendingPrompt?.cleanup?.()
       }
       this.attempts.clear()
-    }, 'ai-plan: abort active authorization attempts')
+      for (const slot of this.slots.values()) {
+        slot.downloadAbort?.abort()
+        slot.registration?.()
+        slot.registration = undefined
+      }
+    }, 'ai-plan: abort active attempts and dispose plan adapters')
   }
 
   /**
-   * Read the full Ai Plan configuration state, including all subscription plan
+   * Read the full Ai Plan configuration state, including all downloadable plan
    * statuses, OpenCode free-models install status, and any active connect attempt.
    * @returns snapshot of plans, free-models runtime, active attempt, and default model.
    */
   @Remote
-  async getState(): Promise<AiPlanState> {
-    const auth = this.ctx.get('authorization')
-    const credentials = this.ctx.get('credentials')
+  getState(): AiPlanState {
     const llm = this.ctx.get('llm')
     const activeProviders = new Set(llm?.listProviders().map(provider => provider.id) ?? [])
-    const registeredFlows = new Map(auth?.list().map(entry => [entry.key, entry]) ?? [])
+    const freeModels = this.openCode.getState()
 
-    const plans: AiPlanInfo[] = await Promise.all(AI_PLANS.map(async (plan) => {
-      const key = credentialKey(PI_AI_NS, plan.id)
-      const flow = registeredFlows.get(key)
-      let connected = false
-      if (credentials !== undefined) {
-        try {
-          connected = (await credentials.describeRecord(key)).configured
-        } catch {
-          connected = false
+    const plans: AiPlanInfo[] = PLAN_CATALOG.map((entry) => {
+      if (entry.id === 'opencode') {
+        const runtimeStatus: AiPlanRuntimeStatus = freeModels.status === 'installed'
+          ? 'ready'
+          : freeModels.status === 'installing'
+            ? 'downloading'
+            : freeModels.status === 'error'
+              ? 'error'
+              : 'not_downloaded'
+        const routeActive = activeProviders.has(entry.llmProviderId)
+        return {
+          id: entry.id,
+          name: entry.name,
+          description: entry.description,
+          signInMessage: entry.signInMessage,
+          group: entry.group,
+          llmProviderId: entry.llmProviderId,
+          runtimeStatus,
+          ...freeModels.version === undefined ? {} : { version: freeModels.version },
+          ...freeModels.phase === undefined ? {} : { downloadPhase: freeModels.phase },
+          ...freeModels.progressPercent === undefined ? {} : { progressPercent: freeModels.progressPercent },
+          ...freeModels.error === undefined ? {} : { downloadError: freeModels.error },
+          available: freeModels.status === 'installed',
+          connected: freeModels.status === 'installed',
+          modelsCount: freeModels.models.length,
+          routeActive,
+          inFlight: false,
         }
       }
+
+      const slot = this.slots.get(entry.id)
+      const inFlight = [...this.attempts.values()].some(
+        candidate => candidate.planId === entry.id && (candidate.status === 'authorizing' || candidate.status === 'prompting'),
+      )
       return {
-        id: plan.id,
-        name: plan.name,
-        description: plan.description,
-        group: plan.group,
-        available: flow?.methods.some(method => method.id === 'oauth') ?? false,
-        connected,
-        routeActive: activeProviders.has(plan.id),
-        inFlight: flow?.inFlight ?? false,
+        id: entry.id,
+        name: entry.name,
+        description: entry.description,
+        signInMessage: entry.signInMessage,
+        group: entry.group,
+        llmProviderId: entry.llmProviderId,
+        runtimeStatus: slot?.runtimeStatus ?? 'not_downloaded',
+        ...slot?.runtimeSource === undefined ? {} : { runtimeSource: slot.runtimeSource },
+        ...slot?.version === undefined ? {} : { version: slot.version },
+        ...slot?.downloadPhase === undefined ? {} : { downloadPhase: slot.downloadPhase },
+        ...slot?.progressPercent === undefined ? {} : { progressPercent: slot.progressPercent },
+        ...slot?.downloadError === undefined ? {} : { downloadError: slot.downloadError },
+        available: slot?.runtimeStatus === 'ready',
+        connected: Boolean(slot?.connected),
+        ...slot?.email === undefined ? {} : { email: slot.email },
+        modelsCount: slot?.models.length ?? entry.defaultModels.length,
+        routeActive: activeProviders.has(entry.llmProviderId),
+        inFlight,
       }
-    }))
+    })
 
     const defaultSelection = this.ctx.get('agentDefaultModel')?.currentSelection()
     const latest = this.latestAttemptId === undefined ? undefined : this.attempts.get(this.latestAttemptId)
 
     return {
       plans,
-      freeModels: this.openCode.getState(),
+      freeModels,
       ...defaultSelection === undefined ? {} : { defaultModel: { provider: defaultSelection.provider, model: defaultSelection.model } },
       ...latest === undefined ? {} : { activeAttempt: this.projectAttempt(latest) },
     }
   }
 
   /**
-   * Start an OAuth sign-in flow for one curated subscription plan.
-   * @param planId - one supported `AiPlanId`.
+   * Download and install one subscription or free plan runtime binary using OpenBot's release catalog.
+   * @param planId - plan platform identifier (`codex`, `claude`, `antigravity`, ...).
+   * @returns immediate updated {@link AiPlanState} snapshot.
+   */
+  @Remote
+  downloadPlanRuntime(planId: string): AiPlanState {
+    const parsed = parseRequest('aiPlan.downloadPlanRuntime', planIdSchema, planId)
+    if (parsed === 'opencode') {
+      this.openCode.startInstall()
+      return this.getState()
+    }
+    const entry = this.requireCatalogEntry(parsed)
+    const slot = this.requireSlot(parsed)
+    if (slot.runtimeStatus === 'downloading') {
+      return this.getState()
+    }
+    slot.downloadAbort?.abort()
+    const abort = new AbortController()
+    slot.downloadAbort = abort
+    slot.runtimeStatus = 'downloading'
+    slot.downloadPhase = 'fetching_metadata'
+    slot.progressPercent = 8
+    slot.downloadError = undefined
+    void this.runPlanDownload(entry, slot, abort)
+    return this.getState()
+  }
+
+  /**
+   * Abort an in-flight download for a plan runtime and reset it cleanly.
+   * @param planId - plan platform identifier.
+   * @returns updated {@link AiPlanState}.
+   */
+  @Remote
+  cancelPlanDownload(planId: string): AiPlanState {
+    const parsed = parseRequest('aiPlan.cancelPlanDownload', planIdSchema, planId)
+    if (parsed === 'opencode') {
+      this.openCode.cancelInstall()
+      return this.getState()
+    }
+    const slot = this.requireSlot(parsed)
+    if (slot.runtimeStatus === 'downloading') {
+      slot.downloadAbort?.abort()
+      slot.downloadAbort = undefined
+      slot.runtimeStatus = slot.binaryPath !== undefined && existsSync(slot.binaryPath) ? 'ready' : 'not_downloaded'
+      slot.downloadPhase = undefined
+      slot.progressPercent = undefined
+      slot.downloadError = undefined
+    }
+    return this.getState()
+  }
+
+  /**
+   * Remove a managed plan binary from disk and unregister its route.
+   * @param planId - plan platform identifier.
+   * @returns refreshed {@link AiPlanState}.
+   */
+  @Remote
+  async removePlanDownload(planId: string): Promise<AiPlanState> {
+    const parsed = parseRequest('aiPlan.removePlanDownload', planIdSchema, planId)
+    if (parsed === 'opencode') {
+      await this.openCode.uninstall()
+      return this.getState()
+    }
+    const entry = this.requireCatalogEntry(parsed)
+    const slot = this.requireSlot(parsed)
+    for (const attempt of this.attempts.values()) {
+      if (attempt.planId === parsed && (attempt.status === 'authorizing' || attempt.status === 'prompting')) {
+        this.cancelConnectAttempt(attempt.attemptId)
+      }
+    }
+    slot.downloadAbort?.abort()
+    slot.downloadAbort = undefined
+    slot.registration?.()
+    slot.registration = undefined
+    slot.connected = false
+    slot.email = undefined
+    slot.binaryPath = undefined
+    slot.runtimeSource = undefined
+    slot.version = undefined
+    slot.runtimeStatus = 'not_downloaded'
+    slot.downloadPhase = undefined
+    slot.progressPercent = undefined
+    slot.downloadError = undefined
+    slot.models = entry.defaultModels
+    await rm(this.planInstallDir(parsed), { recursive: true, force: true })
+    this.persistPlansToDisk()
+    return this.getState()
+  }
+
+  /**
+   * Re-probe disk / system PATH for an installed CLI runtime (and discover its live models if ACP).
+   * @param planId - plan platform identifier.
+   * @returns refreshed {@link AiPlanState}.
+   */
+  @Remote
+  async recheckPlanRuntime(planId: string): Promise<AiPlanState> {
+    const parsed = parseRequest('aiPlan.recheckPlanRuntime', planIdSchema, planId)
+    if (parsed === 'opencode') {
+      return this.getState()
+    }
+    const entry = this.requireCatalogEntry(parsed)
+    const slot = this.requireSlot(parsed)
+    if (slot.binaryPath !== undefined && existsSync(slot.binaryPath)) {
+      slot.runtimeStatus = 'ready'
+      if (slot.connected) {
+        const discovered = await this.discoverPlanModelsFn(parsed, slot.binaryPath).catch(() => [])
+        if (discovered.length > 0) {
+          slot.models = mergePlanModels(discovered, entry.defaultModels)
+        }
+        this.registerPlanOnLlm(entry, slot)
+      }
+      this.persistPlansToDisk()
+      return this.getState()
+    }
+    if (!this.disableSystemDetection) {
+      const systemBin = findSystemPlanBinary(parsed)
+      if (systemBin !== undefined) {
+        slot.binaryPath = systemBin
+        slot.runtimeSource = 'system'
+        slot.runtimeStatus = 'ready'
+        slot.downloadError = undefined
+        this.persistPlansToDisk()
+      }
+    }
+    return this.getState()
+  }
+
+  /**
+   * Start an account/Google/CLI sign-in flow for one downloaded subscription plan.
+   * @param planId - plan identifier (`codex`, `claude`, `antigravity`, ...).
    * @returns initial attempt state polled via {@link getConnectAttempt}.
-   * @throws RemoteError if `planId` is invalid or `ctx.authorization` lacks an OAuth flow.
    */
   @Remote
   startPlanConnect(planId: string): AiPlanConnectAttemptView {
     const parsedPlan = parseRequest('aiPlan.startPlanConnect', planIdSchema, planId)
-    const auth = this.authorizationProvider()
-    const key = credentialKey(PI_AI_NS, parsedPlan)
-    const entry = auth.describe(key)
-    if (entry === undefined || !entry.methods.some(method => method.id === 'oauth')) {
+    const entry = this.requireCatalogEntry(parsedPlan)
+
+    if (parsedPlan === 'opencode') {
+      if (this.openCode.getState().status !== 'installed') {
+        throw new RemoteError('gateway/bad-request', 'Download OpenCode first before using free models.', {})
+      }
+      const attemptId = randomUUID()
+      const immediate: ActiveAttemptRecord = {
+        attemptId,
+        planId: 'opencode',
+        abortController: new AbortController(),
+        status: 'authorized',
+        notices: [{ message: entry.signInMessage }],
+      }
+      this.attempts.set(attemptId, immediate)
+      this.latestAttemptId = attemptId
+      return this.projectAttempt(immediate)
+    }
+
+    const slot = this.requireSlot(parsedPlan)
+    if (slot.runtimeStatus !== 'ready' || slot.binaryPath === undefined) {
       throw new RemoteError(
-        'gateway/internal',
-        `OAuth sign-in flow is unavailable for subscription plan "${parsedPlan}".`,
+        'gateway/bad-request',
+        `${entry.name} is not downloaded yet. Click Download first.`,
         {},
       )
     }
@@ -268,66 +594,7 @@ export class AiPlanController extends TypertRemoteService {
     this.attempts.set(attemptId, record)
     this.latestAttemptId = attemptId
 
-    const interaction: AuthorizationInteraction = {
-      notify: (notice: AuthorizationNotice) => {
-        record.notices.push({
-          message: notice.message,
-          ...notice.url === undefined ? {} : { url: notice.url },
-          ...notice.code === undefined ? {} : { code: notice.code },
-        })
-      },
-      prompt: (prompt: AuthorizationPrompt) => new Promise<string>((resolve, reject) => {
-        const promptId = randomUUID()
-        const view: AiPlanConnectPrompt = {
-          promptId,
-          kind: prompt.kind,
-          message: prompt.message,
-          ...prompt.kind !== 'select' && prompt.placeholder !== undefined
-            ? { placeholder: prompt.placeholder }
-            : {},
-          ...prompt.kind === 'select'
-            ? { options: prompt.options.map(option => ({ id: option.id, label: option.label })) }
-            : {},
-        }
-        const clearPrompt = (): void => {
-          if (record.pendingPrompt?.prompt.promptId === promptId) {
-            record.pendingPrompt.cleanup?.()
-            record.pendingPrompt = undefined
-            if (record.status === 'prompting') record.status = 'authorizing'
-          }
-        }
-        const onPromptSignalAbort = (): void => {
-          clearPrompt()
-          // Reject with a neutral Error rather than AuthorizationDeclinedError so
-          // a raced browser callback retiring this prompt is never misread as human decline.
-          reject(new Error('Prompt superseded by concurrent sign-in completion'))
-        }
-        const cleanup = (): void => {
-          prompt.signal?.removeEventListener('abort', onPromptSignalAbort)
-        }
-        if (prompt.signal?.aborted) {
-          reject(new Error('Prompt already cancelled'))
-          return
-        }
-        prompt.signal?.addEventListener('abort', onPromptSignalAbort, { once: true })
-        record.pendingPrompt?.cleanup?.()
-        record.pendingPrompt = {
-          prompt: view,
-          resolve: (answer: string) => {
-            clearPrompt()
-            resolve(answer)
-          },
-          reject: (reason: Error) => {
-            clearPrompt()
-            reject(reason)
-          },
-          cleanup,
-        }
-        record.status = 'prompting'
-      }),
-    }
-
-    void this.driveConnectAttempt(auth, record, key, interaction)
+    void this.drivePlanConnectAttempt(entry, slot, slot.binaryPath, record)
     return this.projectAttempt(record)
   }
 
@@ -335,7 +602,6 @@ export class AiPlanController extends TypertRemoteService {
    * Read the current notices, pending prompt, or terminal status for one attempt.
    * @param attemptId - attempt identifier returned by {@link startPlanConnect}.
    * @returns current attempt projection.
-   * @throws RemoteError when `attemptId` is unknown.
    */
   @Remote
   getConnectAttempt(attemptId: string): AiPlanConnectAttemptView {
@@ -344,11 +610,11 @@ export class AiPlanController extends TypertRemoteService {
   }
 
   /**
-   * Deliver user input to the active prompt of a running OAuth attempt.
+   * Deliver user input to the active prompt of a running plan connection attempt.
    * @param attemptId - attempt identifier.
-   * @param promptId - prompt identifier currently displayed on the client.
-   * @param answer - user-entered text, secret, or chosen option id.
-   * @returns updated attempt state after handing off the answer.
+   * @param promptId - active prompt identifier.
+   * @param answer - user-entered text, secret, or option id.
+   * @returns updated attempt state.
    */
   @Remote
   submitConnectPrompt(attemptId: string, promptId: string, answer: string): AiPlanConnectAttemptView {
@@ -363,7 +629,7 @@ export class AiPlanController extends TypertRemoteService {
   }
 
   /**
-   * Abort an in-progress subscription OAuth attempt cleanly.
+   * Abort an in-progress plan connection attempt cleanly.
    * @param attemptId - attempt identifier to cancel.
    * @returns cancelled attempt snapshot.
    */
@@ -373,31 +639,35 @@ export class AiPlanController extends TypertRemoteService {
     const attempt = this.requireAttempt(id)
     if (attempt.status === 'authorizing' || attempt.status === 'prompting') {
       attempt.status = 'cancelled'
-      attempt.pendingPrompt?.reject(new AuthorizationDeclinedError('Cancelled by user'))
+      attempt.pendingPrompt?.reject(new Error('Cancelled by user'))
       attempt.abortController.abort()
-      const key = credentialKey(PI_AI_NS, attempt.planId)
-      this.ctx.get('authorization')?.cancel(key)
     }
     return this.projectAttempt(attempt)
   }
 
   /**
-   * Remove the stored OAuth credential for a plan and clean any empty auto-added
-   * `llm-pi-ai` provider profile so disconnected plans leave no stale state.
-   * @param planId - subscription plan id to disconnect.
+   * Disconnect an account session for one plan and unregister its `LlmAdapter` route.
+   * Keeps the downloaded binary installed so reconnecting does not re-download.
+   * @param planId - plan identifier to disconnect.
    * @returns refreshed full {@link AiPlanState}.
    */
   @Remote
-  async disconnectPlan(planId: string): Promise<AiPlanState> {
+  disconnectPlan(planId: string): AiPlanState {
     const parsedPlan = parseRequest('aiPlan.disconnectPlan', planIdSchema, planId)
     for (const attempt of this.attempts.values()) {
       if (attempt.planId === parsedPlan && (attempt.status === 'authorizing' || attempt.status === 'prompting')) {
         this.cancelConnectAttempt(attempt.attemptId)
       }
     }
-    const key = credentialKey(PI_AI_NS, parsedPlan)
-    await this.credentialsProvider().deleteRecord(key)
-    await this.cleanupEmptyPiAiProfile(parsedPlan)
+    if (parsedPlan === 'opencode') {
+      return this.getState()
+    }
+    const slot = this.requireSlot(parsedPlan)
+    slot.connected = false
+    slot.email = undefined
+    slot.registration?.()
+    slot.registration = undefined
+    this.persistPlansToDisk()
     return this.getState()
   }
 
@@ -430,7 +700,7 @@ export class AiPlanController extends TypertRemoteService {
 
   /**
    * Persist one provider/model pair as the active default model for new sessions.
-   * @param provider - registered provider id (e.g. `opencode-free`, `openai-codex`).
+   * @param provider - registered provider id (e.g. `opencode-free`, `gemini-plan`).
    * @param model - model identifier within that provider.
    */
   @Remote
@@ -447,26 +717,224 @@ export class AiPlanController extends TypertRemoteService {
     }
   }
 
-  private async driveConnectAttempt(
-    auth: AuthorizationService,
+  private planInstallDir(planId: AiPlanId): string {
+    return join(this.plansDir, planId)
+  }
+
+  private plansStateFile(): string {
+    return join(this.plansDir, 'state.json')
+  }
+
+  private restorePlansFromDisk(): void {
+    const statePath = this.plansStateFile()
+    let stored: Record<string, PersistedPlanRecord> = {}
+    if (existsSync(statePath)) {
+      try {
+        const parsed = JSON.parse(readFileSync(statePath, 'utf8')) as unknown
+        if (typeof parsed === 'object' && parsed !== null) {
+          stored = parsed as Record<string, PersistedPlanRecord>
+        }
+      } catch {
+        // Corrupt state file starts fresh without blocking user actions.
+      }
+    }
+
+    for (const entry of PLAN_CATALOG) {
+      if (entry.id === 'opencode') continue
+      const slot = this.slots.get(entry.id)
+      if (slot === undefined) continue
+      const rec = stored[entry.id]
+      if (rec !== undefined && typeof rec.binaryPath === 'string' && rec.binaryPath.length > 0 && existsSync(rec.binaryPath)) {
+        slot.binaryPath = rec.binaryPath
+        slot.runtimeSource = rec.runtimeSource ?? 'managed'
+        slot.version = rec.version
+        slot.runtimeStatus = 'ready'
+        slot.connected = Boolean(rec.connected)
+        slot.email = typeof rec.email === 'string' && rec.email.length > 0 ? rec.email : undefined
+        const restoredModels = Array.isArray(rec.models)
+          ? rec.models.filter((item: unknown): item is AiPlanFreeModel => {
+            if (typeof item !== 'object' || item === null) return false
+            return typeof Reflect.get(item, 'id') === 'string' && typeof Reflect.get(item, 'name') === 'string'
+          })
+          : []
+        slot.models = mergePlanModels(restoredModels, entry.defaultModels)
+        continue
+      }
+      if (!this.disableSystemDetection) {
+        const systemBin = findSystemPlanBinary(entry.id)
+        if (systemBin !== undefined) {
+          slot.binaryPath = systemBin
+          slot.runtimeSource = 'system'
+          slot.runtimeStatus = 'ready'
+        }
+      }
+    }
+  }
+
+  private persistPlansToDisk(): void {
+    const payload: Record<string, PersistedPlanRecord> = {}
+    for (const [id, slot] of this.slots) {
+      if (slot.binaryPath === undefined && !slot.connected) continue
+      payload[id] = {
+        ...slot.binaryPath === undefined ? {} : { binaryPath: slot.binaryPath },
+        ...slot.runtimeSource === undefined ? {} : { runtimeSource: slot.runtimeSource },
+        ...slot.version === undefined ? {} : { version: slot.version },
+        connected: slot.connected,
+        ...slot.email === undefined ? {} : { email: slot.email },
+        models: slot.models,
+      }
+    }
+    const file = this.plansStateFile()
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, `${JSON.stringify(payload, null, 2)}\n`, 'utf8')
+  }
+
+  private registerPlanOnLlm(entry: PlanCatalogEntry, slot: PlanRuntimeSlot, targetCtx: Context = this.ctx): void {
+    const llm = targetCtx.get('llm')
+    const adapter = this.adapters.get(entry.id)
+    if (llm === undefined || adapter === undefined) return
+    if (slot.registration !== undefined) {
+      slot.registration.replace([entry.llmProviderId])
+      return
+    }
+    try {
+      slot.registration = llm.registerAdapter([entry.llmProviderId], adapter)
+    } catch (error: unknown) {
+      this.ctx.logger.warn('ai-plan: failed to register "%s" LLM adapter', entry.llmProviderId)
+      this.ctx.logger.warn(error)
+    }
+  }
+
+  private async runPlanDownload(
+    entry: PlanCatalogEntry,
+    slot: PlanRuntimeSlot,
+    abort: AbortController,
+  ): Promise<void> {
+    const { signal } = abort
+    try {
+      const target: PlanTargetPlatform = resolvePlanTargetPlatform(this.platform, this.arch)
+      let spec = resolvePlanDownloadSpec(entry.id, target)
+      let verifyHash = spec.assetSha256
+
+      if (spec.npmPackage !== undefined) {
+        try {
+          const latestMeta = await this.fetchJsonFn(`https://registry.npmjs.org/${spec.npmPackage}/latest`, signal)
+          const dist = prop(latestMeta, 'dist')
+          const tarball = prop(dist, 'tarball')
+          const ver = prop(latestMeta, 'version')
+          if (typeof tarball === 'string' && tarball.startsWith('https://')) {
+            spec = {
+              ...spec,
+              url: tarball,
+              version: typeof ver === 'string' && ver.length > 0 ? ver : spec.version,
+            }
+            verifyHash = undefined
+          }
+        } catch (metaErr: unknown) {
+          if (isAborted(signal)) throw metaErr
+          // Fall back to OpenBot's pinned lock URL when latest lookup is unavailable.
+        }
+      }
+
+      if (isAborted(signal)) return
+      slot.downloadPhase = 'downloading'
+      slot.progressPercent = 15
+
+      const bytes = await this.downloadBytesFn(spec.url, signal, (received, total) => {
+        if (isAborted(signal)) return
+        const denom = total !== undefined && total > 0 ? total : spec.downloadBytes
+        if (denom !== undefined && denom > 0) {
+          slot.progressPercent = Math.min(82, Math.max(15, Math.round(15 + (received / denom) * 67)))
+        }
+      })
+
+      if (isAborted(signal)) return
+      if (verifyHash !== undefined) {
+        slot.downloadPhase = 'verifying'
+        slot.progressPercent = 85
+        const actual = sha256Hex(bytes)
+        if (actual !== verifyHash) {
+          throw new Error(`Downloaded ${entry.name} archive failed SHA-256 verification.`)
+        }
+      }
+
+      slot.downloadPhase = 'extracting'
+      slot.progressPercent = 90
+      const installDir = this.planInstallDir(entry.id)
+      await rm(installDir, { recursive: true, force: true })
+      await mkdir(installDir, { recursive: true })
+
+      const finalBinaryPath = join(installDir, ...spec.executableRelativePath.split('/'))
+      if (spec.format === 'raw') {
+        await mkdir(dirname(finalBinaryPath), { recursive: true })
+        await writeFile(finalBinaryPath, bytes, { mode: 0o755 })
+      } else if (spec.format === 'zip') {
+        await extractZipTree(bytes, installDir, spec.stripLeading === undefined ? {} : { stripLeading: spec.stripLeading })
+      } else {
+        await extractTarGzTree(bytes, installDir, spec.stripLeading === undefined ? {} : { stripLeading: spec.stripLeading })
+      }
+
+      if (!existsSync(finalBinaryPath)) {
+        throw new Error(`Extracted ${entry.name} runtime did not contain "${spec.executableRelativePath}".`)
+      }
+      if (this.platform !== 'win32') {
+        await chmod(finalBinaryPath, 0o755)
+      }
+
+      if (isAborted(signal)) return
+      slot.downloadPhase = 'verifying'
+      slot.progressPercent = 96
+      const discovered = await this.discoverPlanModelsFn(entry.id, finalBinaryPath).catch(() => [])
+      if (isAborted(signal)) return
+
+      slot.binaryPath = finalBinaryPath
+      slot.runtimeSource = 'managed'
+      slot.version = spec.version
+      slot.runtimeStatus = 'ready'
+      slot.downloadPhase = undefined
+      slot.progressPercent = 100
+      slot.downloadError = undefined
+      slot.downloadAbort = undefined
+      slot.models = mergePlanModels(discovered, entry.defaultModels)
+      this.persistPlansToDisk()
+      if (slot.connected) {
+        this.registerPlanOnLlm(entry, slot)
+      }
+    } catch (error: unknown) {
+      if (signal.aborted) return
+      slot.downloadAbort = undefined
+      slot.runtimeStatus = 'error'
+      slot.downloadPhase = undefined
+      slot.progressPercent = undefined
+      slot.downloadError = error instanceof Error ? error.message : String(error)
+    }
+  }
+
+  private async drivePlanConnectAttempt(
+    entry: PlanCatalogEntry,
+    slot: PlanRuntimeSlot,
+    binaryPath: string,
     record: ActiveAttemptRecord,
-    key: ReturnType<typeof credentialKey>,
-    interaction: AuthorizationInteraction,
   ): Promise<void> {
     try {
-      const outcome = await auth.begin({
-        key,
-        method: 'oauth',
-        interaction,
+      const outcome = await this.authenticatePlanFn(entry.id, binaryPath, {
+        onNotice: (notice) => {
+          record.notices.push({ ...notice })
+        },
         signal: record.abortController.signal,
       })
       if (record.status === 'cancelled') return
-      if (outcome.status === 'authorized') {
-        await this.ensurePiAiRouteConfigured(record.planId)
-        record.status = 'authorized'
-      } else {
-        record.status = 'cancelled'
+
+      slot.connected = true
+      if (outcome.email !== undefined && outcome.email.length > 0) {
+        slot.email = outcome.email
       }
+      if (outcome.discoveredModels !== undefined && outcome.discoveredModels.length > 0) {
+        slot.models = mergePlanModels(outcome.discoveredModels, entry.defaultModels)
+      }
+      this.persistPlansToDisk()
+      this.registerPlanOnLlm(entry, slot)
+      record.status = 'authorized'
     } catch (error: unknown) {
       if (record.status === 'cancelled') return
       record.status = 'failed'
@@ -474,37 +942,6 @@ export class AiPlanController extends TypertRemoteService {
     } finally {
       record.pendingPrompt?.cleanup?.()
       record.pendingPrompt = undefined
-    }
-  }
-
-  private async ensurePiAiRouteConfigured(planId: AiPlanId): Promise<void> {
-    const settings = this.ctx.get('settings')
-    if (settings === undefined || !settings.writable) return
-    const descriptor = settings.describe({ redactSecrets: true }).find(candidate => candidate.ns === PI_AI_NS)
-    if (descriptor === undefined) return
-    const value = descriptor.value as { readonly providers?: Readonly<Record<string, unknown>> } | undefined
-    if (value?.providers?.[planId] !== undefined) return
-    try {
-      await settings.mutate(PI_AI_NS, [{ op: 'set', path: ['providers', planId], value: {} }])
-    } catch (error: unknown) {
-      this.ctx.logger.warn('ai-plan: failed to activate llm-pi-ai route "%s"', planId)
-      this.ctx.logger.warn(error)
-    }
-  }
-
-  private async cleanupEmptyPiAiProfile(planId: AiPlanId): Promise<void> {
-    const settings: SettingsForms | undefined = this.ctx.get('settings')
-    if (settings === undefined || !settings.writable) return
-    const descriptor = settings.describe({ redactSecrets: true }).find(candidate => candidate.ns === PI_AI_NS)
-    if (descriptor === undefined) return
-    const userSection = descriptor.user as { readonly providers?: Readonly<Record<string, unknown>> } | undefined
-    const profile = userSection?.providers?.[planId]
-    if (typeof profile !== 'object' || profile === null || Object.keys(profile).length > 0) return
-    try {
-      await settings.mutate(PI_AI_NS, [{ op: 'unset', path: ['providers', planId] }])
-    } catch (error: unknown) {
-      this.ctx.logger.warn('ai-plan: failed to clean empty llm-pi-ai profile "%s"', planId)
-      this.ctx.logger.warn(error)
     }
   }
 
@@ -527,20 +964,20 @@ export class AiPlanController extends TypertRemoteService {
     return attempt
   }
 
-  private authorizationProvider(): AuthorizationService {
-    const auth = this.ctx.get('authorization')
-    if (auth === undefined) {
-      throw new RemoteError('gateway/internal', 'authorization service is absent', {})
+  private requireCatalogEntry(planId: AiPlanId): PlanCatalogEntry {
+    const entry = findPlanCatalogEntry(planId)
+    if (entry === undefined) {
+      throw new RemoteError('gateway/bad-request', `unknown plan "${planId}"`, {})
     }
-    return auth
+    return entry
   }
 
-  private credentialsProvider(): CredentialProvider {
-    const credentials = this.ctx.get('credentials')
-    if (credentials === undefined) {
-      throw new RemoteError('gateway/internal', 'credentials service is absent', {})
+  private requireSlot(planId: AiPlanId): PlanRuntimeSlot {
+    const slot = this.slots.get(planId)
+    if (slot === undefined) {
+      throw new RemoteError('gateway/bad-request', `unknown plan runtime "${planId}"`, {})
     }
-    return credentials
+    return slot
   }
 }
 

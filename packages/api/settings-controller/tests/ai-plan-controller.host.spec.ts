@@ -2,21 +2,9 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { gzipSync } from 'node:zlib'
+import { crc32, gzipSync } from 'node:zlib'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@aethroxis/cordis'
-import AuthorizationService from '@aethroxis/authorization'
-import {
-  CredentialProvider,
-  credentialKey,
-  type CredentialInfo,
-  type CredentialKey,
-  type CredentialRecord,
-  type CredentialRecordEntry,
-  type CredentialRecordInfo,
-  type CredentialRef,
-  type ResolvedCredential,
-} from '@aethroxis/credentials'
 import { LlmRuntime, type StreamChunk } from '@aethroxis/llm'
 import SettingsController from '../src/index.ts'
 import {
@@ -69,58 +57,58 @@ function buildTarGzFixture(entryPath: string, content: string): Uint8Array {
   return gzipSync(Buffer.concat([header, dataBlock, eofBlocks]))
 }
 
-class MemoryCredentials extends CredentialProvider {
-  readonly records = new Map<CredentialKey, CredentialRecord>()
+/** Build a minimal uncompressed `.zip` archive containing one file entry. */
+function buildZipFixture(entryName: string, content: string): Uint8Array {
+  const nameBuf = Buffer.from(entryName, 'utf8')
+  const dataBuf = Buffer.from(content, 'utf8')
+  const crc = crc32(dataBuf)
 
-  override resolve(_ref: CredentialRef): Promise<ResolvedCredential | undefined> {
-    return Promise.resolve(undefined)
-  }
+  const localHeader = Buffer.alloc(30 + nameBuf.length)
+  localHeader.writeUInt32LE(0x04034b50, 0)
+  localHeader.writeUInt16LE(20, 4)
+  localHeader.writeUInt16LE(0, 6)
+  localHeader.writeUInt16LE(0, 8)
+  localHeader.writeUInt16LE(0, 10)
+  localHeader.writeUInt16LE(0, 12)
+  localHeader.writeUInt32LE(crc, 14)
+  localHeader.writeUInt32LE(dataBuf.length, 18)
+  localHeader.writeUInt32LE(dataBuf.length, 22)
+  localHeader.writeUInt16LE(nameBuf.length, 26)
+  localHeader.writeUInt16LE(0, 28)
+  nameBuf.copy(localHeader, 30)
 
-  override describe(_ref: CredentialRef): Promise<CredentialInfo> {
-    return Promise.resolve({ configured: false, writable: true })
-  }
+  const centralHeader = Buffer.alloc(46 + nameBuf.length)
+  centralHeader.writeUInt32LE(0x02014b50, 0)
+  centralHeader.writeUInt16LE(20, 4)
+  centralHeader.writeUInt16LE(20, 6)
+  centralHeader.writeUInt16LE(0, 8)
+  centralHeader.writeUInt16LE(0, 10)
+  centralHeader.writeUInt16LE(0, 12)
+  centralHeader.writeUInt16LE(0, 14)
+  centralHeader.writeUInt32LE(crc, 16)
+  centralHeader.writeUInt32LE(dataBuf.length, 20)
+  centralHeader.writeUInt32LE(dataBuf.length, 24)
+  centralHeader.writeUInt16LE(nameBuf.length, 28)
+  centralHeader.writeUInt16LE(0, 30)
+  centralHeader.writeUInt16LE(0, 32)
+  centralHeader.writeUInt16LE(0, 34)
+  centralHeader.writeUInt16LE(0, 36)
+  centralHeader.writeUInt32LE(0, 38)
+  centralHeader.writeUInt32LE(0, 42)
+  nameBuf.copy(centralHeader, 46)
 
-  override set(_ref: CredentialRef, _value: string): Promise<void> {
-    return Promise.resolve()
-  }
+  const centralOffset = localHeader.length + dataBuf.length
+  const eocd = Buffer.alloc(22)
+  eocd.writeUInt32LE(0x06054b50, 0)
+  eocd.writeUInt16LE(0, 4)
+  eocd.writeUInt16LE(0, 6)
+  eocd.writeUInt16LE(1, 8)
+  eocd.writeUInt16LE(1, 10)
+  eocd.writeUInt32LE(centralHeader.length, 12)
+  eocd.writeUInt32LE(centralOffset, 16)
+  eocd.writeUInt16LE(0, 20)
 
-  override unset(_ref: CredentialRef): Promise<void> {
-    return Promise.resolve()
-  }
-
-  override readRecord(key: CredentialKey): Promise<CredentialRecord | undefined> {
-    return Promise.resolve(this.records.get(key))
-  }
-
-  override describeRecord(key: CredentialKey): Promise<CredentialRecordInfo> {
-    const stored = this.records.get(key)
-    return Promise.resolve(stored === undefined
-      ? { configured: false, writable: true }
-      : { configured: true, kind: stored.kind, writable: true })
-  }
-
-  override listRecords(): Promise<readonly CredentialRecordEntry[]> {
-    return Promise.resolve([...this.records].map(([key, record]) => ({ key, kind: record.kind })))
-  }
-
-  override async modifyRecord(
-    key: CredentialKey,
-    mutate: (current: CredentialRecord | undefined) => Promise<CredentialRecord | undefined>,
-  ): Promise<CredentialRecord | undefined> {
-    const current = this.records.get(key)
-    const next = await mutate(current)
-    if (next !== undefined) {
-      this.records.set(key, next)
-      this.ctx.emit('credentials/record-updated', key)
-    }
-    return next
-  }
-
-  override async deleteRecord(key: CredentialKey): Promise<void> {
-    if (this.records.delete(key)) {
-      this.ctx.emit('credentials/record-updated', key)
-    }
-  }
+  return Buffer.concat([localHeader, dataBuf, centralHeader, eocd])
 }
 
 describe('OpenCode runtime helpers', () => {
@@ -154,10 +142,9 @@ describe('OpenCode runtime helpers', () => {
 describe('AiPlanController', () => {
   it('downloads @opencode/cli, persists metadata, registers opencode-free adapter, and streams responses', async () => {
     const runtimeDir = makeTempDir('ai-plan-opencode-')
+    const plansDir = makeTempDir('ai-plan-runtimes-')
     const fixture = await configurationFixture()
     await fixture.ctx.plugin(LlmRuntime)
-    new MemoryCredentials(fixture.ctx)
-    await fixture.ctx.plugin(AuthorizationService)
 
     const archive = buildTarGzFixture('package/bin/opencode.exe', 'stub-binary')
     const streamSpy = vi.fn(async function* () {
@@ -173,6 +160,8 @@ describe('AiPlanController', () => {
 
     await fixture.ctx.plugin(SettingsController, {
       aiPlan: {
+        plansDir,
+        disableSystemDetection: true,
         opencode: {
           runtimeDir,
           platform: 'win32',
@@ -193,25 +182,24 @@ describe('AiPlanController', () => {
     })
 
     const controller = fixture.ctx.aiPlanController
-    expect((await controller.getState()).freeModels.status).toBe('not_installed')
+    expect(controller.getState().freeModels.status).toBe('not_installed')
 
     controller.startFreeModelsInstall()
-    await vi.waitFor(async () => {
-      expect((await controller.getState()).freeModels.status).toBe('installed')
+    await vi.waitFor(() => {
+      expect(controller.getState().freeModels.status).toBe('installed')
     })
 
-    const state = await controller.getState()
+    const state = controller.getState()
     expect(state.freeModels.version).toBe('2.5.1')
-    expect(state.freeModels.models.map(m => m.id)).toEqual([
-      'opencode/big-pickle',
-      'opencode/mimo-v2.6-flash-free',
-    ])
+    expect(state.freeModels.models.some(m => m.id === 'opencode/big-pickle')).toBe(true)
+    expect(state.freeModels.models.some(m => m.id === 'opencode/beam-free')).toBe(true)
+    expect(state.freeModels.models.length).toBeGreaterThanOrEqual(12)
 
-    // Adapter is live on ctx.llm and lists discovered models
+    // Adapter is live on ctx.llm and lists merged free models
     const providers = fixture.ctx.llm.listProviders()
     expect(providers.some(p => p.id === OPENCODE_FREE_PROVIDER_ID)).toBe(true)
     const models = await fixture.ctx.llm.listModels(OPENCODE_FREE_PROVIDER_ID)
-    expect(models).toHaveLength(2)
+    expect(models.length).toBeGreaterThanOrEqual(12)
 
     // Streaming parses reasoning + tool calls cleanly
     const chunks: StreamChunk[] = []
@@ -238,7 +226,9 @@ describe('AiPlanController', () => {
     // Fresh boot restores installed runtime automatically from disk state.json
     const ctx2 = new Context()
     await ctx2.plugin(LlmRuntime)
-    await ctx2.plugin(SettingsController, { aiPlan: { opencode: { runtimeDir, platform: 'win32', arch: 'x64' } } })
+    await ctx2.plugin(SettingsController, {
+      aiPlan: { plansDir, disableSystemDetection: true, opencode: { runtimeDir, platform: 'win32', arch: 'x64' } },
+    })
     expect(ctx2.llm.listProviders().some(p => p.id === OPENCODE_FREE_PROVIDER_ID)).toBe(true)
     await ctx2.fiber.dispose()
 
@@ -248,90 +238,75 @@ describe('AiPlanController', () => {
     expect(fixture.ctx.llm.listProviders().some(p => p.id === OPENCODE_FREE_PROVIDER_ID)).toBe(false)
   })
 
-  it('drives OAuth plan sign-in prompts, activates llm-pi-ai routes, and cleans up on disconnect', async () => {
-    const runtimeDir = makeTempDir('ai-plan-oauth-')
+  it('downloads Gemini Antigravity zip runtime, signs in via Google, registers gemini-plan adapter, and disconnects cleanly', async () => {
+    const runtimeDir = makeTempDir('ai-plan-opencode-')
+    const plansDir = makeTempDir('ai-plan-runtimes-')
     const fixture = await configurationFixture()
     await fixture.ctx.plugin(LlmRuntime)
-    const credentials = new MemoryCredentials(fixture.ctx)
-    const { records } = credentials
-    await fixture.ctx.plugin(AuthorizationService)
 
-    // Register minimal mock OAuth flows matching llm-pi-ai keys
-    fixture.ctx.authorization.registerFlow({
-      key: credentialKey('llm-pi-ai', 'openai-codex'),
-      label: 'ChatGPT Plus/Pro',
-      methods: [{ id: 'oauth', label: 'OAuth' }],
-      async run(session) {
-        session.notify({
-          message: 'Enter device code in browser.',
-          url: 'https://auth.openai.com/device',
-          code: 'ABCD-1234',
-        })
-        const pasted = await session.prompt({ kind: 'text', message: 'Paste code', placeholder: 'code' })
-        expect(pasted).toBe('verified-code')
-        await session.commit({ kind: 'grant', payload: { access: 'tok' } })
+    const antigravityZip = buildZipFixture('bin/antigravity.exe', 'stub-antigravity-exe')
+
+    await fixture.ctx.plugin(SettingsController, {
+      aiPlan: {
+        plansDir,
+        platform: 'win32',
+        arch: 'x64',
+        disableSystemDetection: true,
+        opencode: { runtimeDir },
+        downloadPlanBytes: async (_url, _signal, onProgress) => {
+          onProgress(60, 100)
+          onProgress(100, 100)
+          return antigravityZip
+        },
+        discoverPlanModels: async () => [
+          { id: 'gemini-3.1-pro-high', name: 'Gemini 3.1 Pro' },
+          { id: 'gemini-3-flash', name: 'Gemini 3 Flash' },
+        ],
+        authenticatePlan: async (_planId, _binaryPath, callbacks) => {
+          callbacks.onNotice({
+            message: 'Open Google Sign-In to authorize Gemini with your Google AI plan:',
+            url: 'https://accounts.google.com/o/oauth2/v2/auth?client_id=test',
+          })
+          return {
+            email: 'developer@gmail.com',
+            discoveredModels: [
+              { id: 'gemini-3.1-pro-high', name: 'Gemini 3.1 Pro' },
+              { id: 'gemini-3-flash', name: 'Gemini 3 Flash' },
+            ],
+          }
+        },
       },
     })
 
-    // Add a mock llm-pi-ai settings namespace so auto-route activation can mutate it
-    const providersNs = { 'providers': {} as Record<string, unknown> }
-    vi.spyOn(fixture.ctx.settings, 'describe').mockImplementation(() => ([{
-      ns: 'llm-pi-ai' as never,
-      schema: {},
-      value: providersNs,
-      user: providersNs,
-      autoGenerate: true,
-      applies: 'live' as const,
-      revision: 1,
-    }]))
-    const mutateSpy = vi.spyOn(fixture.ctx.settings, 'mutate').mockImplementation(async (_ns, ops) => {
-      for (const op of ops) {
-        const providerKey = op.path[1]
-        if (providerKey === undefined) continue
-        if (op.op === 'set' && op.path[0] === 'providers') {
-          providersNs.providers[providerKey] = op.value
-        } else if (op.op === 'unset' && op.path[0] === 'providers') {
-          providersNs.providers = Object.fromEntries(
-            Object.entries(providersNs.providers).filter(([key]) => key !== providerKey),
-          )
-        }
-      }
-    })
-
-    await fixture.ctx.plugin(SettingsController, { aiPlan: { opencode: { runtimeDir } } })
     const controller = fixture.ctx.aiPlanController
+    const initial = controller.getState()
+    expect(initial.plans.some(p => p.id === 'antigravity')).toBe(true)
+    expect(initial.plans.some(p => p.id === 'codex')).toBe(true)
+    expect(initial.plans.some(p => p.id === 'claude')).toBe(true)
+    expect(initial.plans.find(p => p.id === 'antigravity')?.runtimeStatus).toBe('not_downloaded')
 
-    const initial = await controller.getState()
-    const chatgpt = initial.plans.find(p => p.id === 'openai-codex')!
-    expect(chatgpt.available).toBe(true)
-    expect(chatgpt.connected).toBe(false)
-
-    const attempt = controller.startPlanConnect('openai-codex')
+    controller.downloadPlanRuntime('antigravity')
     await vi.waitFor(() => {
-      expect(controller.getConnectAttempt(attempt.attemptId).status).toBe('prompting')
+      expect(controller.getState().plans.find(p => p.id === 'antigravity')?.runtimeStatus).toBe('ready')
     })
 
-    const prompted = controller.getConnectAttempt(attempt.attemptId)
-    expect(prompted.notices[0]).toEqual({
-      message: 'Enter device code in browser.',
-      url: 'https://auth.openai.com/device',
-      code: 'ABCD-1234',
-    })
-
-    controller.submitConnectPrompt(attempt.attemptId, prompted.prompt!.promptId, 'verified-code')
+    const attempt = controller.startPlanConnect('antigravity')
     await vi.waitFor(() => {
       expect(controller.getConnectAttempt(attempt.attemptId).status).toBe('authorized')
     })
 
-    expect(records.has(credentialKey('llm-pi-ai', 'openai-codex'))).toBe(true)
-    expect(providersNs.providers['openai-codex']).toEqual({})
+    const connectedState = controller.getState()
+    const geminiPlan = connectedState.plans.find(p => p.id === 'antigravity')!
+    expect(geminiPlan.connected).toBe(true)
+    expect(geminiPlan.email).toBe('developer@gmail.com')
+    expect(geminiPlan.routeActive).toBe(true)
+    expect(fixture.ctx.llm.listProviders().some(p => p.id === 'gemini-plan')).toBe(true)
 
-    const connectedState = await controller.getState()
-    expect(connectedState.plans.find(p => p.id === 'openai-codex')?.connected).toBe(true)
+    const listedModels = await fixture.ctx.llm.listModels('gemini-plan')
+    expect(listedModels.some(m => m.id === 'gemini-3.1-pro-high')).toBe(true)
 
-    const afterDisconnect = await controller.disconnectPlan('openai-codex')
-    expect(afterDisconnect.plans.find(p => p.id === 'openai-codex')?.connected).toBe(false)
-    expect(providersNs.providers['openai-codex']).toBeUndefined()
-    expect(mutateSpy).toHaveBeenCalledTimes(2)
+    const afterDisconnect = controller.disconnectPlan('antigravity')
+    expect(afterDisconnect.plans.find(p => p.id === 'antigravity')?.connected).toBe(false)
+    expect(fixture.ctx.llm.listProviders().some(p => p.id === 'gemini-plan')).toBe(false)
   })
 })

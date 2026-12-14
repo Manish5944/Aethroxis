@@ -1,8 +1,11 @@
 /**
- * Settings -> Ai Plan section modeled on OpenBot's AI plan & free-models flow:
- * 1. Root 2-choice grouped card (`Use free models` & `Use my AI subscription`)
+ * Settings -> Ai Plan section faithfully implementing OpenBot's 3-screen flow:
+ * 1. Root 2-choice card (`Use free models` & `Use my AI subscription`) with live OpenCode download progress
  * 2. Free models screen downloading/managing `@opencode/cli` (`opencode-free`)
- * 3. Connect your plan screen (`ChatGPT`, `Claude`, `Grok` + searchable `More plans` modal)
+ * 3. Connect your plan screen (`ChatGPT`, `Claude`, `Gemini` + searchable `More providers` dialog)
+ *
+ * Only downloadable / subscription-connectable platforms appear here; API-key-only
+ * providers belong strictly in Settings -> Models.
  */
 
 import { useEffect, useState } from 'react'
@@ -49,23 +52,62 @@ function phaseLabel(
   }
 }
 
-/** Render a single plan connector row with its brand logo and action controls. */
+function DotsIcon() {
+  return (
+    <svg width={16} height={16} viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+      <circle cx={3} cy={8} r={1.3} />
+      <circle cx={8} cy={8} r={1.3} />
+      <circle cx={13} cy={8} r={1.3} />
+    </svg>
+  )
+}
+
+/** Render one downloadable subscription plan row matching OpenBot's Connect your plan screen. */
 function PlanConnectorRow({
   plan,
   busyPlanId,
+  menuOpenPlanId,
   t,
+  onToggleMenu,
+  onDownload,
+  onCancelDownload,
+  onRemoveDownload,
+  onRecheck,
   onConnect,
   onDisconnect,
 }: {
   readonly plan: AiPlanInfo
   readonly busyPlanId: AiPlanId | undefined
+  readonly menuOpenPlanId: AiPlanId | undefined
   readonly t: (key: keyof typeof en) => string
+  readonly onToggleMenu: (planId: AiPlanId | undefined) => void
+  readonly onDownload: (planId: AiPlanId) => void
+  readonly onCancelDownload: (planId: AiPlanId) => void
+  readonly onRemoveDownload: (planId: AiPlanId) => void
+  readonly onRecheck: (planId: AiPlanId) => void
   readonly onConnect: (planId: AiPlanId) => void
   readonly onDisconnect: (planId: AiPlanId) => void
 }) {
   const isBusy = busyPlanId === plan.id || plan.inFlight
+  const isMenuOpen = menuOpenPlanId === plan.id
+  const pct = plan.progressPercent ?? 15
+
+  const subtitle = plan.runtimeStatus === 'not_downloaded'
+    ? (plan.id === 'antigravity'
+      ? `${plan.description} · ${plan.signInMessage}`
+      : t('aiPlanNotDownloadedHint').replace('{plan}', plan.name))
+    : plan.runtimeStatus === 'error'
+      ? (plan.downloadError ?? t('aiPlanLoadError'))
+      : plan.runtimeStatus === 'downloading'
+        ? t('aiPlanDownloading').replace('{percent}', String(pct))
+        : (plan.email !== undefined
+          ? `${plan.description} · ${plan.email}`
+          : (plan.connected ? plan.description : `${plan.description} · ${plan.signInMessage}`))
+
+  const isWarning = plan.runtimeStatus === 'not_downloaded' || plan.runtimeStatus === 'error'
+
   return (
-    <div className={styles['planRow']} data-plan-row={plan.id}>
+    <div className={styles['planRow']} data-plan-row={plan.id} data-runtime-status={plan.runtimeStatus}>
       <div className={styles['planIdentity']}>
         <span className={styles['planLogoBox']}>
           <ProviderLogo variant={plan.id} size={18} />
@@ -73,57 +115,153 @@ function PlanConnectorRow({
         <div className={styles['planMeta']}>
           <div className={styles['planNameRow']}>
             <span className={styles['planName']}>{plan.name}</span>
-            {plan.connected ? (
+            {plan.runtimeStatus === 'ready' && plan.connected ? (
               <span className={styles['badgeConnected']}>{t('aiPlanConnectedBadge')}</span>
             ) : null}
-            {plan.routeActive ? (
-              <span className={styles['badgeNeutral']}>{t('aiPlanActiveRouteBadge')}</span>
+            {plan.runtimeStatus === 'ready' && !plan.connected ? (
+              <span className={styles['badgeWarning']}>{t('aiPlanNotConnectedBadge')}</span>
             ) : null}
           </div>
-          <span className={styles['planDesc']}>{plan.description}</span>
+          <span className={isWarning ? styles['warningDesc'] : styles['planDesc']}>
+            {subtitle}
+          </span>
+          {plan.runtimeStatus === 'downloading' ? (
+            <div className={styles['inlineProgressWrap']}>
+              <div
+                className={styles['progressTrack']}
+                role="progressbar"
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className={styles['progressFill']} style={{ width: `${String(pct)}%` }} />
+              </div>
+              <span className={styles['downloadPct']}>{`${String(pct)}%`}</span>
+            </div>
+          ) : null}
         </div>
       </div>
 
       <div className={styles['planActions']}>
-        {plan.connected ? (
+        {plan.runtimeStatus === 'not_downloaded' ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isBusy}
+            onClick={() => { onDownload(plan.id) }}
+          >
+            {t('aiPlanDownload')}
+          </Button>
+        ) : null}
+
+        {plan.runtimeStatus === 'error' ? (
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={isBusy}
+            onClick={() => { onDownload(plan.id) }}
+          >
+            {t('aiPlanRetryDownload')}
+          </Button>
+        ) : null}
+
+        {plan.runtimeStatus === 'downloading' ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => { onCancelDownload(plan.id) }}
+          >
+            {t('aiPlanModalCancel')}
+          </Button>
+        ) : null}
+
+        {plan.runtimeStatus === 'ready' && !plan.connected ? (
+          <>
+            <button
+              type="button"
+              className={styles['primaryConnectBtn']}
+              disabled={isBusy}
+              onClick={() => { onConnect(plan.id) }}
+            >
+              {isBusy ? t('aiPlanConnectingCta') : t('aiPlanConnectCta')}
+            </button>
+            <button
+              type="button"
+              className={styles['moreDotsBtn']}
+              aria-label={t('aiPlanMoreActions')}
+              onClick={() => { onToggleMenu(isMenuOpen ? undefined : plan.id) }}
+            >
+              <DotsIcon />
+            </button>
+          </>
+        ) : null}
+
+        {plan.runtimeStatus === 'ready' && plan.connected ? (
           <>
             <Button
               variant="outline"
               size="sm"
-              disabled={isBusy || !plan.available}
+              disabled={isBusy}
               onClick={() => { onConnect(plan.id) }}
             >
               {isBusy ? t('aiPlanConnectingCta') : t('aiPlanReconnect')}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={isBusy}
-              onClick={() => { onDisconnect(plan.id) }}
+            <button
+              type="button"
+              className={styles['moreDotsBtn']}
+              aria-label={t('aiPlanMoreActions')}
+              onClick={() => { onToggleMenu(isMenuOpen ? undefined : plan.id) }}
             >
-              {t('aiPlanDisconnect')}
-            </Button>
+              <DotsIcon />
+            </button>
           </>
-        ) : (
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={isBusy || !plan.available}
-            onClick={() => { onConnect(plan.id) }}
-          >
-            {isBusy
-              ? t('aiPlanConnectingCta')
-              : plan.available
-                ? t('aiPlanConnectCta')
-                : t('aiPlanUnavailable')}
-          </Button>
-        )}
+        ) : null}
+
+        {isMenuOpen ? (
+          <div className={styles['overflowMenu']} role="menu">
+            <button
+              type="button"
+              className={styles['overflowItem']}
+              role="menuitem"
+              onClick={() => {
+                onToggleMenu(undefined)
+                onRecheck(plan.id)
+              }}
+            >
+              {t('aiPlanCheckAgain')}
+            </button>
+            {plan.connected ? (
+              <button
+                type="button"
+                className={styles['overflowItem']}
+                role="menuitem"
+                onClick={() => {
+                  onToggleMenu(undefined)
+                  onDisconnect(plan.id)
+                }}
+              >
+                {t('aiPlanDisconnect')}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={styles['overflowItem']}
+              role="menuitem"
+              onClick={() => {
+                onToggleMenu(undefined)
+                onRemoveDownload(plan.id)
+              }}
+            >
+              {t('aiPlanRemoveDownload')}
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   )
 }
 
-/** Ai Plan settings page: free OpenCode runtime + AI subscription OAuth connectors. */
+/** Ai Plan settings page: free OpenCode runtime + OpenBot subscription plan downloads & sign-in. */
 export function AiPlanSection({ controller, useSnapshot, t }: AiPlanSectionProps) {
   if (controller === undefined || useSnapshot === undefined || t === undefined) return null
   return <AiPlanSectionInner controller={controller} useSnapshot={useSnapshot} t={t} />
@@ -136,6 +274,7 @@ function AiPlanSectionInner({
 }: InjectFace<AiPlanSectionInjected>) {
   const state = useSnapshot(value => value)
   const [confirmUninstall, setConfirmUninstall] = useState(false)
+  const [menuOpenPlanId, setMenuOpenPlanId] = useState<AiPlanId | undefined>()
 
   useEffect(() => {
     void controller.load()
@@ -150,8 +289,10 @@ function AiPlanSectionInner({
     : plans.find(plan => plan.id === activeAttempt.planId)
 
   const featuredPlans = plans.filter(plan => plan.group === 'featured')
-  const connectedMorePlans = plans.filter(plan => plan.group === 'more' && (plan.connected || plan.routeActive))
-  const visiblePlans = [...featuredPlans, ...connectedMorePlans]
+  const extraVisibleMorePlans = plans.filter(plan =>
+    plan.group === 'more'
+    && (plan.connected || plan.routeActive || plan.runtimeStatus === 'downloading' || state.pinnedMorePlanIds.includes(plan.id)))
+  const visiblePlans = [...featuredPlans, ...extraVisibleMorePlans]
 
   const query = state.searchQuery.trim().toLowerCase()
   const morePlans = plans.filter(plan => plan.group === 'more')
@@ -162,6 +303,30 @@ function AiPlanSectionInner({
 
   return (
     <div className={styles['section']} data-section="ai-plan">
+      {freeModels?.status === 'installing' ? (
+        <div className={styles['downloadBanner']} data-opencode-banner="downloading">
+          <div className={styles['downloadBannerHead']}>
+            <span className={styles['downloadBannerTitle']}>
+              <ProviderLogo variant="opencode" size={16} />
+              <span>{t('aiPlanFreeTopProgress')}</span>
+            </span>
+            <span className={styles['downloadPct']}>{`${String(freeModels.progressPercent ?? 15)}%`}</span>
+          </div>
+          <div
+            className={styles['progressTrack']}
+            role="progressbar"
+            aria-valuenow={freeModels.progressPercent ?? 15}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div
+              className={styles['progressFill']}
+              style={{ width: `${String(freeModels.progressPercent ?? 15)}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
+
       {state.view === 'root' ? (
         <>
           <div className={styles['header']}>
@@ -207,14 +372,18 @@ function AiPlanSectionInner({
               </span>
               <span className={styles['choiceTrailing']}>
                 <span className={styles['logoCluster']}>
-                  <ProviderLogo variant="openai-codex" size={18} />
-                  <ProviderLogo variant="anthropic" size={18} />
-                  <ProviderLogo variant="xai" size={18} />
+                  <ProviderLogo variant="codex" size={18} />
+                  <ProviderLogo variant="claude" size={18} />
+                  <ProviderLogo variant="antigravity" size={18} />
                 </span>
                 <IconChevronRightOutlineRegular size={16} />
               </span>
             </button>
           </div>
+
+          {freeModels?.status === 'installing' ? (
+            <p className={styles['downloadStillHint']}>{t('aiPlanFreeStillDownloading')}</p>
+          ) : null}
         </>
       ) : null}
 
@@ -291,7 +460,13 @@ function AiPlanSectionInner({
             </div>
 
             {freeModels?.status === 'installing' ? (
-              <div className={styles['progressTrack']} role="progressbar" aria-valuenow={freeModels.progressPercent ?? 0} aria-valuemin={0} aria-valuemax={100}>
+              <div
+                className={styles['progressTrack']}
+                role="progressbar"
+                aria-valuenow={freeModels.progressPercent ?? 0}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
                 <div
                   className={styles['progressFill']}
                   style={{ width: `${String(freeModels.progressPercent ?? 10)}%` }}
@@ -363,21 +538,33 @@ function AiPlanSectionInner({
                 key={plan.id}
                 plan={plan}
                 busyPlanId={state.busyPlanId}
+                menuOpenPlanId={menuOpenPlanId}
                 t={t}
+                onToggleMenu={setMenuOpenPlanId}
+                onDownload={(planId) => { void controller.downloadPlan(planId) }}
+                onCancelDownload={(planId) => { void controller.cancelPlanDownload(planId) }}
+                onRemoveDownload={(planId) => { void controller.removePlanDownload(planId) }}
+                onRecheck={(planId) => { void controller.recheckPlan(planId) }}
                 onConnect={(planId) => { void controller.connectPlan(planId) }}
                 onDisconnect={(planId) => { void controller.disconnectPlan(planId) }}
               />
             ))}
           </div>
 
-          <div className={styles['footerActions']}>
-            <Button
-              variant="outline"
+          <div className={styles['plansFooter']}>
+            <span className={styles['footerHint']}>{t('aiPlanFooterHint')}</span>
+            <button
+              type="button"
+              className={styles['moreProvidersBtn']}
               onClick={() => { controller.setMoreOpen(true) }}
               data-ai-plan-more-button=""
             >
-              {t('aiPlanMorePlans')}
-            </Button>
+              <span className={styles['logoCluster']}>
+                <ProviderLogo variant="grok" size={14} />
+                <ProviderLogo variant="cursor" size={14} />
+              </span>
+              <span>{t('aiPlanMoreProviders')}</span>
+            </button>
           </div>
         </>
       ) : null}
@@ -408,14 +595,26 @@ function AiPlanSectionInner({
           ) : (
             <div className={styles['planList']}>
               {filteredMorePlans.map(plan => (
-                <PlanConnectorRow
+                <button
                   key={plan.id}
-                  plan={plan}
-                  busyPlanId={state.busyPlanId}
-                  t={t}
-                  onConnect={(planId) => { void controller.connectPlan(planId) }}
-                  onDisconnect={(planId) => { void controller.disconnectPlan(planId) }}
-                />
+                  type="button"
+                  className={styles['morePickerRow']}
+                  data-more-provider-row={plan.id}
+                  onClick={() => { void controller.chooseMoreProvider(plan.id) }}
+                >
+                  <span className={styles['planLogoBox']}>
+                    <ProviderLogo variant={plan.id} size={18} />
+                  </span>
+                  <div className={styles['planMeta']}>
+                    <div className={styles['planNameRow']}>
+                      <span className={styles['planName']}>{plan.name}</span>
+                      {plan.connected ? (
+                        <span className={styles['badgeConnected']}>{t('aiPlanConnectedBadge')}</span>
+                      ) : null}
+                    </div>
+                    <span className={styles['planDesc']}>{plan.description}</span>
+                  </div>
+                </button>
               ))}
             </div>
           )}
