@@ -1,39 +1,38 @@
 /**
- * Client store backing the Ai Plan settings section over `ctx.remote.aiPlan`.
- * Handles initial snapshot load, short-interval polling during active OpenCode /
- * plan CLI runtime downloads or OAuth connection attempts, prompt submissions,
- * and clean disposal on panel close or plugin unload.
+ * Client store backing the OpenBot-style Settings -> AI Plan (`Providers`) section
+ * over `ctx.remote.aiPlan`. Manages list/detail navigation, provider & model
+ * search filtering, live binary download polling, default provider selection,
+ * OAuth/Google/CLI sign-in attempts, and clean disposal.
  */
 
 import type { Context as ClientContext } from '@aethroxis/cordis'
 import type {
   AiPlanConnectAttemptView,
-  AiPlanFreeRuntimeState,
   AiPlanId,
   AiPlanState,
 } from '@aethroxis/api-remotes/client'
 import type {} from '@aethroxis/api-remotes/client'
 import { createSnapshotStore, type SnapshotStore } from '@aethroxis/client-store'
 
-/** Active sub-screen within Settings -> Ai Plan. */
-export type AiPlanView = 'root' | 'free' | 'plans'
+/** Active view inside Settings -> AI Plan (`Providers` list vs. single-provider detail). */
+export type AiPlanView = 'list' | 'detail'
 
 /** Reactive UI state read by `AiPlanSection`. */
 export interface AiPlanUiState {
   /** Snapshot load lifecycle. */
   readonly status: 'idle' | 'loading' | 'ready' | 'error'
-  /** Current sub-view inside the Ai Plan panel. */
+  /** Current navigation level inside the section. */
   readonly view: AiPlanView
+  /** Provider opened inside the detail view when `view === 'detail'`. */
+  readonly selectedPlanId?: AiPlanId | undefined
+  /** Provider filter string on the list screen. */
+  readonly searchQuery: string
+  /** Model filter string on the provider detail screen. */
+  readonly modelQuery: string
   /** Last loaded Host state snapshot. */
   readonly data?: AiPlanState | undefined
-  /** Active or just-settled OAuth connection attempt displayed in modal. */
+  /** Active or recently settled OAuth connection attempt displayed in modal. */
   readonly attempt?: AiPlanConnectAttemptView | undefined
-  /** Whether the searchable More providers picker dialog is open. */
-  readonly moreOpen: boolean
-  /** Current search query inside the More providers picker. */
-  readonly searchQuery: string
-  /** Extra providers pinned onto Connect your plan after user clicks them in More providers. */
-  readonly pinnedMorePlanIds: readonly AiPlanId[]
   /** Plan currently starting a download/connect/disconnect call. */
   readonly busyPlanId?: AiPlanId | undefined
   /** Error message when initial state fetch or an action fails. */
@@ -70,10 +69,9 @@ export class AiPlanStore {
   /** Reactive snapshot store observed by `AiPlanSection`. */
   readonly store: SnapshotStore<AiPlanUiState> = createSnapshotStore<AiPlanUiState>({
     status: 'idle',
-    view: 'root',
-    moreOpen: false,
+    view: 'list',
     searchQuery: '',
-    pinnedMorePlanIds: [],
+    modelQuery: '',
   })
 
   private readonly ctx: AiPlanStoreContext
@@ -118,77 +116,50 @@ export class AiPlanStore {
     }
   }
 
-  /** Switch back to the 2-card root view (`Use free models` / `Use my AI subscription`). */
-  goRoot(): void {
-    this.store.set({ ...this.store.getSnapshot(), view: 'root', error: undefined })
-  }
-
   /**
-   * Open the Free Models flow; if OpenCode is not installed yet, start downloading
-   * it automatically and display live download progress.
+   * Open the detail screen for one provider (`OpenCode`, `ChatGPT`, `Claude`, `Gemini`, etc.).
+   * @param planId - plan platform identifier to inspect or configure.
    */
-  async openFreeModels(): Promise<void> {
-    const current = this.store.getSnapshot()
-    this.store.set({ ...current, view: 'free', error: undefined })
-    const runtimeStatus = current.data?.freeModels.status
-    if (runtimeStatus === undefined || runtimeStatus === 'not_installed' || runtimeStatus === 'error') {
-      await this.startFreeInstall()
-    }
+  openProvider(planId: AiPlanId): void {
+    this.store.set({
+      ...this.store.getSnapshot(),
+      view: 'detail',
+      selectedPlanId: planId,
+      modelQuery: '',
+      error: undefined,
+    })
   }
 
-  /** Trigger or retry `@opencode/cli` installation for free models. */
-  async startFreeInstall(): Promise<void> {
-    try {
-      const response = await this.ctx.remote.aiPlan.startFreeModelsInstall()
-      if (this.isDisposed()) return
-      if (!response.ok) {
-        this.store.set({ ...this.store.getSnapshot(), error: response.error.message })
-        return
-      }
-      this.updateFreeModelsState(response.value)
-      this.syncPolling()
-    } catch (error: unknown) {
-      if (!this.isDisposed()) {
-        this.store.set({ ...this.store.getSnapshot(), error: extractErrorMessage(error) })
-      }
-    }
-  }
-
-  /** Abort an ongoing OpenCode download/installation. */
-  async cancelFreeInstall(): Promise<void> {
-    try {
-      const response = await this.ctx.remote.aiPlan.cancelFreeModelsInstall()
-      if (this.isDisposed() || !response.ok) return
-      this.updateFreeModelsState(response.value)
-      this.syncPolling()
-    } catch (error: unknown) {
-      if (!this.isDisposed()) {
-        this.store.set({ ...this.store.getSnapshot(), error: extractErrorMessage(error) })
-      }
-    }
-  }
-
-  /** Remove the downloaded OpenCode runtime and refresh state. */
-  async uninstallFreeModels(): Promise<void> {
-    try {
-      const response = await this.ctx.remote.aiPlan.uninstallFreeModels()
-      if (this.isDisposed()) return
-      if (!response.ok) {
-        this.store.set({ ...this.store.getSnapshot(), error: response.error.message })
-        return
-      }
-      this.updateFreeModelsState(response.value)
-      this.syncPolling()
-    } catch (error: unknown) {
-      if (!this.isDisposed()) {
-        this.store.set({ ...this.store.getSnapshot(), error: extractErrorMessage(error) })
-      }
-    }
+  /** Return to the Connected / Other providers overview list. */
+  goList(): void {
+    this.store.set({
+      ...this.store.getSnapshot(),
+      view: 'list',
+      selectedPlanId: undefined,
+      modelQuery: '',
+      error: undefined,
+    })
   }
 
   /**
-   * Persist a model (e.g. a newly installed OpenCode free model) as the default selection.
-   * @param provider - provider route identifier.
+   * Update provider list search query.
+   * @param searchQuery - substring matched against provider names and statuses.
+   */
+  setSearchQuery(searchQuery: string): void {
+    this.store.set({ ...this.store.getSnapshot(), searchQuery })
+  }
+
+  /**
+   * Update model filter string inside a provider detail screen.
+   * @param modelQuery - substring matched against model names and IDs.
+   */
+  setModelQuery(modelQuery: string): void {
+    this.store.set({ ...this.store.getSnapshot(), modelQuery })
+  }
+
+  /**
+   * Persist one provider/model pair as the active default model for new sessions.
+   * @param provider - registered provider route id (e.g. `opencode-free`, `gemini-plan`).
    * @param model - model identifier within that provider.
    */
   async selectDefaultModel(provider: string, model: string): Promise<void> {
@@ -214,57 +185,22 @@ export class AiPlanStore {
     }
   }
 
-  /** Open the Connect your plan screen listing featured subscription connectors. */
-  openSubscriptionPlans(): void {
-    this.store.set({ ...this.store.getSnapshot(), view: 'plans', error: undefined })
-  }
-
   /**
-   * Open or close the searchable More providers modal.
-   * @param open - true to display the modal, false to close it.
+   * Set the default provider for new chats by choosing its preferred or first available model.
+   * @param planId - plan platform identifier selected from Default provider or detail page.
+   * @param preferredModelId - optional model identifier to pair when known.
    */
-  setMoreOpen(open: boolean): void {
-    this.store.set({
-      ...this.store.getSnapshot(),
-      moreOpen: open,
-      searchQuery: open ? this.store.getSnapshot().searchQuery : '',
-    })
-  }
-
-  /**
-   * Update filter text in the More providers modal.
-   * @param searchQuery - current filter substring entered by the user.
-   */
-  setSearchQuery(searchQuery: string): void {
-    this.store.set({ ...this.store.getSnapshot(), searchQuery })
-  }
-
-  /**
-   * Pin an additional provider onto Connect your plan and start downloading if not downloaded yet.
-   * @param planId - plan platform identifier selected from More providers.
-   */
-  async chooseMoreProvider(planId: AiPlanId): Promise<void> {
-    if (this.isDisposed()) return
-    const prev = this.store.getSnapshot()
-    const pinned = prev.pinnedMorePlanIds.includes(planId)
-      ? prev.pinnedMorePlanIds
-      : [...prev.pinnedMorePlanIds, planId]
-    this.store.set({
-      ...prev,
-      moreOpen: false,
-      view: 'plans',
-      pinnedMorePlanIds: pinned,
-      error: undefined,
-    })
-    const plan = prev.data?.plans.find(item => item.id === planId)
-    if (plan !== undefined && plan.runtimeStatus === 'not_downloaded') {
-      await this.downloadPlan(planId)
-    }
+  async selectDefaultProvider(planId: AiPlanId, preferredModelId?: string): Promise<void> {
+    const plan = this.store.getSnapshot().data?.plans.find(item => item.id === planId)
+    if (plan === undefined) return
+    const targetModelId = preferredModelId ?? plan.models[0]?.id
+    if (targetModelId === undefined || targetModelId.length === 0) return
+    await this.selectDefaultModel(plan.llmProviderId, targetModelId)
   }
 
   /**
    * Download and install a plan's local CLI binary from OpenBot's release catalog.
-   * @param planId - plan platform identifier to download.
+   * @param planId - plan platform identifier to download (`opencode`, `codex`, `claude`, `antigravity`, ...).
    */
   async downloadPlan(planId: AiPlanId): Promise<void> {
     if (this.isDisposed()) return
@@ -353,7 +289,6 @@ export class AiPlanStore {
     this.store.set({
       ...this.store.getSnapshot(),
       busyPlanId: planId,
-      moreOpen: false,
       error: undefined,
     })
     try {
@@ -482,17 +417,6 @@ export class AiPlanStore {
 
   private isDisposed(): boolean {
     return this.disposed
-  }
-
-  private updateFreeModelsState(freeModels: AiPlanFreeRuntimeState): void {
-    const data = this.store.getSnapshot().data
-    if (data !== undefined) {
-      this.store.set({
-        ...this.store.getSnapshot(),
-        data: { ...data, freeModels },
-        error: undefined,
-      })
-    }
   }
 
   private syncPolling(): void {

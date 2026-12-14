@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 /**
- * Tests for Settings -> Ai Plan UI, brand SVG logos, OpenCode download banner,
- * Gemini/ChatGPT/Claude flow, More providers modal, and theme tokens.
+ * Tests for OpenBot-style Settings -> AI Plan (`Providers`) master-detail UI,
+ * Default provider picker, Connected / Other providers sections, OAuth Connect
+ * modal, per-provider & per-model visibility toggles, runtime delete, and theme tokens.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { bindSnapshotSelector } from '@aethroxis/client-test-runtime'
 import type {
   AiPlanConnectAttemptView,
@@ -19,6 +20,10 @@ import { AiPlanSection } from '../src/client/AiPlanSection.tsx'
 import { AiPlanStore } from '../src/client/ai-plan-store.ts'
 import { en } from '../src/client/locales.ts'
 
+beforeEach(() => {
+  localStorage.clear()
+})
+
 afterEach(cleanup)
 
 const t = (key: keyof typeof en): string => en[key]
@@ -30,6 +35,26 @@ function ok<T>(value: T): Promise<RemoteResult<T>> {
 function makePlanList(): AiPlanState['plans'] {
   return [
     {
+      id: 'opencode',
+      name: 'OpenCode',
+      description: 'Free models, no account needed',
+      signInMessage: 'No sign-in required.',
+      group: 'more',
+      llmProviderId: 'opencode-free',
+      runtimeStatus: 'ready',
+      runtimeSource: 'managed',
+      version: '2.4.5',
+      available: true,
+      connected: true,
+      modelsCount: 2,
+      models: [
+        { id: 'opencode/beam-free', name: 'Beam Free' },
+        { id: 'opencode/big-pickle', name: 'Big Pickle' },
+      ],
+      routeActive: true,
+      inFlight: false,
+    },
+    {
       id: 'codex',
       name: 'ChatGPT',
       description: 'Use your ChatGPT Plus or Pro plan',
@@ -39,7 +64,11 @@ function makePlanList(): AiPlanState['plans'] {
       runtimeStatus: 'not_downloaded',
       available: false,
       connected: false,
-      modelsCount: 4,
+      modelsCount: 2,
+      models: [
+        { id: 'gpt-5.4', name: 'GPT-5.4' },
+        { id: 'gpt-5.3-codex', name: 'GPT-5.3 Codex' },
+      ],
       routeActive: false,
       inFlight: false,
     },
@@ -53,21 +82,11 @@ function makePlanList(): AiPlanState['plans'] {
       runtimeStatus: 'not_downloaded',
       available: false,
       connected: false,
-      modelsCount: 3,
-      routeActive: false,
-      inFlight: false,
-    },
-    {
-      id: 'antigravity',
-      name: 'Gemini',
-      description: 'Google AI Pro or Ultra plan',
-      signInMessage: 'Sign in with Google to use Gemini.',
-      group: 'featured',
-      llmProviderId: 'gemini-plan',
-      runtimeStatus: 'ready',
-      available: true,
-      connected: false,
-      modelsCount: 4,
+      modelsCount: 2,
+      models: [
+        { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6' },
+        { id: 'claude-opus-4-6', name: 'Claude Opus 4.6' },
+      ],
       routeActive: false,
       inFlight: false,
     },
@@ -81,7 +100,30 @@ function makePlanList(): AiPlanState['plans'] {
       runtimeStatus: 'not_downloaded',
       available: false,
       connected: false,
+      modelsCount: 1,
+      models: [
+        { id: 'grok-4.7', name: 'Grok 4.7' },
+      ],
+      routeActive: false,
+      inFlight: false,
+    },
+    {
+      id: 'antigravity',
+      name: 'Gemini',
+      description: 'Google AI Pro or Ultra plan',
+      signInMessage: 'Sign in with Google to use Gemini.',
+      group: 'featured',
+      llmProviderId: 'gemini-plan',
+      runtimeStatus: 'ready',
+      runtimeSource: 'managed',
+      version: '1.20.4',
+      available: true,
+      connected: false,
       modelsCount: 2,
+      models: [
+        { id: 'gemini-3.1-pro-high', name: 'Gemini 3.1 Pro' },
+        { id: 'gemini-3-flash', name: 'Gemini 3 Flash' },
+      ],
       routeActive: false,
       inFlight: false,
     },
@@ -92,38 +134,13 @@ function makePlanList(): AiPlanState['plans'] {
       signInMessage: 'Sign in with your Cursor account.',
       group: 'more',
       llmProviderId: 'cursor-plan',
-      runtimeStatus: 'ready',
-      available: true,
-      connected: false,
-      modelsCount: 2,
-      routeActive: false,
-      inFlight: false,
-    },
-    {
-      id: 'copilot',
-      name: 'GitHub Copilot',
-      description: 'Many models with a Copilot plan',
-      signInMessage: 'Sign in with your GitHub account.',
-      group: 'more',
-      llmProviderId: 'copilot-plan',
-      runtimeStatus: 'ready',
-      available: true,
-      connected: false,
-      modelsCount: 2,
-      routeActive: false,
-      inFlight: false,
-    },
-    {
-      id: 'opencode',
-      name: 'OpenCode',
-      description: 'Free models, no account needed',
-      signInMessage: 'No sign-in required.',
-      group: 'more',
-      llmProviderId: 'opencode-free',
       runtimeStatus: 'not_downloaded',
       available: false,
       connected: false,
-      modelsCount: 12,
+      modelsCount: 1,
+      models: [
+        { id: 'auto', name: 'Cursor Auto' },
+      ],
       routeActive: false,
       inFlight: false,
     },
@@ -135,9 +152,14 @@ function createHarness() {
     plans: makePlanList(),
     freeModels: {
       provider: 'opencode-free',
-      status: 'not_installed',
-      models: [],
+      status: 'installed',
+      version: '2.4.5',
+      models: [
+        { id: 'opencode/beam-free', name: 'Beam Free' },
+        { id: 'opencode/big-pickle', name: 'Big Pickle' },
+      ],
     },
+    defaultModel: { provider: 'opencode-free', model: 'opencode/beam-free' },
   }
   let attempt: AiPlanConnectAttemptView | undefined
 
@@ -259,108 +281,119 @@ function createHarness() {
 
   const controller = new AiPlanStore({ remote: { aiPlan: aiPlanRemote } })
   const useSnapshot = bindSnapshotSelector(controller.store)
-  return {
-    controller,
-    useSnapshot,
-    aiPlanRemote,
-    setState(next: AiPlanState) { state = next },
-  }
+  return { controller, useSnapshot, aiPlanRemote }
 }
 
-describe('AiPlanSection UI', () => {
-  it('renders the 2-card root layout, OpenCode download banner, and free model default selection', async () => {
-    const h = createHarness()
-    const { container } = render(
-      <AiPlanSection controller={h.controller} useSnapshot={h.useSnapshot} t={t} />,
-    )
-
-    await waitFor(() => {
-      expect(screen.getByText(en.aiPlanChoiceFreeTitle)).toBeTruthy()
-    })
-    expect(screen.getByText(en.aiPlanChoiceFreeHint)).toBeTruthy()
-    expect(screen.getByText(en.aiPlanChoiceSubTitle)).toBeTruthy()
-    expect(screen.getByText(en.aiPlanChoiceSubHint)).toBeTruthy()
-
-    expect(container.querySelector('[data-provider-logo="codex"]')).not.toBeNull()
-    expect(container.querySelector('[data-provider-logo="claude"]')).not.toBeNull()
-    expect(container.querySelector('[data-provider-logo="antigravity"]')).not.toBeNull()
-    expect(container.querySelector('[data-provider-logo="opencode-free"]')).not.toBeNull()
-
-    fireEvent.click(screen.getByText(en.aiPlanChoiceFreeTitle))
-    await waitFor(() => {
-      expect(h.aiPlanRemote.startFreeModelsInstall).toHaveBeenCalledTimes(1)
-    })
-    expect(screen.getByText(en.aiPlanFreeTopProgress)).toBeTruthy()
-    expect(screen.getByText('71%')).toBeTruthy()
-
-    h.setState({
-      plans: makePlanList(),
-      freeModels: {
-        provider: 'opencode-free',
-        status: 'installed',
-        version: '2.4.5',
-        models: [{ id: 'opencode/beam-free', name: 'Beam Free' }],
-      },
-    })
-    await h.controller.load()
-
-    await waitFor(() => {
-      expect(screen.getByText('Beam Free')).toBeTruthy()
-    })
-    fireEvent.click(screen.getByRole('button', { name: en.aiPlanFreeUseDefault }))
-    await waitFor(() => {
-      expect(h.aiPlanRemote.setDefaultModel).toHaveBeenCalledWith('opencode-free', 'opencode/beam-free')
-      expect(screen.getByText(en.aiPlanFreeDefaultActive)).toBeTruthy()
-    })
-    h.controller.dispose()
-  })
-
-  it('renders ChatGPT, Claude, Gemini with Download/Connect (no API key button) and filters More providers', async () => {
+describe('AiPlanSection OpenBot Providers UI', () => {
+  it('renders Default provider, Connected OpenCode row, Other providers list, and live search', async () => {
     const h = createHarness()
     render(<AiPlanSection controller={h.controller} useSnapshot={h.useSnapshot} t={t} />)
 
     await waitFor(() => {
-      expect(screen.getByText(en.aiPlanChoiceSubTitle)).toBeTruthy()
+      expect(screen.getByText(en.aiPlanDefaultProvider)).toBeTruthy()
     })
-    fireEvent.click(screen.getByText(en.aiPlanChoiceSubTitle))
 
-    expect(screen.getByText(en.aiPlanConnectTitle)).toBeTruthy()
-    expect(screen.getByText('ChatGPT')).toBeTruthy()
-    expect(screen.getByText('Claude')).toBeTruthy()
-    expect(screen.getByText('Gemini')).toBeTruthy()
+    const connectedBlock = document.querySelector('[data-providers-section="connected"]')!
+    const otherBlock = document.querySelector('[data-providers-section="other"]')!
 
-    // Ensure no API key button is shown anywhere on Ai Plan
+    expect(within(connectedBlock as HTMLElement).getByText('OpenCode')).toBeTruthy()
+    expect(within(connectedBlock as HTMLElement).getByText(en.aiPlanAvailableOnComputer)).toBeTruthy()
+
+    expect(within(otherBlock as HTMLElement).getByText('ChatGPT')).toBeTruthy()
+    expect(within(otherBlock as HTMLElement).getByText('Claude')).toBeTruthy()
+    expect(within(otherBlock as HTMLElement).getByText('Grok')).toBeTruthy()
+    expect(within(otherBlock as HTMLElement).getByText('Gemini')).toBeTruthy()
+    expect(within(otherBlock as HTMLElement).getByText(en.aiPlanStatusNotConnected)).toBeTruthy()
+    expect(within(otherBlock as HTMLElement).getByText('Cursor')).toBeTruthy()
+
+    // Ensure no API-key-only providers or inline API key button appear
+    expect(screen.queryByText('DeepSeek')).toBeNull()
     expect(screen.queryByRole('button', { name: /api key/i })).toBeNull()
 
-    // Ready Gemini row shows "Not connected" and Connect button
-    const geminiRow = screen.getByText('Gemini').closest('[data-plan-row="antigravity"]')!
-    expect(within(geminiRow as HTMLElement).getByText(en.aiPlanNotConnectedBadge)).toBeTruthy()
+    // Live provider search filters both lists
+    const search = screen.getByLabelText(en.aiPlanSearchProviders)
+    fireEvent.change(search, { target: { value: 'Gem' } })
+    expect(screen.getByText('Gemini')).toBeTruthy()
+    expect(screen.queryByText('ChatGPT')).toBeNull()
+    expect(screen.queryByText('Cursor')).toBeNull()
 
-    fireEvent.click(within(geminiRow as HTMLElement).getByRole('button', { name: en.aiPlanConnectCta }))
+    h.controller.dispose()
+  })
+
+  it('navigates into a provider detail page for Google connect, model switches, provider toggle, and back navigation', async () => {
+    const h = createHarness()
+    const visibilityEvents: Event[] = []
+    window.addEventListener('aethroxis:model-visibility-change', (evt) => { visibilityEvents.push(evt) })
+
+    render(<AiPlanSection controller={h.controller} useSnapshot={h.useSnapshot} t={t} />)
+    await waitFor(() => {
+      expect(screen.getByText('Gemini')).toBeTruthy()
+    })
+
+    fireEvent.click(document.querySelector('[data-plan-row="antigravity"]')!)
+    expect(screen.getByText(en.aiPlanDetailRuntimeSection)).toBeTruthy()
+    expect(screen.getByRole('button', { name: en.aiPlanConnectCta })).toBeTruthy()
+
+    // Connect Gemini via OAuth modal
+    fireEvent.click(screen.getByRole('button', { name: en.aiPlanConnectCta }))
     await waitFor(() => {
       expect(screen.getByText('WXYZ-9876')).toBeTruthy()
     })
-    const codeInput = screen.getByLabelText('Paste callback code')
-    fireEvent.change(codeInput, { target: { value: 'abc-123' } })
+    fireEvent.change(screen.getByLabelText('Paste callback code'), { target: { value: 'abc-123' } })
     fireEvent.click(screen.getByRole('button', { name: en.aiPlanModalSubmit }))
-
     await waitFor(() => {
       expect(h.aiPlanRemote.submitConnectPrompt).toHaveBeenCalledWith('att-1', 'prompt-1', 'abc-123')
     })
     fireEvent.click(screen.getByRole('button', { name: en.aiPlanModalDone }))
 
     await waitFor(() => {
-      const updated = screen.getByText('Gemini').closest('[data-plan-row="antigravity"]')!
-      expect(within(updated as HTMLElement).getByText(en.aiPlanConnectedBadge)).toBeTruthy()
+      expect(screen.getByText('user@gmail.com')).toBeTruthy()
     })
 
-    // Open More providers modal (no API-key-only providers like DeepSeek/Inception)
-    fireEvent.click(screen.getByRole('button', { name: new RegExp(en.aiPlanMoreProviders, 'i') }))
-    const searchInput = await screen.findByLabelText(en.aiPlanMoreSearch)
-    expect(screen.queryByText('DeepSeek')).toBeNull()
-    expect(screen.queryByText('Inception')).toBeNull()
-    fireEvent.change(searchInput, { target: { value: 'Copilot' } })
-    expect(screen.getByText('GitHub Copilot')).toBeTruthy()
+    // Toggle individual model visibility switch
+    const flashSwitch = screen.getByRole('switch', { name: 'Gemini 3 Flash (gemini-3-flash)' })
+    fireEvent.click(flashSwitch)
+    expect(localStorage.getItem('aethroxis.disabled_models')).toContain('gemini-plan/gemini-3-flash')
+    expect(visibilityEvents.length).toBeGreaterThanOrEqual(1)
+
+    // Make default calls setDefaultModel with an active model
+    fireEvent.click(screen.getByRole('button', { name: en.aiPlanDetailMakeDefault }))
+    await waitFor(() => {
+      expect(h.aiPlanRemote.setDefaultModel).toHaveBeenCalledWith('gemini-plan', 'gemini-3.1-pro-high')
+    })
+
+    // Toggle entire provider off
+    const useSwitch = screen.getByRole('switch', { name: 'Use Gemini' })
+    fireEvent.click(useSwitch)
+    expect(localStorage.getItem('aethroxis.disabled_providers')).toContain('gemini-plan')
+
+    // Go back to Providers list
+    fireEvent.click(screen.getByRole('button', { name: en.aiPlanBack }))
+    expect(screen.getByText(en.aiPlanConnectedSection)).toBeTruthy()
+
+    h.controller.dispose()
+  })
+
+  it('starts download and supports canceling inside a Not downloaded provider detail page', async () => {
+    const h = createHarness()
+    render(<AiPlanSection controller={h.controller} useSnapshot={h.useSnapshot} t={t} />)
+
+    await waitFor(() => {
+      expect(screen.getByText('ChatGPT')).toBeTruthy()
+    })
+    fireEvent.click(document.querySelector('[data-plan-row="codex"]')!)
+    fireEvent.click(screen.getByRole('button', { name: en.aiPlanDownload }))
+
+    await waitFor(() => {
+      expect(h.aiPlanRemote.downloadPlanRuntime).toHaveBeenCalledWith('codex')
+      expect(screen.getByRole('progressbar')).toBeTruthy()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: en.aiPlanModalCancel }))
+    await waitFor(() => {
+      expect(h.aiPlanRemote.cancelPlanDownload).toHaveBeenCalledWith('codex')
+      expect(screen.getByRole('button', { name: en.aiPlanDownload })).toBeTruthy()
+    })
     h.controller.dispose()
   })
 })

@@ -89,6 +89,8 @@ export interface AiPlanInfo {
   readonly email?: string
   /** Number of models currently registered for this plan provider. */
   readonly modelsCount: number
+  /** Models advertised by this plan provider once downloaded/connected. */
+  readonly models: readonly AiPlanFreeModel[]
   /** Whether the provider route is currently active in `ctx.llm`. */
   readonly routeActive: boolean
   /** Whether a connection attempt is currently running for this plan. */
@@ -102,7 +104,7 @@ export type AiPlanFreeRuntimeStatus = 'not_installed' | 'installing' | 'installe
 export interface AiPlanFreeModel {
   /** Model identifier registered on the `opencode-free` provider route. */
   readonly id: string
-  /** Human-readable display label shown in selectors and the Ai Plan card. */
+  /** Human-readable display label shown in selectors and the AI Plan card. */
   readonly name: string
 }
 
@@ -177,7 +179,7 @@ export interface AiPlanConnectAttemptView {
   readonly error?: string
 }
 
-/** Active default provider/model selection reported to the Ai Plan UI. */
+/** Active default provider/model selection reported to the AI Plan UI. */
 export interface AiPlanDefaultModelSelection {
   /** Selected provider route id. */
   readonly provider: string
@@ -185,7 +187,7 @@ export interface AiPlanDefaultModelSelection {
   readonly model: string
 }
 
-/** Complete Ai Plan settings page state snapshot. */
+/** Complete AI Plan settings page state snapshot. */
 export interface AiPlanState {
   /** Available AI subscription plan connectors and their live statuses. */
   readonly plans: readonly AiPlanInfo[]

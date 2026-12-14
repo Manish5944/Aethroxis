@@ -145,8 +145,8 @@ export interface AiPlanControllerInternals {
     signal: AbortSignal,
     onProgress: (received: number, total?: number) => void,
   ) => Promise<Uint8Array>
-  /** Override JSON metadata fetch (used for npm latest tarball lookup fallback). */
-  readonly fetchJson?: (url: string, signal: AbortSignal) => Promise<unknown>
+  /** Override the expected archive digest when a test supplies a synthesized fixture. */
+  readonly expectedPlanSha256?: (planId: AiPlanId, target: PlanTargetPlatform) => string | undefined
   /** Override ACP model discovery after install/connect. */
   readonly discoverPlanModels?: (planId: AiPlanId, binaryPath: string) => Promise<readonly AiPlanFreeModel[]>
   /** Override binary sign-in runner (Google/Codex/Claude/ACP) for tests. */
@@ -173,14 +173,6 @@ function resolveDefaultPlansDir(ctx: Context): string {
   const envHome = launchEnvironmentOf(ctx).get('AETHROXIS_HOME')?.value.trim()
   const baseHome = envHome !== undefined && envHome.length > 0 ? envHome : join(homedir(), '.aethroxis')
   return join(baseHome, 'runtimes', 'plans')
-}
-
-async function defaultFetchJson(url: string, signal: AbortSignal): Promise<unknown> {
-  const response = await fetch(url, { signal, headers: { accept: 'application/json' } })
-  if (!response.ok) {
-    throw new Error(`HTTP ${String(response.status)} fetching ${url}`)
-  }
-  return response.json() as Promise<unknown>
 }
 
 async function defaultDownloadBytes(
@@ -215,11 +207,6 @@ async function defaultDownloadBytes(
     cursor += chunk.byteLength
   }
   return buffer
-}
-
-function prop(target: unknown, key: string): unknown {
-  if (typeof target !== 'object' || target === null) return undefined
-  return (target as Record<string, unknown>)[key]
 }
 
 function isAborted(signal: AbortSignal): boolean {
@@ -257,7 +244,7 @@ export class AiPlanController extends TypertRemoteService {
   private readonly arch: string
   private readonly disableSystemDetection: boolean
   private readonly downloadBytesFn: NonNullable<AiPlanControllerInternals['downloadPlanBytes']>
-  private readonly fetchJsonFn: NonNullable<AiPlanControllerInternals['fetchJson']>
+  private readonly expectedPlanSha256Fn: AiPlanControllerInternals['expectedPlanSha256']
   private readonly discoverPlanModelsFn: NonNullable<AiPlanControllerInternals['discoverPlanModels']>
   private readonly authenticatePlanFn: (
     planId: AiPlanId,
@@ -283,7 +270,7 @@ export class AiPlanController extends TypertRemoteService {
     this.arch = internals.arch ?? process.arch
     this.disableSystemDetection = internals.disableSystemDetection ?? false
     this.downloadBytesFn = internals.downloadPlanBytes ?? defaultDownloadBytes
-    this.fetchJsonFn = internals.fetchJson ?? defaultFetchJson
+    this.expectedPlanSha256Fn = internals.expectedPlanSha256
     this.discoverPlanModelsFn = internals.discoverPlanModels
       ?? ((planId, binaryPath) => discoverAcpPlanModels(planId, binaryPath))
     this.authenticatePlanFn = internals.authenticatePlan
@@ -333,7 +320,7 @@ export class AiPlanController extends TypertRemoteService {
   }
 
   /**
-   * Read the full Ai Plan configuration state, including all downloadable plan
+   * Read the full AI Plan configuration state, including all downloadable plan
    * statuses, OpenCode free-models install status, and any active connect attempt.
    * @returns snapshot of plans, free-models runtime, active attempt, and default model.
    */
@@ -368,6 +355,7 @@ export class AiPlanController extends TypertRemoteService {
           available: freeModels.status === 'installed',
           connected: freeModels.status === 'installed',
           modelsCount: freeModels.models.length,
+          models: freeModels.models,
           routeActive,
           inFlight: false,
         }
@@ -394,6 +382,7 @@ export class AiPlanController extends TypertRemoteService {
         connected: Boolean(slot?.connected),
         ...slot?.email === undefined ? {} : { email: slot.email },
         modelsCount: slot?.models.length ?? entry.defaultModels.length,
+        models: slot?.models ?? entry.defaultModels,
         routeActive: activeProviders.has(entry.llmProviderId),
         inFlight,
       }
@@ -431,7 +420,7 @@ export class AiPlanController extends TypertRemoteService {
     const abort = new AbortController()
     slot.downloadAbort = abort
     slot.runtimeStatus = 'downloading'
-    slot.downloadPhase = 'fetching_metadata'
+    slot.downloadPhase = 'downloading'
     slot.progressPercent = 8
     slot.downloadError = undefined
     void this.runPlanDownload(entry, slot, abort)
@@ -813,28 +802,8 @@ export class AiPlanController extends TypertRemoteService {
     const { signal } = abort
     try {
       const target: PlanTargetPlatform = resolvePlanTargetPlatform(this.platform, this.arch)
-      let spec = resolvePlanDownloadSpec(entry.id, target)
-      let verifyHash = spec.assetSha256
-
-      if (spec.npmPackage !== undefined) {
-        try {
-          const latestMeta = await this.fetchJsonFn(`https://registry.npmjs.org/${spec.npmPackage}/latest`, signal)
-          const dist = prop(latestMeta, 'dist')
-          const tarball = prop(dist, 'tarball')
-          const ver = prop(latestMeta, 'version')
-          if (typeof tarball === 'string' && tarball.startsWith('https://')) {
-            spec = {
-              ...spec,
-              url: tarball,
-              version: typeof ver === 'string' && ver.length > 0 ? ver : spec.version,
-            }
-            verifyHash = undefined
-          }
-        } catch (metaErr: unknown) {
-          if (isAborted(signal)) throw metaErr
-          // Fall back to OpenBot's pinned lock URL when latest lookup is unavailable.
-        }
-      }
+      const spec = resolvePlanDownloadSpec(entry.id, target)
+      const expectedSha256 = this.expectedPlanSha256Fn?.(entry.id, target) ?? spec.assetSha256
 
       if (isAborted(signal)) return
       slot.downloadPhase = 'downloading'
@@ -843,19 +812,17 @@ export class AiPlanController extends TypertRemoteService {
       const bytes = await this.downloadBytesFn(spec.url, signal, (received, total) => {
         if (isAborted(signal)) return
         const denom = total !== undefined && total > 0 ? total : spec.downloadBytes
-        if (denom !== undefined && denom > 0) {
+        if (denom > 0) {
           slot.progressPercent = Math.min(82, Math.max(15, Math.round(15 + (received / denom) * 67)))
         }
       })
 
       if (isAborted(signal)) return
-      if (verifyHash !== undefined) {
-        slot.downloadPhase = 'verifying'
-        slot.progressPercent = 85
-        const actual = sha256Hex(bytes)
-        if (actual !== verifyHash) {
-          throw new Error(`Downloaded ${entry.name} archive failed SHA-256 verification.`)
-        }
+      slot.downloadPhase = 'verifying'
+      slot.progressPercent = 85
+      const actual = sha256Hex(bytes)
+      if (actual !== expectedSha256) {
+        throw new Error(`Downloaded ${entry.name} archive failed SHA-256 verification.`)
       }
 
       slot.downloadPhase = 'extracting'
@@ -868,10 +835,17 @@ export class AiPlanController extends TypertRemoteService {
       if (spec.format === 'raw') {
         await mkdir(dirname(finalBinaryPath), { recursive: true })
         await writeFile(finalBinaryPath, bytes, { mode: 0o755 })
-      } else if (spec.format === 'zip') {
-        await extractZipTree(bytes, installDir, spec.stripLeading === undefined ? {} : { stripLeading: spec.stripLeading })
       } else {
-        await extractTarGzTree(bytes, installDir, spec.stripLeading === undefined ? {} : { stripLeading: spec.stripLeading })
+        const extractDir = spec.extractInto === undefined
+          ? installDir
+          : join(installDir, ...spec.extractInto.split('/'))
+        await mkdir(extractDir, { recursive: true })
+        const options = spec.stripLeading === undefined ? {} : { stripLeading: spec.stripLeading }
+        if (spec.format === 'zip') {
+          await extractZipTree(bytes, extractDir, options)
+        } else {
+          await extractTarGzTree(bytes, extractDir, options)
+        }
       }
 
       if (!existsSync(finalBinaryPath)) {
