@@ -289,7 +289,7 @@ function spawnWorker(boot: InspectorWorkerBoot<MessagePort>): Worker {
   const options: WorkerOptions = {
     workerData: boot,
     transferList: [boot.hostSourcePort],
-    execArgv: [],
+    execArgv: process.execArgv.includes('--expose-internals') ? ['--expose-internals'] : [],
   }
   if (!import.meta.url.endsWith('.ts')) {
     return new Worker(new URL('./worker.js', import.meta.url), options)

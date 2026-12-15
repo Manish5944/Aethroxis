@@ -2707,4 +2707,21 @@ describe('runtime resolution', { concurrent: false }, () => {
     registrations.pop()
     expect(() => { require.resolve('@aethroxis/core') }).toThrow(/Cannot find module/u)
   })
+
+  it('prefers native internal modules under --expose-internals and falls back cleanly when omitted', async () => {
+    const f = fixture()
+    const argv = [...process.execArgv]
+    process.execArgv.push('--expose-internals')
+    let registration: RuntimeInterception | undefined
+    try {
+      registration = installRuntimeInterception(await resolutionOf(f))
+      registrations.push(registration)
+      const require = createRequire(join(f.profile.dir, 'entry.cjs'))
+      expect(require.resolve('@aethroxis/core')).toBe(join(f.installed, 'index.cjs'))
+    } finally {
+      registration?.dispose()
+      if (registration !== undefined) registrations.pop()
+      process.execArgv.splice(0, process.execArgv.length, ...argv)
+    }
+  })
 })
