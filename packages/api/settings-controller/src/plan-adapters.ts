@@ -14,6 +14,7 @@ import { createInterface } from 'node:readline'
 import {
   LlmAdapter,
   LlmError,
+  ReasoningEffortId,
   ToolCallId,
 } from '@aethroxis/llm'
 import type {
@@ -36,6 +37,24 @@ import type {
 
 const DEFAULT_CONTEXT_WINDOW = 200_000
 const DEFAULT_MAX_TOKENS = 16_384
+
+const OFF_REASONING_EFFORT = ReasoningEffortId('off')
+const LOW_REASONING_EFFORT = ReasoningEffortId('low')
+const MEDIUM_REASONING_EFFORT = ReasoningEffortId('medium')
+const HIGH_REASONING_EFFORT = ReasoningEffortId('high')
+const MAX_REASONING_EFFORT = ReasoningEffortId('max')
+
+/** Selectable reasoning efforts exposed by OpenCode & AI Plan models in the composer Model/Effort menu. */
+export const DEFAULT_PLAN_REASONING = {
+  defaultEffort: HIGH_REASONING_EFFORT,
+  efforts: [
+    { id: OFF_REASONING_EFFORT, name: 'Off', description: 'Use for simple tasks that do not need reasoning.' },
+    { id: LOW_REASONING_EFFORT, name: 'Low', description: 'Prefer for routine or latency-sensitive tasks.' },
+    { id: MEDIUM_REASONING_EFFORT, name: 'Medium', description: 'Balance speed and reasoning depth.' },
+    { id: HIGH_REASONING_EFFORT, name: 'High', description: 'The default balance for most tasks.' },
+    { id: MAX_REASONING_EFFORT, name: 'Max', description: 'Reserve for the hardest quality-first tasks.' },
+  ],
+} as const
 
 const ANSI_ESCAPE_PATTERN = /\u001B\[[0-9;?]*[ -/]*[@-~]/gu
 
@@ -494,6 +513,51 @@ export async function discoverAcpPlanModels(
   })
 }
 
+function resolveAcpConfigTargets(result: unknown): {
+  readonly modelConfigId: string | undefined
+  readonly effortConfig: { readonly configId: string; readonly values: ReadonlyMap<string, string> } | undefined
+} {
+  const configOptions = prop(result, 'configOptions')
+  if (!Array.isArray(configOptions)) {
+    return { modelConfigId: undefined, effortConfig: undefined }
+  }
+  let modelConfigId: string | undefined
+  let effortConfig: { readonly configId: string; readonly values: ReadonlyMap<string, string> } | undefined
+  for (const opt of configOptions) {
+    if (prop(opt, 'type') !== 'select') continue
+    const optId = prop(opt, 'id')
+    if (typeof optId !== 'string' || optId.length === 0) continue
+    const category = prop(opt, 'category')
+    if (modelConfigId === undefined && category === 'model') {
+      modelConfigId = optId
+      continue
+    }
+    if (effortConfig === undefined && (category === 'thought_level' || optId === 'thought_level' || optId === 'reasoning_effort')) {
+      const entries = prop(opt, 'options')
+      if (!Array.isArray(entries)) continue
+      const values = new Map<string, string>()
+      for (const entry of entries) {
+        const val = prop(entry, 'value')
+        if (typeof val === 'string' && val.length > 0) {
+          values.set(val.toLowerCase(), val)
+          const label = prop(entry, 'name')
+          if (typeof label === 'string' && label.length > 0) {
+            values.set(label.toLowerCase(), val)
+          }
+        }
+      }
+      if (values.size > 0) effortConfig = { configId: optId, values }
+    }
+  }
+  return { modelConfigId, effortConfig }
+}
+
+function classifyAcpErrorCode(message: string): 'RATE_LIMIT' | 'PROVIDER_ERROR' {
+  return /\b(?:usage limit|rate[ _-]?limit|too many requests|429)\b/iu.test(message)
+    ? 'RATE_LIMIT'
+    : 'PROVIDER_ERROR'
+}
+
 /**
  * Stream a single turn from an ACP-compatible CLI over stdin/stdout JSON-RPC.
  * Forwards prompts through stdin JSON-RPC so Windows never hits `ENAMETOOLONG`.
@@ -531,11 +595,19 @@ export async function* streamAcpPrompt(
     failure: Error | undefined
     sessionId: string | undefined
     completed: boolean
+    modelConfigId: string | undefined
+    triedConfigFallback: boolean
+    effortConfig: { readonly configId: string; readonly values: ReadonlyMap<string, string> } | undefined
+    effortSent: boolean
   } = {
     ended: false,
     failure: undefined,
     sessionId: undefined,
     completed: false,
+    modelConfigId: undefined,
+    triedConfigFallback: false,
+    effortConfig: undefined,
+    effortSent: false,
   }
 
   const signalWake = (): void => {
@@ -545,6 +617,42 @@ export async function* streamAcpPrompt(
   }
 
   const promptText = buildOpenCodePrompt(options)
+  const sendPrompt = (): void => {
+    if (loopState.sessionId === undefined) return
+    send({
+      id: 4,
+      method: 'session/prompt',
+      params: {
+        sessionId: loopState.sessionId,
+        prompt: [{ type: 'text', text: promptText }],
+      },
+    })
+  }
+  const sendEffortOrPrompt = (): void => {
+    if (
+      !loopState.effortSent
+      && loopState.sessionId !== undefined
+      && loopState.effortConfig !== undefined
+      && options.reasoningEffort !== undefined
+    ) {
+      const matched = loopState.effortConfig.values.get(String(options.reasoningEffort).toLowerCase())
+      if (matched !== undefined) {
+        loopState.effortSent = true
+        send({
+          id: 35,
+          method: 'session/set_config_option',
+          params: {
+            sessionId: loopState.sessionId,
+            configId: loopState.effortConfig.configId,
+            value: matched,
+          },
+        })
+        return
+      }
+    }
+    sendPrompt()
+  }
+
   const rl = createInterface({ input: child.stdout })
   rl.on('line', (line) => {
     let msg: unknown
@@ -570,14 +678,24 @@ export async function* streamAcpPrompt(
     if (err !== undefined && typeof id === 'number') {
       const errCode = prop(err, 'code')
       if (id === 3 && errCode === -32601 && loopState.sessionId !== undefined) {
-        send({
-          id: 4,
-          method: 'session/prompt',
-          params: {
-            sessionId: loopState.sessionId,
-            prompt: [{ type: 'text', text: promptText }],
-          },
-        })
+        if (loopState.modelConfigId === undefined && !loopState.triedConfigFallback) {
+          loopState.triedConfigFallback = true
+          send({
+            id: 31,
+            method: 'session/set_config_option',
+            params: { sessionId: loopState.sessionId, configId: 'model', value: options.model },
+          })
+          return
+        }
+        sendEffortOrPrompt()
+        return
+      }
+      if (id === 31 && errCode === -32601 && loopState.sessionId !== undefined) {
+        sendEffortOrPrompt()
+        return
+      }
+      if (id === 35 && errCode === -32601 && loopState.sessionId !== undefined) {
+        sendPrompt()
         return
       }
       const msgText = prop(err, 'message')
@@ -586,7 +704,7 @@ export async function* streamAcpPrompt(
       const fullMsg = typeof details === 'string' && details.length > 0
         ? details
         : (typeof msgText === 'string' ? msgText : 'ACP request failed')
-      loopState.failure = new LlmError(fullMsg, 'PROVIDER_ERROR')
+      loopState.failure = new LlmError(fullMsg, classifyAcpErrorCode(fullMsg))
       loopState.ended = true
       signalWake()
       return
@@ -606,19 +724,28 @@ export async function* streamAcpPrompt(
         signalWake()
         return
       }
-      send({ id: 3, method: 'session/set_model', params: { sessionId: loopState.sessionId, modelId: options.model } })
+      const targets = resolveAcpConfigTargets(result)
+      loopState.modelConfigId = targets.modelConfigId
+      loopState.effortConfig = targets.effortConfig
+      if (targets.modelConfigId !== undefined) {
+        send({
+          id: 3,
+          method: 'session/set_config_option',
+          params: { sessionId: loopState.sessionId, configId: targets.modelConfigId, value: options.model },
+        })
+      } else {
+        send({ id: 3, method: 'session/set_model', params: { sessionId: loopState.sessionId, modelId: options.model } })
+      }
       return
     }
 
-    if (id === 3 && loopState.sessionId !== undefined) {
-      send({
-        id: 4,
-        method: 'session/prompt',
-        params: {
-          sessionId: loopState.sessionId,
-          prompt: [{ type: 'text', text: promptText }],
-        },
-      })
+    if ((id === 3 || id === 31) && loopState.sessionId !== undefined) {
+      sendEffortOrPrompt()
+      return
+    }
+
+    if (id === 35 && loopState.sessionId !== undefined) {
+      sendPrompt()
       return
     }
 
@@ -758,6 +885,7 @@ export class PlanCliAdapter extends LlmAdapter {
       inputModalities: ['text'],
       context: { contextWindow: DEFAULT_CONTEXT_WINDOW },
       defaultMaxTokens: DEFAULT_MAX_TOKENS,
+      reasoning: DEFAULT_PLAN_REASONING,
     })
   }
 

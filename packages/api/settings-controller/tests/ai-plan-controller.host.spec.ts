@@ -429,17 +429,22 @@ describe('AiPlanController', () => {
         "import { createInterface } from 'node:readline'",
         "if (process.argv[2] !== 'acp') process.exit(2)",
         'const rl = createInterface({ input: process.stdin })',
+        "let selectedModel = 'opencode/big-pickle'",
         'rl.on(\'line\', (line) => {',
         '  const req = JSON.parse(line)',
         "  if (req.method === 'initialize') {",
         '    process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', id: req.id, result: { protocolVersion: 1 } }) + \'\\n\')',
         "  } else if (req.method === 'session/new') {",
-        "    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { sessionId: 'ses_1' } }) + '\\n')",
-        "  } else if (req.method === 'session/set_model') {",
+        "    const cfg = [{ id: 'model', category: 'model', type: 'select', currentValue: selectedModel, options: [] }]",
+        "    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { sessionId: 'ses_1', configOptions: cfg } }) + '\\n')",
+        "  } else if (req.method === 'session/set_config_option') {",
+        "    if (req.params?.configId === 'model' && typeof req.params?.value === 'string') selectedModel = req.params.value",
         '    process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', id: req.id, result: {} }) + \'\\n\')',
+        "  } else if (req.method === 'session/set_model') {",
+        '    process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', id: req.id, error: { code: -32601, message: \'Method not found\' } }) + \'\\n\')',
         "  } else if (req.method === 'session/prompt') {",
         '    const promptLen = req.params?.prompt?.[0]?.text?.length ?? 0',
-        "    const update = { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `len:${promptLen}` } }",
+        "    const update = { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `${selectedModel}:${promptLen}` } }",
         '    process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', method: \'session/update\', params: { update } }) + \'\\n\')',
         "    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { stopReason: 'end_turn' } }) + '\\n')",
         '  }',
@@ -482,6 +487,9 @@ describe('AiPlanController', () => {
       },
     })
 
+    const resolvedInfo = await fixture.ctx.llm.resolveModelInfo(OPENCODE_FREE_PROVIDER_ID, 'opencode/nemotron-3-super-free')
+    expect(resolvedInfo.reasoning?.efforts.map(e => e.id)).toEqual(['off', 'low', 'medium', 'high', 'max'])
+
     const hugePrompt = 'A'.repeat(85_000)
     const stream = fixture.ctx.llm.stream({
       provider: OPENCODE_FREE_PROVIDER_ID,
@@ -495,7 +503,8 @@ describe('AiPlanController', () => {
       if (chunk.type === 'text-delta') texts.push(chunk.text)
     }
     const output = texts.join('')
-    expect(output, `Received chunks: ${JSON.stringify(chunks)}`).toContain('len:')
-    expect(Number(output.replace('len:', ''))).toBeGreaterThanOrEqual(85_000)
+    expect(output, `Received chunks: ${JSON.stringify(chunks)}`).toContain('opencode/nemotron-3-super-free:')
+    const deliveredLen = Number(output.split(':').at(-1))
+    expect(deliveredLen).toBeGreaterThanOrEqual(85_000)
   })
 })

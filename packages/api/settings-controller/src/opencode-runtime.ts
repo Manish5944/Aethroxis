@@ -34,6 +34,7 @@ import type {
 } from '@aethroxis/llm'
 import {
   buildOpenCodePrompt,
+  DEFAULT_PLAN_REASONING,
   discoverAcpPlanModels,
   parseToolCallSegments,
   streamAcpPrompt,
@@ -502,6 +503,7 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
       inputModalities: ['text'],
       context: { contextWindow: DEFAULT_CONTEXT_WINDOW },
       defaultMaxTokens: DEFAULT_MAX_TOKENS,
+      reasoning: DEFAULT_PLAN_REASONING,
     })
   }
 
@@ -515,7 +517,11 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
     const tempConfigPath = join(tmpdir(), `aethroxis-opencode-${randomUUID()}.json`)
     writeFileSync(
       tempConfigPath,
-      JSON.stringify({ $schema: 'https://opencode.ai/config.json', permission: { '*': 'deny' } }),
+      JSON.stringify({
+        $schema: 'https://opencode.ai/config.json',
+        agent: { title: { disable: true } },
+        permission: { '*': 'deny' },
+      }),
       'utf8',
     )
 
