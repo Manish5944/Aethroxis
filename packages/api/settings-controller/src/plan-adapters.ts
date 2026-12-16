@@ -629,13 +629,18 @@ export async function* streamAcpPrompt(
     })
   }
   const sendEffortOrPrompt = (): void => {
+    const effortConfig = loopState.effortConfig
     if (
       !loopState.effortSent
       && loopState.sessionId !== undefined
-      && loopState.effortConfig !== undefined
+      && effortConfig !== undefined
       && options.reasoningEffort !== undefined
     ) {
-      const matched = loopState.effortConfig.values.get(String(options.reasoningEffort).toLowerCase())
+      const key = String(options.reasoningEffort).toLowerCase()
+      const candidates = key === 'off' ? ['off', 'none'] : key === 'max' ? ['max', 'xhigh'] : [key]
+      const matched = candidates
+        .map(candidate => effortConfig.values.get(candidate))
+        .find((val): val is string => val !== undefined)
       if (matched !== undefined) {
         loopState.effortSent = true
         send({
@@ -643,7 +648,7 @@ export async function* streamAcpPrompt(
           method: 'session/set_config_option',
           params: {
             sessionId: loopState.sessionId,
-            configId: loopState.effortConfig.configId,
+            configId: effortConfig.configId,
             value: matched,
           },
         })
@@ -694,7 +699,7 @@ export async function* streamAcpPrompt(
         sendEffortOrPrompt()
         return
       }
-      if (id === 35 && errCode === -32601 && loopState.sessionId !== undefined) {
+      if (id === 35 && loopState.sessionId !== undefined) {
         sendPrompt()
         return
       }
@@ -740,6 +745,9 @@ export async function* streamAcpPrompt(
     }
 
     if ((id === 3 || id === 31) && loopState.sessionId !== undefined) {
+      if (typeof result === 'object' && result !== null && Array.isArray(prop(result, 'configOptions'))) {
+        loopState.effortConfig = resolveAcpConfigTargets(result).effortConfig
+      }
       sendEffortOrPrompt()
       return
     }

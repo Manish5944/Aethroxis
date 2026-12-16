@@ -435,11 +435,20 @@ describe('AiPlanController', () => {
         "  if (req.method === 'initialize') {",
         '    process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', id: req.id, result: { protocolVersion: 1 } }) + \'\\n\')',
         "  } else if (req.method === 'session/new') {",
-        "    const cfg = [{ id: 'model', category: 'model', type: 'select', currentValue: selectedModel, options: [] }]",
+        "    const cfg = [{ id: 'model', category: 'model', type: 'select', currentValue: selectedModel, options: [] },",
+        "      { id: 'effort', category: 'thought_level', type: 'select', options: [{ value: 'high', name: 'High' }] }]",
         "    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { sessionId: 'ses_1', configOptions: cfg } }) + '\\n')",
         "  } else if (req.method === 'session/set_config_option') {",
-        "    if (req.params?.configId === 'model' && typeof req.params?.value === 'string') selectedModel = req.params.value",
-        '    process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', id: req.id, result: {} }) + \'\\n\')',
+        "    if (req.params?.configId === 'model' && typeof req.params?.value === 'string') {",
+        '      selectedModel = req.params.value',
+        "      const nextCfg = [{ id: 'model', category: 'model', type: 'select', currentValue: selectedModel, options: [] }]",
+        "      process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { configOptions: nextCfg } }) + '\\n')",
+        "    } else if (req.params?.configId === 'effort') {",
+        "      const errPayload = { code: -32602, message: 'Invalid params: effort not found: high' }",
+        '      process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', id: req.id, error: errPayload }) + \'\\n\')',
+        '    } else {',
+        '      process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', id: req.id, result: {} }) + \'\\n\')',
+        '    }',
         "  } else if (req.method === 'session/set_model') {",
         '    process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', id: req.id, error: { code: -32601, message: \'Method not found\' } }) + \'\\n\')',
         "  } else if (req.method === 'session/prompt') {",
@@ -491,9 +500,11 @@ describe('AiPlanController', () => {
     expect(resolvedInfo.reasoning?.efforts.map(e => e.id)).toEqual(['off', 'low', 'medium', 'high', 'max'])
 
     const hugePrompt = 'A'.repeat(85_000)
+    const defaultEffort = resolvedInfo.reasoning?.defaultEffort
     const stream = fixture.ctx.llm.stream({
       provider: OPENCODE_FREE_PROVIDER_ID,
       model: 'opencode/nemotron-3-super-free',
+      ...defaultEffort === undefined ? {} : { reasoningEffort: defaultEffort },
       messages: [{ role: 'user', content: [{ type: 'text', text: hugePrompt }] }],
     })
     const texts: string[] = []
