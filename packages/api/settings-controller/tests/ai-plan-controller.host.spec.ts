@@ -1,5 +1,5 @@
 /** Host tests for `AiPlanController` and the `@opencode/cli` free-models runtime. */
-import { mkdtempSync, rmSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32, gzipSync } from 'node:zlib'
@@ -135,11 +135,17 @@ describe('OpenCode runtime helpers', () => {
       'INFO  loading config',
       'opencode/big-pickle',
       'opencode/deepseek-v4.1-flash-free',
+      'opencode/claude-sonnet-4-6',
+      'opencode-go/glm-5',
+      'anthropic/claude-opus-4-6',
       'opencode/big-pickle',
     ].join('\n'))
     expect(parsed).toEqual([
       { id: 'opencode/big-pickle', name: 'Big Pickle' },
       { id: 'opencode/deepseek-v4.1-flash-free', name: 'DeepSeek V4.1 Flash Free' },
+      { id: 'opencode/claude-sonnet-4-6', name: 'Claude Sonnet 4 6' },
+      { id: 'opencode-go/glm-5', name: 'OpenCode Go · GLM 5' },
+      { id: 'anthropic/claude-opus-4-6', name: 'Anthropic · Claude Opus 4 6' },
     ])
     expect(formatOpenCodeModelName('opencode/glm-4-free')).toBe('GLM 4 Free')
   })
@@ -256,10 +262,86 @@ describe('AiPlanController', () => {
     expect(ctx2.llm.listProviders().some(p => p.id === OPENCODE_FREE_PROVIDER_ID)).toBe(true)
     await ctx2.fiber.dispose()
 
+    await controller.recheckPlanRuntime('opencode')
+    expect(controller.getState().freeModels.models.length).toBeGreaterThanOrEqual(12)
+
     // Uninstalling tears down the adapter and cleans state
     const afterUninstall = await controller.uninstallFreeModels()
     expect(afterUninstall.status).toBe('not_installed')
     expect(fixture.ctx.llm.listProviders().some(p => p.id === OPENCODE_FREE_PROVIDER_ID)).toBe(false)
+  })
+
+  it('includes both free and non-free OpenCode ACP models and supports interactive OAuth prompts', async () => {
+    const runtimeDir = makeTempDir('ai-plan-opencode-all-')
+    const plansDir = makeTempDir('ai-plan-runtimes-all-')
+    const fixture = await configurationFixture()
+    await fixture.ctx.plugin(LlmRuntime)
+
+    const archive = buildTarGzFixture('package/bin/opencode.exe', 'stub-binary')
+    const codexArchive = buildTarGzFixture('bin/codex.exe', 'stub-codex-exe')
+
+    await fixture.ctx.plugin(SettingsController, {
+      aiPlan: {
+        plansDir,
+        platform: 'win32',
+        arch: 'x64',
+        disableSystemDetection: true,
+        opencode: {
+          runtimeDir,
+          platform: 'win32',
+          arch: 'x64',
+          expectedSha256: sha256Hex(archive),
+          downloadBytes: async () => archive,
+          runCommand: async (_bin, args) => {
+            if (args[0] === '--version') return '2.4.5\n'
+            if (args.length === 1 && args[0] === 'models') {
+              return 'opencode/claude-sonnet-4-6\nopencode/gpt-5.4\n'
+            }
+            return 'opencode/big-pickle\n'
+          },
+          discoverAcpModels: async () => [
+            { id: 'opencode-go/glm-5', name: 'OpenCode Go GLM 5' },
+          ],
+        },
+        expectedPlanSha256: () => sha256Hex(codexArchive),
+        downloadPlanBytes: async () => codexArchive,
+        discoverPlanModels: async () => [{ id: 'gpt-5.4', name: 'GPT-5.4' }],
+        authenticatePlan: async (_planId, _bin, callbacks) => {
+          callbacks.onNotice({ message: 'Authorize in browser', url: 'https://auth.openai.com/authorize' })
+          const code = await callbacks.onPrompt?.({ kind: 'text', message: 'Paste code' })
+          expect(code).toBe('oauth-code-99')
+          return { email: 'user@example.com' }
+        },
+      },
+    })
+
+    const controller = fixture.ctx.aiPlanController
+    controller.startFreeModelsInstall()
+    await vi.waitFor(() => {
+      expect(controller.getState().freeModels.status).toBe('installed')
+    })
+
+    const modelIds = controller.getState().freeModels.models.map(m => m.id)
+    expect(modelIds).toContain('opencode/claude-sonnet-4-6')
+    expect(modelIds).toContain('opencode/gpt-5.4')
+    expect(modelIds).toContain('opencode-go/glm-5')
+    expect(modelIds).toContain('opencode/beam-free')
+
+    controller.downloadPlanRuntime('codex')
+    await vi.waitFor(() => {
+      expect(controller.getState().plans.find(p => p.id === 'codex')?.runtimeStatus).toBe('ready')
+    })
+
+    const attempt = controller.startPlanConnect('codex')
+    await vi.waitFor(() => {
+      expect(controller.getConnectAttempt(attempt.attemptId).status).toBe('prompting')
+    })
+    const promptId = controller.getConnectAttempt(attempt.attemptId).prompt!.promptId
+    controller.submitConnectPrompt(attempt.attemptId, promptId, 'oauth-code-99')
+    await vi.waitFor(() => {
+      expect(controller.getConnectAttempt(attempt.attemptId).status).toBe('authorized')
+    })
+    expect(controller.getState().plans.find(p => p.id === 'codex')?.email).toBe('user@example.com')
   })
 
   it('downloads Gemini Antigravity zip runtime, signs in via Google, registers gemini-plan adapter, and disconnects cleanly', async () => {
@@ -333,5 +415,87 @@ describe('AiPlanController', () => {
     const afterDisconnect = controller.disconnectPlan('antigravity')
     expect(afterDisconnect.plans.find(p => p.id === 'antigravity')?.connected).toBe(false)
     expect(fixture.ctx.llm.listProviders().some(p => p.id === 'gemini-plan')).toBe(false)
+  })
+
+  it('streams >80KB OpenCode prompts over ACP stdin JSON-RPC without Windows ENAMETOOLONG', async () => {
+    const runtimeDir = makeTempDir('ai-plan-oc-acp-')
+    const plansDir = makeTempDir('ai-plan-acp-plans-')
+    mkdirSync(join(runtimeDir, 'bin'), { recursive: true })
+
+    const mockJsPath = join(runtimeDir, 'acp-mock.mjs')
+    writeFileSync(
+      mockJsPath,
+      [
+        "import { createInterface } from 'node:readline'",
+        "if (process.argv[2] !== 'acp') process.exit(2)",
+        'const rl = createInterface({ input: process.stdin })',
+        'rl.on(\'line\', (line) => {',
+        '  const req = JSON.parse(line)',
+        "  if (req.method === 'initialize') {",
+        '    process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', id: req.id, result: { protocolVersion: 1 } }) + \'\\n\')',
+        "  } else if (req.method === 'session/new') {",
+        "    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { sessionId: 'ses_1' } }) + '\\n')",
+        "  } else if (req.method === 'session/set_model') {",
+        '    process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', id: req.id, result: {} }) + \'\\n\')',
+        "  } else if (req.method === 'session/prompt') {",
+        '    const promptLen = req.params?.prompt?.[0]?.text?.length ?? 0',
+        "    const update = { sessionUpdate: 'agent_message_chunk', content: { type: 'text', text: `len:${promptLen}` } }",
+        '    process.stdout.write(JSON.stringify({ jsonrpc: \'2.0\', method: \'session/update\', params: { update } }) + \'\\n\')',
+        "    process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: req.id, result: { stopReason: 'end_turn' } }) + '\\n')",
+        '  }',
+        '})',
+      ].join('\n'),
+      'utf8',
+    )
+
+    const wrapperPath = process.platform === 'win32'
+      ? join(runtimeDir, 'bin', 'opencode.cmd')
+      : join(runtimeDir, 'bin', 'opencode')
+    if (process.platform === 'win32') {
+      writeFileSync(wrapperPath, `@echo off\r\n"${process.execPath}" "${mockJsPath}" %*\r\n`, 'utf8')
+    } else {
+      writeFileSync(wrapperPath, `#!/bin/sh\nexec "${process.execPath}" "${mockJsPath}" "$@"\n`, 'utf8')
+      chmodSync(wrapperPath, 0o755)
+    }
+
+    writeFileSync(
+      join(runtimeDir, 'state.json'),
+      JSON.stringify({
+        version: '2.4.5',
+        binaryPath: wrapperPath,
+        models: [
+          { id: 'opencode/nemotron-3-super-free', name: 'Nemotron 3 Super Free' },
+          { id: 'opencode-go/glm-5', name: 'OpenCode Go · GLM 5' },
+        ],
+        installedAt: new Date().toISOString(),
+      }),
+      'utf8',
+    )
+
+    const fixture = await configurationFixture()
+    await fixture.ctx.plugin(LlmRuntime)
+    await fixture.ctx.plugin(SettingsController, {
+      aiPlan: {
+        plansDir,
+        disableSystemDetection: true,
+        opencode: { runtimeDir, runCommand: async () => '' },
+      },
+    })
+
+    const hugePrompt = 'A'.repeat(85_000)
+    const stream = fixture.ctx.llm.stream({
+      provider: OPENCODE_FREE_PROVIDER_ID,
+      model: 'opencode/nemotron-3-super-free',
+      messages: [{ role: 'user', content: [{ type: 'text', text: hugePrompt }] }],
+    })
+    const texts: string[] = []
+    const chunks: StreamChunk[] = []
+    for await (const chunk of stream) {
+      chunks.push(chunk)
+      if (chunk.type === 'text-delta') texts.push(chunk.text)
+    }
+    const output = texts.join('')
+    expect(output, `Received chunks: ${JSON.stringify(chunks)}`).toContain('len:')
+    expect(Number(output.replace('len:', ''))).toBeGreaterThanOrEqual(85_000)
   })
 })

@@ -24,6 +24,7 @@ import {
   authenticatePlanBinary,
   discoverAcpPlanModels,
   PlanCliAdapter,
+  type PlanConnectCallbacks,
   type PlanConnectOutcome,
   type PlanExecutionHooks,
 } from './plan-adapters.ts'
@@ -153,10 +154,7 @@ export interface AiPlanControllerInternals {
   readonly authenticatePlan?: (
     planId: AiPlanId,
     binaryPath: string,
-    callbacks: {
-      readonly onNotice: (notice: AiPlanConnectNotice) => void
-      readonly signal: AbortSignal
-    },
+    callbacks: PlanConnectCallbacks,
   ) => Promise<PlanConnectOutcome>
   /** Override non-ACP streaming command executor for tests. */
   readonly executionHooks?: PlanExecutionHooks
@@ -249,7 +247,7 @@ export class AiPlanController extends TypertRemoteService {
   private readonly authenticatePlanFn: (
     planId: AiPlanId,
     binaryPath: string,
-    callbacks: { readonly onNotice: (notice: AiPlanConnectNotice) => void; readonly signal: AbortSignal },
+    callbacks: PlanConnectCallbacks,
   ) => Promise<PlanConnectOutcome>
   private readonly executionHooks: PlanExecutionHooks | undefined
 
@@ -498,6 +496,7 @@ export class AiPlanController extends TypertRemoteService {
   async recheckPlanRuntime(planId: string): Promise<AiPlanState> {
     const parsed = parseRequest('aiPlan.recheckPlanRuntime', planIdSchema, planId)
     if (parsed === 'opencode') {
+      await this.openCode.refreshModels()
       return this.getState()
     }
     const entry = this.requireCatalogEntry(parsed)
@@ -895,6 +894,28 @@ export class AiPlanController extends TypertRemoteService {
         onNotice: (notice) => {
           record.notices.push({ ...notice })
         },
+        onPrompt: promptReq => new Promise<string>((resolve, reject) => {
+          const promptId = randomUUID()
+          record.status = 'prompting'
+          record.pendingPrompt = {
+            prompt: {
+              promptId,
+              kind: promptReq.kind,
+              message: promptReq.message,
+              ...promptReq.placeholder === undefined ? {} : { placeholder: promptReq.placeholder },
+              ...promptReq.options === undefined ? {} : { options: promptReq.options },
+            },
+            resolve: (answer) => {
+              record.pendingPrompt = undefined
+              record.status = 'authorizing'
+              resolve(answer)
+            },
+            reject: (err) => {
+              record.pendingPrompt = undefined
+              reject(err)
+            },
+          }
+        }),
         signal: record.abortController.signal,
       })
       if (record.status === 'cancelled') return

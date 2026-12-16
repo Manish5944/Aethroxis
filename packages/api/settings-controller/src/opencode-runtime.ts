@@ -26,24 +26,29 @@ import {
 } from '@aethroxis/llm'
 import type {
   AdapterRegistrationHandle,
-  ContentBlock,
   GenerateOptions,
   LlmModelInfo,
   LlmProviderInfo,
   LlmResolvedModelInfo,
-  RequestMessage,
   StreamChunk,
-  ToolSchema,
 } from '@aethroxis/llm'
+import {
+  buildOpenCodePrompt,
+  discoverAcpPlanModels,
+  parseToolCallSegments,
+  streamAcpPrompt,
+} from './plan-adapters.ts'
 import { OPENCODE_FREE_MODEL_FALLBACKS } from './plan-catalog.ts'
 import { sha256Hex } from './runtime-archive.ts'
 import type { AiPlanFreeModel, AiPlanFreeRuntimeState, AiPlanFreeRuntimeStatus } from './types.ts'
 
-/** LLM provider route id registered when `@opencode/cli` free models are enabled. */
+export { buildOpenCodePrompt, parseToolCallSegments }
+
+/** LLM provider route id registered when OpenCode CLI models are enabled. */
 export const OPENCODE_FREE_PROVIDER_ID = 'opencode-free'
 
-/** Human-facing display name for the local OpenCode free-models provider. */
-export const OPENCODE_FREE_PROVIDER_NAME = 'OpenCode (Free)'
+/** Human-facing display name for the local OpenCode provider. */
+export const OPENCODE_FREE_PROVIDER_NAME = 'OpenCode'
 /** Pinned `@opencode/cli` release matching OpenBot's native runtime lock. */
 const OPENCODE_CLI_VERSION = '2.4.5'
 const DEFAULT_CONTEXT_WINDOW = 128_000
@@ -84,6 +89,8 @@ export interface OpenCodeRuntimeInternals {
   ) => Promise<Uint8Array>
   /** Execute a short non-streaming CLI command (e.g. `--version` or `models`). */
   readonly runCommand?: (binaryPath: string, args: readonly string[], signal: AbortSignal) => Promise<string>
+  /** Optional ACP model discovery hook injected in tests. */
+  readonly discoverAcpModels?: (binaryPath: string) => Promise<readonly AiPlanFreeModel[]>
   /** Spawn a streaming JSON turn against the installed CLI binary. */
   readonly streamCommand?: (
     binaryPath: string,
@@ -158,23 +165,52 @@ export function resolveOpenCodeTarget(platform: NodeJS.Platform, arch: string): 
   throw new Error(`OpenCode CLI does not publish a prebuilt binary for ${platform}/${arch}.`)
 }
 
+const RECOMMENDED_FREE_ORDER = new Map<string, number>(
+  OPENCODE_FREE_MODEL_FALLBACKS.map((model, index) => [model.id.toLowerCase(), index]),
+)
+
+function openCodeModelRank(model: AiPlanFreeModel): number {
+  const idLower = model.id.toLowerCase()
+  const rec = RECOMMENDED_FREE_ORDER.get(idLower)
+  if (rec !== undefined) return rec
+  if (idLower.startsWith('opencode/') && (idLower.endsWith('-free') || model.name.toLowerCase().includes('free'))) {
+    return RECOMMENDED_FREE_ORDER.size
+  }
+  if (idLower.startsWith('opencode/') || idLower.startsWith('opencode-go/')) {
+    return RECOMMENDED_FREE_ORDER.size + 1
+  }
+  return RECOMMENDED_FREE_ORDER.size + 2
+}
+
 /**
- * Merge live `opencode models --standalone` output with curated OpenBot free models
- * so OpenCode always exposes free models immediately after install or restart.
- * @param stdout - raw stdout from `opencode models --standalone`.
- * @returns merged deduplicated free models list.
+ * Merge live `opencode models` + ACP discovered models (both free and non-free)
+ * with curated OpenBot recommended free models, sorted with recommended free
+ * models first followed by paid `opencode/*`, `opencode-go/*`, and provider models.
+ * @param primaryModels - models parsed from `opencode models` / ACP `session/new`.
+ * @param extraModels - optional additional discovered model entries.
+ * @returns merged, deduplicated, ranked OpenCode models list.
  */
-export function mergeOpenCodeFreeModels(stdout: string): AiPlanFreeModel[] {
-  const discovered = parseOpenCodeModelsOutput(stdout)
-  const seen = new Set(discovered.map(model => model.id))
-  const merged = [...discovered]
-  for (const fallback of OPENCODE_FREE_MODEL_FALLBACKS) {
-    if (!seen.has(fallback.id)) {
-      seen.add(fallback.id)
-      merged.push(fallback)
+export function mergeOpenCodeModels(
+  primaryModels: readonly AiPlanFreeModel[],
+  extraModels: readonly AiPlanFreeModel[] = [],
+): AiPlanFreeModel[] {
+  const byId = new Map<string, AiPlanFreeModel>()
+  for (const model of [...primaryModels, ...extraModels, ...OPENCODE_FREE_MODEL_FALLBACKS]) {
+    if (!byId.has(model.id)) {
+      byId.set(model.id, model)
     }
   }
-  return merged
+  return [...byId.values()].sort((a, b) => openCodeModelRank(a) - openCodeModelRank(b))
+}
+
+/**
+ * Merge live `opencode models` output with curated OpenBot free models so OpenCode
+ * exposes both free and non-free catalog models immediately after install or restart.
+ * @param stdout - raw stdout from `opencode models` / `opencode models --standalone`.
+ * @returns merged deduplicated models list.
+ */
+export function mergeOpenCodeFreeModels(stdout: string): AiPlanFreeModel[] {
+  return mergeOpenCodeModels(parseOpenCodeModelsOutput(stdout))
 }
 
 /**
@@ -256,17 +292,30 @@ function parsePaxPath(paxText: string): string | undefined {
   return undefined
 }
 
+const OPENCODE_MODEL_ID_LINE = /^[a-z0-9][a-z0-9._-]*\/[A-Za-z0-9._:@/-]+$/u
+
+const PROVIDER_DISPLAY_NAMES: Readonly<Record<string, string>> = {
+  'opencode-go': 'OpenCode Go',
+  anthropic: 'Anthropic',
+  openai: 'OpenAI',
+  google: 'Google',
+  xai: 'xAI',
+  deepseek: 'DeepSeek',
+  mistral: 'Mistral',
+}
+
 /**
- * Parse `opencode models --standalone` stdout into structured free model entries.
- * @param stdout - raw stdout text printed by `opencode models --standalone`.
- * @returns deduplicated list of discovered `opencode/*` free models.
+ * Parse `opencode models` / `opencode models --standalone` stdout into structured model entries.
+ * Preserves both free `opencode/*` models and non-free / connected provider models (`<provider>/<model>`).
+ * @param stdout - raw stdout text printed by `opencode models`.
+ * @returns deduplicated list of discovered `<provider>/<model>` entries.
  */
 export function parseOpenCodeModelsOutput(stdout: string): AiPlanFreeModel[] {
   const seen = new Set<string>()
   const models: AiPlanFreeModel[] = []
   for (const rawLine of stdout.split(/\r?\n/)) {
     const line = rawLine.trim()
-    if (!line.startsWith('opencode/')) continue
+    if (!OPENCODE_MODEL_ID_LINE.test(line)) continue
     if (seen.has(line)) continue
     seen.add(line)
     models.push({ id: line, name: formatOpenCodeModelName(line) })
@@ -275,14 +324,17 @@ export function parseOpenCodeModelsOutput(stdout: string): AiPlanFreeModel[] {
 }
 
 /**
- * Format `opencode/big-pickle` or `opencode/deepseek-v4.1-flash-free` for human pickers.
+ * Format `opencode/big-pickle`, `opencode/glm-4-free`, or `anthropic/claude-sonnet-4-6`
+ * for human pickers.
  * @param modelId - raw model identifier returned by OpenCode CLI.
  * @returns normalized display title.
  */
 export function formatOpenCodeModelName(modelId: string): string {
-  const stripped = modelId.startsWith('opencode/') ? modelId.slice('opencode/'.length) : modelId
-  if (stripped.length === 0) return modelId
-  return stripped
+  const slash = modelId.indexOf('/')
+  const prefix = slash > 0 ? modelId.slice(0, slash) : ''
+  const slug = slash > 0 ? modelId.slice(slash + 1) : modelId
+  if (slug.length === 0) return modelId
+  const formattedSlug = slug
     .split(/[-_]+/)
     .filter(part => part.length > 0)
     .map((part) => {
@@ -294,6 +346,9 @@ export function formatOpenCodeModelName(modelId: string): string {
       return first.toUpperCase() + part.slice(1)
     })
     .join(' ')
+  if (prefix === '' || prefix === 'opencode') return formattedSlug
+  const prefixLabel = PROVIDER_DISPLAY_NAMES[prefix.toLowerCase()] ?? prefix
+  return `${prefixLabel} · ${formattedSlug}`
 }
 
 function resolveDefaultRuntimeDir(ctx: Context): string {
@@ -381,199 +436,6 @@ async function defaultRunCommand(binaryPath: string, args: readonly string[], si
   })
 }
 
-async function* defaultStreamCommand(
-  binaryPath: string,
-  args: readonly string[],
-  env: NodeJS.ProcessEnv,
-  signal?: AbortSignal,
-): AsyncIterable<string> {
-  const child = spawn(binaryPath, [...args], {
-    // OpenCode hangs waiting for EOF on piped stdin; keep stdin closed.
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env,
-    windowsHide: true,
-  })
-  const stderrChunks: string[] = []
-  child.stderr.setEncoding('utf8')
-  child.stderr.on('data', (chunk: string) => { stderrChunks.push(chunk) })
-
-  const lineQueue: string[] = []
-  let lineNotify: (() => void) | undefined
-  const runState: {
-    ended: boolean
-    processError: Error | undefined
-    exitCode: number | null
-  } = {
-    ended: false,
-    processError: undefined,
-    exitCode: null,
-  }
-
-  const wake = (): void => {
-    const notify = lineNotify
-    lineNotify = undefined
-    notify?.()
-  }
-
-  let remainder = ''
-  child.stdout.setEncoding('utf8')
-  child.stdout.on('data', (chunk: string) => {
-    remainder += chunk
-    while (true) {
-      const newline = remainder.indexOf('\n')
-      if (newline === -1) break
-      const line = remainder.slice(0, newline).trim()
-      remainder = remainder.slice(newline + 1)
-      if (line.length > 0) lineQueue.push(line)
-    }
-    if (lineQueue.length > 0) wake()
-  })
-
-  child.on('error', (error: Error) => {
-    runState.processError = error
-    runState.ended = true
-    wake()
-  })
-
-  child.on('close', (code: number | null) => {
-    runState.exitCode = code
-    const tail = remainder.trim()
-    remainder = ''
-    if (tail.length > 0) lineQueue.push(tail)
-    runState.ended = true
-    wake()
-  })
-
-  const onAbort = (): void => {
-    child.kill()
-  }
-  signal?.addEventListener('abort', onAbort, { once: true })
-
-  try {
-    while (true) {
-      if (lineQueue.length > 0) {
-        const line = lineQueue.shift()
-        if (line !== undefined) yield line
-        continue
-      }
-      if (runState.ended) break
-      if (signal?.aborted) break
-      await new Promise<void>((resolve) => { lineNotify = resolve })
-    }
-    if (runState.processError !== undefined) throw runState.processError
-    if (!(signal?.aborted ?? false) && runState.exitCode !== null && runState.exitCode !== 0) {
-      const errText = stderrChunks.join('').trim()
-      throw new LlmError(
-        errText.length > 0 ? errText : `OpenCode exited with status ${String(runState.exitCode)}`,
-        'PROVIDER_ERROR',
-      )
-    }
-  } finally {
-    signal?.removeEventListener('abort', onAbort)
-    if (!runState.ended) child.kill()
-  }
-}
-
-/**
- * Project Aethroxis request messages and optional tools into a deterministic prompt for OpenCode CLI.
- * @param options - assembled model request payload.
- * @returns XML-delimited prompt text forwarded to `opencode run`.
- */
-export function buildOpenCodePrompt(options: GenerateOptions): string {
-  const parts: string[] = []
-  if (options.system !== undefined && options.system.trim().length > 0) {
-    parts.push(`<system_instructions>\n${options.system.trim()}\n</system_instructions>`)
-  }
-  if (options.tools !== undefined && options.tools.length > 0) {
-    parts.push(formatToolInstructions(options.tools))
-  }
-  for (const message of options.messages) {
-    parts.push(formatRequestMessage(message))
-  }
-  return parts.join('\n\n')
-}
-
-function formatToolInstructions(tools: readonly ToolSchema[]): string {
-  const specs = tools.map(tool => JSON.stringify({
-    name: tool.name,
-    description: tool.description,
-    parameters: tool.parameters,
-  })).join('\n')
-  return [
-    '<available_tools>',
-    'To call a tool, respond with one or more <aethroxis_tool_call name="TOOL_NAME">JSON_ARGUMENTS</aethroxis_tool_call> blocks and wait for <tool_result> replies.',
-    specs,
-    '</available_tools>',
-  ].join('\n')
-}
-
-function contentBlocksToText(blocks: readonly ContentBlock[]): string {
-  return blocks.map((block: ContentBlock) => {
-    switch (block.type) {
-      case 'text': return block.text
-      case 'reasoning': return `<thinking>${block.text}</thinking>`
-      case 'tool-call': return `<aethroxis_tool_call name="${block.name}">${block.arguments}</aethroxis_tool_call>`
-      case 'image': return `[image:${block.attachment.mediaType}]`
-      case 'file': return `[file:${block.attachment.name}]`
-      case 'tool-addition': return `[tool-added:${block.toolName}]`
-      case 'tool-removal': return `[tool-removed:${block.toolName}]`
-      default: return `[${(block as { readonly type: string }).type}]`
-    }
-  }).join('\n')
-}
-
-function formatRequestMessage(message: RequestMessage): string {
-  const rendered = contentBlocksToText(message.content)
-  if (message.role === 'system') {
-    return `<system_instructions>\n${rendered.trim()}\n</system_instructions>`
-  }
-  if (message.role === 'developer') {
-    return `<developer_context>\n${rendered}\n</developer_context>`
-  }
-  if (message.role === 'tool') {
-    return `<tool_result id="${message.toolCallId}" is_error="${String(Boolean(message.isError))}">\n${rendered}\n</tool_result>`
-  }
-  const roleTag = message.role === 'assistant' ? 'assistant' : 'user'
-  return `<${roleTag}>\n${rendered}\n</${roleTag}>`
-}
-
-interface ParsedToolTextSegment {
-  readonly kind: 'text' | 'tool-call'
-  readonly text?: string
-  readonly name?: string
-  readonly arguments?: string
-}
-
-/**
- * Extract `<aethroxis_tool_call name="...">...</aethroxis_tool_call>` blocks when tools are offered.
- * @param text - accumulated assistant output text.
- * @returns ordered text and parsed tool-call segments.
- */
-export function parseToolCallSegments(text: string): ParsedToolTextSegment[] {
-  const regex = /<aethroxis_tool_call\s+name="([^"]+)">([\s\S]*?)<\/aethroxis_tool_call>/g
-  const segments: ParsedToolTextSegment[] = []
-  let lastIndex = 0
-  while (true) {
-    const match = regex.exec(text)
-    if (match === null) break
-    if (match.index > lastIndex) {
-      const leading = text.slice(lastIndex, match.index)
-      if (leading.trim().length > 0) segments.push({ kind: 'text', text: leading })
-    }
-    const name = match[1]?.trim() ?? ''
-    const rawArgs = match[2]?.trim() ?? '{}'
-    if (name.length > 0) {
-      segments.push({ kind: 'tool-call', name, arguments: rawArgs.length > 0 ? rawArgs : '{}' })
-    }
-    lastIndex = match.index + match[0].length
-  }
-  if (lastIndex < text.length) {
-    const trailing = text.slice(lastIndex)
-    if (trailing.trim().length > 0) segments.push({ kind: 'text', text: trailing })
-  }
-  return segments
-}
-
 interface OpenCodeJsonEvent {
   readonly type?: string
   readonly part?: {
@@ -597,22 +459,22 @@ interface OpenCodeJsonEvent {
   }
 }
 
-/** Host `LlmAdapter` streaming free models through the downloaded local OpenCode binary. */
+/** Host `LlmAdapter` streaming models through the downloaded local OpenCode binary (`opencode acp`). */
 export class OpenCodeFreeAdapter extends LlmAdapter {
   private readonly getBinaryPath: () => string | undefined
   private readonly getModels: () => readonly AiPlanFreeModel[]
-  private readonly streamCommandFn: NonNullable<OpenCodeRuntimeInternals['streamCommand']>
+  private readonly customStreamCommand: OpenCodeRuntimeInternals['streamCommand']
 
-  /** @param options - accessors for the currently installed OpenCode binary, discovered models, and spawner. */
+  /** @param options - accessors for the currently installed OpenCode binary, discovered models, and optional test spawner. */
   constructor(options: {
     readonly getBinaryPath: () => string | undefined
     readonly getModels: () => readonly AiPlanFreeModel[]
-    readonly streamCommand?: NonNullable<OpenCodeRuntimeInternals['streamCommand']>
+    readonly streamCommand?: OpenCodeRuntimeInternals['streamCommand']
   }) {
     super()
     this.getBinaryPath = options.getBinaryPath
     this.getModels = options.getModels
-    this.streamCommandFn = options.streamCommand ?? defaultStreamCommand
+    this.customStreamCommand = options.streamCommand
   }
 
   /** @inheritdoc */
@@ -657,9 +519,7 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
       'utf8',
     )
 
-    const fullModel = options.model.startsWith('opencode/') ? options.model : `opencode/${options.model}`
-    const prompt = buildOpenCodePrompt(options)
-    const args = ['run', '--standalone', '--format', 'json', '--auto', '--archived', '-m', fullModel, '--', prompt]
+    const fullModel = options.model.includes('/') ? options.model : `opencode/${options.model}`
     const env: NodeJS.ProcessEnv = { ...process.env, OPENCODE_CONFIG: tempConfigPath }
 
     const hasTools = (options.tools?.length ?? 0) > 0
@@ -697,71 +557,111 @@ export class OpenCodeFreeAdapter extends LlmAdapter {
     }
 
     try {
-      for await (const line of this.streamCommandFn(binaryPath, args, env, options.signal)) {
-        if (options.signal?.aborted) break
-        let parsed: OpenCodeJsonEvent
-        try {
-          parsed = JSON.parse(line) as OpenCodeJsonEvent
-        } catch {
-          continue
-        }
-
-        if (parsed.type === 'error') {
-          const message = parsed.error?.data?.message ?? parsed.error?.name ?? 'OpenCode free model request failed'
-          const status = parsed.error?.data?.statusCode
-          const code = status === 429 ? 'RATE_LIMIT' : 'PROVIDER_ERROR'
-          const requestIdHeader = parsed.error?.data?.responseHeaders?.['x-request-id']
-          throw new LlmError(message, code, {
-            ...status === undefined ? {} : { status },
-            ...requestIdHeader === undefined || requestIdHeader.length === 0
-              ? {}
-              : { requestId: ProviderRequestId(requestIdHeader) },
-          })
-        }
-
-        if (parsed.type === 'step_finish') {
-          const tokens = parsed.part?.tokens
-          if (tokens !== undefined) {
-            inputTokens += tokens.input ?? 0
-            outputTokens += (tokens.output ?? 0) + (tokens.reasoning ?? 0)
-            cacheReadTokens += tokens.cache?.read ?? 0
-          }
-          continue
-        }
-
-        const partType = parsed.part?.type ?? parsed.type
-        const partText = parsed.part?.text
-        if (partText === undefined || partText.length === 0) continue
-
-        const partKey = parsed.part?.id ?? `anon-${String(partType)}`
-        const previous = seenByPartId.get(partKey) ?? ''
-        const delta = partText.startsWith(previous) ? partText.slice(previous.length) : partText
-        seenByPartId.set(partKey, partText)
-        if (delta.length === 0) continue
-
-        if (partType === 'reasoning' || partType === 'thinking') {
-          yield* flushText()
-          if (activeReasoningBlockIndex === undefined) {
-            activeReasoningBlockIndex = nextBlockIndex++
-            yield { type: 'block-start', index: activeReasoningBlockIndex, blockType: 'reasoning' }
-          }
-          accumulatedReasoning += delta
-          yield { type: 'reasoning-delta', index: activeReasoningBlockIndex, text: delta }
-          continue
-        }
-
-        if (partType === 'text') {
-          yield* flushReasoning()
-          if (hasTools && (delta.includes('<aethroxis_tool_call') || accumulatedText.includes('<aethroxis_tool_call'))) {
-            accumulatedText += delta
+      if (this.customStreamCommand === undefined) {
+        // Run `opencode acp` over stdin/stdout JSON-RPC so prompts of any length never hit Windows ENAMETOOLONG.
+        const acpOptions: GenerateOptions = { ...options, model: fullModel }
+        for await (const line of streamAcpPrompt('opencode', binaryPath, acpOptions, {
+          OPENCODE_CONFIG: tempConfigPath,
+          OPENCODE_DISABLE_AUTOUPDATE: '1',
+        })) {
+          if (options.signal?.aborted) break
+          let parsed: { kind?: string; text?: string }
+          try {
+            parsed = JSON.parse(line) as { kind?: string; text?: string }
+          } catch {
             continue
           }
-          if (activeTextBlockIndex === undefined) {
-            activeTextBlockIndex = nextBlockIndex++
-            yield { type: 'block-start', index: activeTextBlockIndex, blockType: 'text' }
+          if (parsed.kind === 'reasoning' && typeof parsed.text === 'string' && parsed.text.length > 0) {
+            yield* flushText()
+            if (activeReasoningBlockIndex === undefined) {
+              activeReasoningBlockIndex = nextBlockIndex++
+              yield { type: 'block-start', index: activeReasoningBlockIndex, blockType: 'reasoning' }
+            }
+            accumulatedReasoning += parsed.text
+            yield { type: 'reasoning-delta', index: activeReasoningBlockIndex, text: parsed.text }
+          } else if (parsed.kind === 'text' && typeof parsed.text === 'string' && parsed.text.length > 0) {
+            yield* flushReasoning()
+            if (hasTools && (parsed.text.includes('<aethroxis_tool_call') || accumulatedText.includes('<aethroxis_tool_call'))) {
+              accumulatedText += parsed.text
+              continue
+            }
+            if (activeTextBlockIndex === undefined) {
+              activeTextBlockIndex = nextBlockIndex++
+              yield { type: 'block-start', index: activeTextBlockIndex, blockType: 'text' }
+            }
+            accumulatedText += parsed.text
+            yield { type: 'text-delta', index: activeTextBlockIndex, text: parsed.text }
           }
-          accumulatedText += delta
-          yield { type: 'text-delta', index: activeTextBlockIndex, text: delta }
+        }
+      } else {
+        const prompt = buildOpenCodePrompt(options)
+        const args = ['run', '--standalone', '--format', 'json', '--auto', '--archived', '-m', fullModel, '--', prompt]
+        for await (const line of this.customStreamCommand(binaryPath, args, env, options.signal)) {
+          if (options.signal?.aborted) break
+          let parsed: OpenCodeJsonEvent
+          try {
+            parsed = JSON.parse(line) as OpenCodeJsonEvent
+          } catch {
+            continue
+          }
+
+          if (parsed.type === 'error') {
+            const message = parsed.error?.data?.message ?? parsed.error?.name ?? 'OpenCode model request failed'
+            const status = parsed.error?.data?.statusCode
+            const code = status === 429 ? 'RATE_LIMIT' : 'PROVIDER_ERROR'
+            const requestIdHeader = parsed.error?.data?.responseHeaders?.['x-request-id']
+            throw new LlmError(message, code, {
+              ...status === undefined ? {} : { status },
+              ...requestIdHeader === undefined || requestIdHeader.length === 0
+                ? {}
+                : { requestId: ProviderRequestId(requestIdHeader) },
+            })
+          }
+
+          if (parsed.type === 'step_finish') {
+            const tokens = parsed.part?.tokens
+            if (tokens !== undefined) {
+              inputTokens += tokens.input ?? 0
+              outputTokens += (tokens.output ?? 0) + (tokens.reasoning ?? 0)
+              cacheReadTokens += tokens.cache?.read ?? 0
+            }
+            continue
+          }
+
+          const partType = parsed.part?.type ?? parsed.type
+          const partText = parsed.part?.text
+          if (partText === undefined || partText.length === 0) continue
+
+          const partKey = parsed.part?.id ?? `anon-${String(partType)}`
+          const previous = seenByPartId.get(partKey) ?? ''
+          const delta = partText.startsWith(previous) ? partText.slice(previous.length) : partText
+          seenByPartId.set(partKey, partText)
+          if (delta.length === 0) continue
+
+          if (partType === 'reasoning' || partType === 'thinking') {
+            yield* flushText()
+            if (activeReasoningBlockIndex === undefined) {
+              activeReasoningBlockIndex = nextBlockIndex++
+              yield { type: 'block-start', index: activeReasoningBlockIndex, blockType: 'reasoning' }
+            }
+            accumulatedReasoning += delta
+            yield { type: 'reasoning-delta', index: activeReasoningBlockIndex, text: delta }
+            continue
+          }
+
+          if (partType === 'text') {
+            yield* flushReasoning()
+            if (hasTools && (delta.includes('<aethroxis_tool_call') || accumulatedText.includes('<aethroxis_tool_call'))) {
+              accumulatedText += delta
+              continue
+            }
+            if (activeTextBlockIndex === undefined) {
+              activeTextBlockIndex = nextBlockIndex++
+              yield { type: 'block-start', index: activeTextBlockIndex, blockType: 'text' }
+            }
+            accumulatedText += delta
+            yield { type: 'text-delta', index: activeTextBlockIndex, text: delta }
+          }
         }
       }
 
@@ -824,6 +724,7 @@ export class OpenCodeFreeRuntime {
   private readonly expectedSha256: string | undefined
   private readonly downloadBytesFn: NonNullable<OpenCodeRuntimeInternals['downloadBytes']>
   private readonly runCommandFn: NonNullable<OpenCodeRuntimeInternals['runCommand']>
+  private readonly discoverAcpModelsFn: ((binaryPath: string) => Promise<readonly AiPlanFreeModel[]>) | undefined
   private readonly adapter: OpenCodeFreeAdapter
 
   private status: AiPlanFreeRuntimeStatus = 'not_installed'
@@ -834,6 +735,7 @@ export class OpenCodeFreeRuntime {
   private error: string | undefined
   private models: readonly AiPlanFreeModel[] = []
   private installAbort: AbortController | undefined
+  private readonly lifecycleAbort = new AbortController()
   private registration: AdapterRegistrationHandle | undefined
 
   /**
@@ -850,10 +752,19 @@ export class OpenCodeFreeRuntime {
     this.expectedSha256 = internals.expectedSha256
     this.downloadBytesFn = internals.downloadBytes ?? defaultDownloadBytes
     this.runCommandFn = internals.runCommand ?? defaultRunCommand
+    this.discoverAcpModelsFn = internals.discoverAcpModels
+      ?? (internals.runCommand === undefined
+        ? (binaryPath => discoverAcpPlanModels('opencode', binaryPath, 12_000))
+        : undefined)
     this.adapter = new OpenCodeFreeAdapter({
       getBinaryPath: () => this.status === 'installed' ? this.binaryPath : undefined,
       getModels: () => this.models,
       ...internals.streamCommand === undefined ? {} : { streamCommand: internals.streamCommand },
+    })
+
+    ctx.effect(() => () => {
+      this.lifecycleAbort.abort()
+      this.installAbort?.abort()
     })
 
     this.restoreFromDisk()
@@ -862,6 +773,13 @@ export class OpenCodeFreeRuntime {
         this.registerOnLlm(llmCtx)
       }
     })
+    if (
+      this.status === 'installed'
+      && internals.runCommand === undefined
+      && this.models.every(model => RECOMMENDED_FREE_ORDER.has(model.id.toLowerCase()))
+    ) {
+      void this.refreshModels(this.lifecycleAbort.signal).catch(() => {})
+    }
   }
 
   /**
@@ -934,6 +852,57 @@ export class OpenCodeFreeRuntime {
     this.models = []
     await rm(this.runtimeDir, { recursive: true, force: true })
     return this.getState()
+  }
+
+  /**
+   * Re-query the installed OpenCode binary (`opencode acp` and `opencode models`)
+   * to refresh both free and non-free models, then update persisted state.json and `ctx.llm`.
+   * @param signal - optional abort signal cancelling refresh if host shuts down.
+   * @returns refreshed OpenCode runtime state.
+   */
+  async refreshModels(signal: AbortSignal = this.lifecycleAbort.signal): Promise<AiPlanFreeRuntimeState> {
+    const binaryPath = this.binaryPath
+    if (this.status !== 'installed' || binaryPath === undefined || !existsSync(binaryPath)) {
+      return this.getState()
+    }
+    const discovered = await this.discoverAllModels(binaryPath, signal)
+    if (signal.aborted) {
+      return this.getState()
+    }
+    this.models = discovered
+    if (this.version !== undefined) {
+      const persisted: PersistedOpenCodeState = {
+        version: this.version,
+        binaryPath,
+        models: discovered,
+        installedAt: new Date().toISOString(),
+      }
+      mkdirSync(dirname(this.stateFilePath()), { recursive: true })
+      await writeFile(this.stateFilePath(), `${JSON.stringify(persisted, null, 2)}\n`, 'utf8')
+    }
+    this.registerOnLlm()
+    return this.getState()
+  }
+
+  private async discoverAllModels(binaryPath: string, signal: AbortSignal): Promise<readonly AiPlanFreeModel[]> {
+    const cliOutputs: AiPlanFreeModel[] = []
+    for (const modelArgs of [['models'], ['models', '--standalone']] as const) {
+      try {
+        const out = await this.runCommandFn(binaryPath, [...modelArgs], signal)
+        cliOutputs.push(...parseOpenCodeModelsOutput(out))
+      } catch (err: unknown) {
+        if (isAborted(signal)) throw err
+      }
+    }
+    let acpModels: readonly AiPlanFreeModel[] = []
+    if (this.discoverAcpModelsFn !== undefined) {
+      try {
+        acpModels = await this.discoverAcpModelsFn(binaryPath)
+      } catch {
+        // Offline or headless ACP handshake errors fall back cleanly to CLI + fallback catalog.
+      }
+    }
+    return mergeOpenCodeModels(cliOutputs, acpModels)
   }
 
   private stateFilePath(): string {
@@ -1019,14 +988,7 @@ export class OpenCodeFreeRuntime {
       this.phase = 'verifying'
       this.progressPercent = 92
       await this.runCommandFn(finalBinaryPath, ['--version'], signal)
-      let modelsStdout = ''
-      try {
-        modelsStdout = await this.runCommandFn(finalBinaryPath, ['models', '--standalone'], signal)
-      } catch (modelsError: unknown) {
-        if (isAborted(signal)) throw modelsError
-        // Fall back to the curated free catalog when CLI discovery is offline.
-      }
-      const models = mergeOpenCodeFreeModels(modelsStdout)
+      const models = await this.discoverAllModels(finalBinaryPath, signal)
 
       if (isAborted(signal)) return
       const persisted: PersistedOpenCodeState = {

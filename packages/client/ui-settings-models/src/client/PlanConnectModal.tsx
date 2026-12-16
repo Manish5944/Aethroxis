@@ -4,7 +4,7 @@
  * with copy button), active text/secret/select prompts, and live settlement.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button, IconCopyOutlineRegular, IconGlobeOutlineRegular, Modal } from '@aethroxis/client-ui-primitives'
 import type { AiPlanConnectAttemptView, AiPlanInfo } from '@aethroxis/api-remotes/client'
@@ -61,6 +61,7 @@ export function PlanConnectModal({
   const [answer, setAnswer] = useState('')
   const [copiedCode, setCopiedCode] = useState<string | undefined>()
   const [submitting, setSubmitting] = useState(false)
+  const openedUrlsRef = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     setAnswer('')
@@ -69,7 +70,19 @@ export function PlanConnectModal({
 
   useEffect(() => {
     setCopiedCode(undefined)
+    openedUrlsRef.current.clear()
   }, [attempt?.attemptId])
+
+  useEffect(() => {
+    if (attempt === undefined) return
+    if (attempt.status !== 'authorizing' && attempt.status !== 'prompting') return
+    for (const notice of attempt.notices) {
+      if (notice.url !== undefined && !openedUrlsRef.current.has(notice.url)) {
+        openedUrlsRef.current.add(notice.url)
+        openAuthUrl(notice.url)
+      }
+    }
+  }, [attempt])
 
   const open = attempt !== undefined
   const planName = plan?.name ?? attempt?.planId ?? ''

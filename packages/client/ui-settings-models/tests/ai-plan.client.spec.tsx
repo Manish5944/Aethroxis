@@ -18,6 +18,7 @@ import type {
 } from '@aethroxis/api-remotes/client'
 import { AiPlanSection } from '../src/client/AiPlanSection.tsx'
 import { AiPlanStore } from '../src/client/ai-plan-store.ts'
+import { ProviderLogo } from '../src/client/ProviderLogo.tsx'
 import { en } from '../src/client/locales.ts'
 
 beforeEach(() => {
@@ -422,5 +423,17 @@ describe('AiPlanSection theme tokens', () => {
     const undeclared = [...new Set(named)].filter(name => !tokens.includes(`  ${String(name)}:`))
     expect(undeclared).toEqual([])
     expect(css).not.toMatch(/var\(--dsw-[a-z0-9-]+\s*,\s*(?:#|rgb|rgba|hsl|hsla)/)
+  })
+
+  it('renders OpenBot exact Cursor isometric and Gemini curved sparkle vector paths', () => {
+    const { container } = render(
+      <div>
+        <ProviderLogo variant="cursor" />
+        <ProviderLogo variant="antigravity" />
+      </div>,
+    )
+    const paths = [...container.querySelectorAll('svg path')].map(node => node.getAttribute('d') ?? '')
+    expect(paths.some(d => d.startsWith('M11.503.131'))).toBe(true)
+    expect(paths.some(d => d.startsWith('M11.04 19.32Q12 21.51'))).toBe(true)
   })
 })
