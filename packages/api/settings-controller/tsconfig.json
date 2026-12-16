@@ -15,13 +15,25 @@
       "path": "../../../vendor/schemastery"
     },
     {
+      "path": "../../core/agent-default-model"
+    },
+    {
       "path": "../../preset/agent-preset-registry"
+    },
+    {
+      "path": "../../credentials/authorization"
     },
     {
       "path": "../../credentials/credentials"
     },
     {
+      "path": "../../llm/llm"
+    },
+    {
       "path": "../../core/session"
+    },
+    {
+      "path": "../../util/launch-environment"
     },
     {
       "path": "../../util/native-command"
