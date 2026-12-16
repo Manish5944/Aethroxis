@@ -7,7 +7,7 @@
 
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -310,6 +310,81 @@ async function* spawnLineStream(
  * @param env - process environment snapshot used to locate `$GEMINI_HOME`.
  * @returns CLI argument list and extra environment variables for ACP spawn.
  */
+const GOOGLE_ACCOUNTS_HOST = 'accounts.google.com'
+
+function ensureAntigravityAppData(geminiHome: string): string {
+  const appDataDir = join(geminiHome, 'antigravity-acp')
+  try {
+    mkdirSync(appDataDir, { recursive: true })
+    const marker = join(appDataDir, 'openbot-token-imported')
+    const target = join(appDataDir, 'antigravity-oauth-token')
+    if (!existsSync(marker) && !existsSync(target)) {
+      const tokenPath = join(appDataDir, 'acp_token.json')
+      if (existsSync(tokenPath)) {
+        const parsed: unknown = JSON.parse(readFileSync(tokenPath, 'utf8'))
+        const refreshToken = prop(parsed, 'refresh_token')
+        if (typeof refreshToken === 'string' && refreshToken.length > 0) {
+          const fd = openSync(target, 'wx', 0o600)
+          try {
+            writeFileSync(fd, JSON.stringify({
+              token: {
+                access_token: '',
+                token_type: 'Bearer',
+                refresh_token: refreshToken,
+                expiry: '2000-01-01T00:00:00Z',
+              },
+              auth_method: 'consumer',
+              id_token_email: '',
+            }))
+          } finally {
+            closeSync(fd)
+          }
+          const cacheDir = join(appDataDir, 'cache')
+          mkdirSync(cacheDir, { recursive: true, mode: 0o700 })
+          const authState = join(cacheDir, 'acp-auth-state.json')
+          if (!existsSync(authState)) {
+            writeFileSync(authState, JSON.stringify({ methodId: 'oauth-personal' }), { mode: 0o600 })
+          }
+        }
+      }
+      writeFileSync(marker, '', { mode: 0o600 })
+    }
+  } catch {
+    // Best-effort token migration; ACP sign-in remains authoritative.
+  }
+  return appDataDir
+}
+
+function normalizePlanAuthUrl(rawUrl: string, planId: AiPlanId): string {
+  if (planId !== 'antigravity') return rawUrl
+  try {
+    const parsed = new URL(rawUrl)
+    if (
+      parsed.hostname === GOOGLE_ACCOUNTS_HOST
+      && (parsed.pathname === '/o/oauth2/auth' || parsed.pathname === '/o/oauth2/v2/auth')
+      && !parsed.searchParams.has('prompt')
+    ) {
+      parsed.searchParams.set('prompt', 'select_account')
+      return parsed.toString()
+    }
+  } catch {
+    // Preserve raw URL if parsing fails.
+  }
+  return rawUrl
+}
+
+function resolveGrokAcpAuthMethod(initResult: unknown, env: NodeJS.ProcessEnv): string | undefined {
+  const methods = prop(initResult, 'authMethods')
+  if (!Array.isArray(methods)) return undefined
+  const preferred = env['XAI_API_KEY']?.trim() ? 'xai.api_key' : 'cached_token'
+  const ids = methods
+    .map(item => prop(item, 'id'))
+    .filter((id): id is string => typeof id === 'string' && id.length > 0)
+  if (ids.includes(preferred)) return preferred
+  if (ids.includes('cached_token')) return 'cached_token'
+  return undefined
+}
+
 export function buildPlanAcpSpawn(planId: AiPlanId, env: NodeJS.ProcessEnv = process.env): {
   readonly argv: readonly string[]
   readonly extraEnv: Readonly<Record<string, string>>
@@ -317,6 +392,7 @@ export function buildPlanAcpSpawn(planId: AiPlanId, env: NodeJS.ProcessEnv = pro
   switch (planId) {
     case 'antigravity': {
       const geminiHome = env['GEMINI_HOME']?.trim() || join(homedir(), '.gemini')
+      ensureAntigravityAppData(geminiHome)
       return {
         argv: ['acp', `--gemini-dir=${geminiHome}`, '--app-data-dir=antigravity-acp'],
         extraEnv: { AGY_CLI_DISABLE_AUTO_UPDATE: 'true' },
@@ -434,6 +510,28 @@ function parseAcpModelsFromSessionResult(result: unknown): AiPlanFreeModel[] {
   return models
 }
 
+function createModelDiscoverySettler(
+  child: ReturnType<typeof spawn>,
+  timeoutMs: number,
+  emptyFallback: readonly AiPlanFreeModel[],
+  resolve: (models: readonly AiPlanFreeModel[]) => void,
+): (result: readonly AiPlanFreeModel[]) => void {
+  let settled = false
+  const finish = (result: readonly AiPlanFreeModel[]): void => {
+    if (settled) return
+    settled = true
+    clearTimeout(timer)
+    try {
+      child.kill()
+    } catch {
+      // Ignore already exited child during cleanup.
+    }
+    resolve(result)
+  }
+  const timer = setTimeout(() => { finish(emptyFallback) }, timeoutMs)
+  return finish
+}
+
 /**
  * Discover live models from an ACP-compatible CLI (`initialize` -> `session/new`).
  * @param planId - plan platform identifier.
@@ -455,27 +553,12 @@ export async function discoverAcpPlanModels(
     shell: useShell,
     windowsHide: true,
   })
-
-  const send = (payload: Record<string, unknown>): void => {
-    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', ...payload })}\n`)
-  }
+  child.stdin.on('error', () => undefined)
+  const send = createJsonRpcSender(child.stdin)
 
   return new Promise<readonly AiPlanFreeModel[]>((resolve) => {
     const models: AiPlanFreeModel[] = []
-    let settled = false
-    const done = (result: readonly AiPlanFreeModel[]): void => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      try {
-        child.kill()
-      } catch {
-        // Ignore already exited child during cleanup.
-      }
-      resolve(result)
-    }
-
-    const timer = setTimeout(() => { done(models) }, timeoutMs)
+    const done = createModelDiscoverySettler(child, timeoutMs, models, resolve)
     const rl = createInterface({ input: child.stdout })
     rl.on('line', (line) => {
       let msg: unknown
@@ -487,6 +570,17 @@ export async function discoverAcpPlanModels(
       const id = prop(msg, 'id')
       const result = prop(msg, 'result')
       if (id === 1 && typeof result === 'object' && result !== null) {
+        if (planId === 'grok') {
+          const grokAuth = resolveGrokAcpAuthMethod(result, process.env)
+          if (grokAuth !== undefined) {
+            send({ id: 15, method: 'authenticate', params: { methodId: grokAuth } })
+            return
+          }
+        }
+        send({ id: 2, method: 'session/new', params: { cwd: process.cwd(), mcpServers: [] } })
+        return
+      }
+      if (id === 15) {
         send({ id: 2, method: 'session/new', params: { cwd: process.cwd(), mcpServers: [] } })
         return
       }
@@ -511,6 +605,153 @@ export async function discoverAcpPlanModels(
       },
     })
   })
+}
+
+const CLINE_RECOMMENDED_MODELS_URL = 'https://api.cline.bot/api/v1/ai/cline/recommended-models'
+
+/**
+ * Fetch live recommended & free model entries published by Cline.
+ * @param timeoutMs - request timeout in milliseconds.
+ * @returns normalized Cline model list (empty on network or parse error).
+ */
+export async function fetchClineRecommendedModels(timeoutMs = 3_000): Promise<readonly AiPlanFreeModel[]> {
+  try {
+    const response = await fetch(CLINE_RECOMMENDED_MODELS_URL, {
+      headers: { accept: 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+    if (!response.ok) return []
+    const payload: unknown = await response.json()
+    const models: AiPlanFreeModel[] = []
+    const seen = new Set<string>()
+    const appendGroup = (items: unknown, tier: string): void => {
+      if (!Array.isArray(items)) return
+      for (const item of items) {
+        const id = prop(item, 'id')
+        if (typeof id !== 'string' || id.length === 0 || seen.has(id)) continue
+        seen.add(id)
+        const rawName = prop(item, 'name')
+        const baseName = typeof rawName === 'string' && rawName.trim().length > 0 && rawName.trim() !== id
+          ? rawName.trim()
+          : id.slice(id.indexOf('/') + 1)
+        const displayName = baseName.toLowerCase().endsWith(`(${tier.toLowerCase()})`) ? baseName : `${baseName} (${tier})`
+        models.push({ id, name: displayName })
+      }
+    }
+    appendGroup(prop(payload, 'clinePass'), 'ClinePass')
+    appendGroup(prop(payload, 'free'), 'free')
+    return models
+  } catch {
+    return []
+  }
+}
+
+function parseCodexModelListResult(result: unknown): readonly AiPlanFreeModel[] {
+  const entries = prop(result, 'data') ?? prop(result, 'models')
+  if (!Array.isArray(entries)) return []
+  const models: AiPlanFreeModel[] = []
+  const seen = new Set<string>()
+  for (const entry of entries) {
+    const id = prop(entry, 'id') ?? prop(entry, 'model')
+    if (typeof id !== 'string' || id.length === 0 || seen.has(id)) continue
+    seen.add(id)
+    const name = prop(entry, 'displayName') ?? prop(entry, 'name')
+    models.push({
+      id,
+      name: typeof name === 'string' && name.trim().length > 0 ? name.trim() : id,
+    })
+  }
+  return models
+}
+
+/**
+ * Discover available models from the installed Codex CLI (`app-server` `model/list`).
+ * @param binaryPath - resolved Codex binary path on disk.
+ * @param timeoutMs - discovery timeout in milliseconds.
+ * @returns discovered Codex model list (empty on failure or timeout).
+ */
+export async function discoverCodexPlanModels(
+  binaryPath: string,
+  timeoutMs = 10_000,
+): Promise<readonly AiPlanFreeModel[]> {
+  const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
+  const child = spawn(binaryPath, ['app-server', '--listen', 'stdio://'], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: { ...process.env },
+    shell: useShell,
+    windowsHide: true,
+  })
+  child.stdin.on('error', () => undefined)
+  const send = createJsonRpcSender(child.stdin)
+
+  return new Promise<readonly AiPlanFreeModel[]>((resolve) => {
+    const done = createModelDiscoverySettler(child, timeoutMs, [], resolve)
+    const rl = createInterface({ input: child.stdout })
+    rl.on('line', (line) => {
+      let msg: unknown
+      try {
+        msg = JSON.parse(line)
+      } catch {
+        return
+      }
+      const id = prop(msg, 'id')
+      const result = prop(msg, 'result')
+      if (id === 1 && result !== undefined) {
+        send({ id: 2, method: 'model/list', params: {} })
+        return
+      }
+      if (id === 2) {
+        done(parseCodexModelListResult(result))
+        return
+      }
+      if (prop(msg, 'error') !== undefined) {
+        done([])
+      }
+    })
+    child.on('error', () => { done([]) })
+    child.on('exit', () => { done([]) })
+    send({
+      id: 1,
+      method: 'initialize',
+      params: {
+        clientInfo: { name: 'aethroxis', title: 'Aethroxis', version: '0.2.0' },
+        capabilities: { experimentalApi: true },
+      },
+    })
+  })
+}
+
+/**
+ * Discover live models for any downloadable AI plan binary (`codex`, `cline`, or ACP providers).
+ * @param planId - plan platform identifier.
+ * @param binaryPath - resolved binary path on disk.
+ * @param timeoutMs - discovery timeout in milliseconds.
+ * @returns live model entries discovered from the runtime or remote catalog.
+ */
+export async function discoverPlanModelsFor(
+  planId: AiPlanId,
+  binaryPath: string,
+  timeoutMs = 15_000,
+): Promise<readonly AiPlanFreeModel[]> {
+  if (planId === 'codex') {
+    return discoverCodexPlanModels(binaryPath, timeoutMs)
+  }
+  if (planId === 'cline') {
+    const [recommended, acpModels] = await Promise.all([
+      fetchClineRecommendedModels(Math.min(timeoutMs, 5_000)),
+      discoverAcpPlanModels('cline', binaryPath, timeoutMs),
+    ])
+    const seen = new Set<string>()
+    const merged: AiPlanFreeModel[] = []
+    for (const model of [...acpModels, ...recommended]) {
+      if (!seen.has(model.id)) {
+        seen.add(model.id)
+        merged.push(model)
+      }
+    }
+    return merged
+  }
+  return discoverAcpPlanModels(planId, binaryPath, timeoutMs)
 }
 
 function resolveAcpConfigTargets(result: unknown): {
@@ -716,6 +957,18 @@ export async function* streamAcpPrompt(
     }
 
     if (id === 1 && result !== undefined) {
+      if (planId === 'grok') {
+        const grokAuth = resolveGrokAcpAuthMethod(result, { ...process.env, ...extraEnv, ...extraEnvOverride })
+        if (grokAuth !== undefined) {
+          send({ id: 15, method: 'authenticate', params: { methodId: grokAuth } })
+          return
+        }
+      }
+      send({ id: 2, method: 'session/new', params: { cwd: process.cwd(), mcpServers: [] } })
+      return
+    }
+
+    if (id === 15) {
       send({ id: 2, method: 'session/new', params: { cwd: process.cwd(), mcpServers: [] } })
       return
     }
@@ -988,6 +1241,9 @@ export class PlanCliAdapter extends LlmAdapter {
       )) {
         if (options.signal?.aborted) break
         const piece = parseNonAcpLine(this.entry.id, line)
+        if (piece?.kind === 'error') {
+          throw new LlmError(piece.text, classifyAcpErrorCode(piece.text))
+        }
         if (piece !== undefined) {
           yield* pushDelta(piece.kind, piece.text)
         }
@@ -1062,11 +1318,18 @@ function buildNonAcpCommand(planId: AiPlanId, model: string, prompt: string): {
   }
 }
 
-function parseNonAcpLine(planId: AiPlanId, line: string): { readonly kind: 'text' | 'reasoning'; readonly text: string } | undefined {
+function parseNonAcpLine(
+  planId: AiPlanId,
+  line: string,
+): { readonly kind: 'text' | 'reasoning' | 'error'; readonly text: string } | undefined {
   try {
     const parsed: unknown = JSON.parse(line)
     if (planId === 'codex') {
       const msgType = prop(parsed, 'type')
+      if (msgType === 'turn.failed' || msgType === 'error') {
+        const msgText = prop(parsed, 'message') ?? prop(prop(parsed, 'error'), 'message')
+        if (typeof msgText === 'string' && msgText.length > 0) return { kind: 'error', text: msgText }
+      }
       if (msgType === 'item.completed' || msgType === 'agent_message') {
         const item = prop(parsed, 'item')
         if (prop(item, 'type') === 'agent_message') {
@@ -1074,9 +1337,32 @@ function parseNonAcpLine(planId: AiPlanId, line: string): { readonly kind: 'text
           if (typeof text === 'string') return { kind: 'text', text }
         }
       }
+      if (msgType === 'agent_message_delta' || msgType === 'item.delta') {
+        const delta = prop(parsed, 'delta')
+        const deltaText = typeof delta === 'string' ? delta : prop(delta, 'text')
+        if (typeof deltaText === 'string' && deltaText.length > 0) return { kind: 'text', text: deltaText }
+      }
     }
     if (planId === 'claude') {
-      if (prop(parsed, 'type') === 'assistant') {
+      const msgType = prop(parsed, 'type')
+      if (msgType === 'error') {
+        const err = prop(parsed, 'error')
+        const errMsg = typeof err === 'string' ? err : prop(err, 'message') ?? prop(parsed, 'message')
+        if (typeof errMsg === 'string' && errMsg.length > 0) return { kind: 'error', text: errMsg }
+      }
+      if (msgType === 'result' && prop(parsed, 'is_error') === true) {
+        const errMsg = prop(parsed, 'result') ?? prop(parsed, 'error')
+        if (typeof errMsg === 'string' && errMsg.length > 0) return { kind: 'error', text: errMsg }
+      }
+      if (msgType === 'stream_event') {
+        const event = prop(parsed, 'event')
+        const delta = prop(event, 'delta')
+        const deltaText = prop(delta, 'text')
+        if (typeof deltaText === 'string' && deltaText.length > 0) return { kind: 'text', text: deltaText }
+        const thinkingText = prop(delta, 'thinking')
+        if (typeof thinkingText === 'string' && thinkingText.length > 0) return { kind: 'reasoning', text: thinkingText }
+      }
+      if (msgType === 'assistant') {
         const msg = prop(parsed, 'message')
         const content = prop(msg, 'content')
         if (Array.isArray(content)) {
@@ -1301,11 +1587,172 @@ export async function authenticatePlanBinary(
     }
   }
 
-  if (planId === 'antigravity' || planId === 'cursor' || planId === 'cline' || planId === 'devin' || planId === 'mistral') {
+  if (planId === 'antigravity') {
+    try {
+      return await runAcpSignIn('antigravity', binaryPath, callbacks)
+    } catch (error: unknown) {
+      if (callbacks.signal.aborted) throw error
+      return runAntigravityCodeSignIn(binaryPath, callbacks)
+    }
+  }
+
+  if (planId === 'cursor' || planId === 'cline' || planId === 'mistral') {
+    try {
+      return await runAcpSignIn(planId, binaryPath, callbacks)
+    } catch (error: unknown) {
+      if (callbacks.signal.aborted) throw error
+      if (planId === 'mistral') {
+        return runAcpSignIn(planId, binaryPath, callbacks, 'browser-auth')
+      }
+      return runCliSignIn(planId, binaryPath, callbacks)
+    }
+  }
+
+  if (planId === 'devin') {
     return runAcpSignIn(planId, binaryPath, callbacks)
   }
 
+  if (planId === 'grok') {
+    try {
+      return await runCliSignIn('grok', binaryPath, callbacks, {
+        args: ['--no-auto-update', 'login'],
+        env: { GROK_OAUTH2_REFERRER: 'aethroxis' },
+      })
+    } catch (error: unknown) {
+      if (callbacks.signal.aborted) throw error
+      return runCliSignIn('grok', binaryPath, callbacks)
+    }
+  }
+
   return runCliSignIn(planId, binaryPath, callbacks)
+}
+
+function wireSignInChildLifecycle(options: {
+  readonly planId: AiPlanId
+  readonly binaryPath: string
+  readonly child: ReturnType<typeof spawn>
+  readonly childEnv: NodeJS.ProcessEnv
+  readonly onOutputChunk: (chunk: string) => void
+  readonly callbacks: PlanConnectCallbacks
+  readonly extraCleanup?: () => void
+}): Promise<PlanConnectOutcome> {
+  const { planId, binaryPath, child, childEnv, onOutputChunk, callbacks, extraCleanup } = options
+  const errTail: string[] = []
+  return new Promise<PlanConnectOutcome>((resolve, reject) => {
+    const cleanup = (): void => {
+      extraCleanup?.()
+      callbacks.signal.removeEventListener('abort', onAbort)
+    }
+    const onAbort = (): void => {
+      cleanup()
+      try {
+        child.kill()
+      } catch {
+        // Ignore terminated child.
+      }
+      reject(new Error('Sign-in cancelled.'))
+    }
+    callbacks.signal.addEventListener('abort', onAbort, { once: true })
+
+    child.stdout?.setEncoding('utf8')
+    child.stdout?.on('data', onOutputChunk)
+    child.stderr?.setEncoding('utf8')
+    child.stderr?.on('data', (chunk: string) => {
+      errTail.push(stripAnsi(chunk))
+      onOutputChunk(chunk)
+    })
+
+    child.on('error', (error: Error) => {
+      cleanup()
+      reject(error)
+    })
+
+    child.on('close', (code: number | null) => {
+      cleanup()
+      if (callbacks.signal.aborted) return
+      if (code === 0) {
+        const email = readSavedPlanEmail(planId, childEnv)
+        void discoverPlanModelsFor(planId, binaryPath, 10_000).then((discovered) => {
+          resolve({
+            ...email === undefined ? {} : { email },
+            ...discovered.length > 0 ? { discoveredModels: discovered } : {},
+          })
+        })
+        return
+      }
+      const detail = errTail.join('').trim()
+      reject(new Error(detail.length > 0 ? detail.slice(-400) : `${planId} sign-in failed (exit code ${String(code)}).`))
+    })
+  })
+}
+
+async function runAntigravityCodeSignIn(
+  binaryPath: string,
+  callbacks: PlanConnectCallbacks,
+): Promise<PlanConnectOutcome> {
+  const { argv, extraEnv } = buildPlanAcpSpawn('antigravity')
+  const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
+  const seenUrls = new Set<string>()
+  let prompted = false
+
+  const emitAuthUrl = (rawUrl: string): void => {
+    const url = normalizePlanAuthUrl(rawUrl, 'antigravity')
+    if (seenUrls.has(url)) return
+    seenUrls.add(url)
+    callbacks.onNotice({
+      message: 'Open Google Sign-In, approve access, and paste the verification code below:',
+      url,
+    })
+    callbacks.openExternal?.(url)
+  }
+
+  const childEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    ...extraEnv,
+    WSL_DISTRO_NAME: 'OpenBot',
+    SSH_CONNECTION: '127.0.0.1 0 127.0.0.1 0',
+  }
+  const child = spawn(binaryPath, [...argv, '--login'], {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env: childEnv,
+    shell: useShell,
+    windowsHide: true,
+  })
+  child.stdin.on('error', () => undefined)
+  callbacks.onNotice({ message: 'Starting Google authorization-code sign-in for Gemini…' })
+
+  const inspectText = (chunk: string): void => {
+    const clean = stripAnsi(chunk)
+    const parsed = parseCliAuthNotice(clean)
+    if (parsed.url !== undefined) {
+      emitAuthUrl(parsed.url)
+    }
+    if (
+      !prompted
+      && callbacks.onPrompt !== undefined
+      && /(?:paste|enter).*(?:code|token)|authorization\s+code/iu.test(clean)
+    ) {
+      prompted = true
+      void callbacks.onPrompt({
+        kind: 'text',
+        message: 'Paste the Google authorization code from your browser:',
+        placeholder: 'Authorization code',
+      }).then((answer) => {
+        if (!child.stdin.destroyed && !child.stdin.writableEnded) {
+          child.stdin.write(`${answer.trim()}\n`)
+        }
+      }).catch(() => undefined)
+    }
+  }
+
+  return wireSignInChildLifecycle({
+    planId: 'antigravity',
+    binaryPath,
+    child,
+    childEnv,
+    onOutputChunk: inspectText,
+    callbacks,
+  })
 }
 
 async function runCodexAppServerSignIn(
@@ -1338,6 +1785,7 @@ async function runCodexAppServerSignIn(
     const onAbort = (): void => { finishErr(new Error('Sign-in cancelled.')) }
     callbacks.signal.addEventListener('abort', onAbort, { once: true })
 
+    let resolvedEmail: string | undefined
     const rl = createInterface({ input: child.stdout })
     rl.on('line', (line) => {
       let msg: unknown
@@ -1353,6 +1801,10 @@ async function runCodexAppServerSignIn(
       const err = prop(msg, 'error')
 
       if (err !== undefined && typeof id === 'number') {
+        if (id === 4) {
+          finishOk(resolvedEmail === undefined ? {} : { email: resolvedEmail })
+          return
+        }
         const msgText = prop(err, 'message')
         finishErr(new Error(typeof msgText === 'string' ? msgText : 'ChatGPT sign-in failed.'))
         return
@@ -1389,10 +1841,19 @@ async function runCodexAppServerSignIn(
       if (id === 3) {
         const acct = prop(result, 'account')
         const acctEmail = prop(acct, 'email')
-        const email = typeof acctEmail === 'string' && acctEmail.includes('@')
+        resolvedEmail = typeof acctEmail === 'string' && acctEmail.includes('@')
           ? acctEmail.trim()
           : readCodexSignedInEmail()
-        finishOk(email === undefined ? {} : { email })
+        send({ id: 4, method: 'model/list', params: {} })
+        return
+      }
+
+      if (id === 4) {
+        const discoveredModels = parseCodexModelListResult(result)
+        finishOk({
+          ...resolvedEmail === undefined ? {} : { email: resolvedEmail },
+          ...discoveredModels.length > 0 ? { discoveredModels } : {},
+        })
       }
     })
 
@@ -1416,21 +1877,23 @@ async function runAcpSignIn(
   planId: AiPlanId,
   binaryPath: string,
   callbacks: PlanConnectCallbacks,
+  methodOverride?: string,
 ): Promise<PlanConnectOutcome> {
-  const methodId = planId === 'antigravity'
+  const methodId = methodOverride ?? (planId === 'antigravity'
     ? 'oauth-personal'
     : planId === 'cursor'
       ? 'cursor_login'
       : planId === 'devin'
         ? 'devin-browser'
         : planId === 'mistral'
-          ? 'browser-auth'
-          : 'cline'
+          ? 'browser-auth-delegated'
+          : 'cline')
 
   const { argv, extraEnv } = buildPlanAcpSpawn(planId)
   const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
   const seenUrls = new Set<string>()
-  const emitNoticeUrl = (url: string): void => {
+  const emitNoticeUrl = (rawUrl: string, code?: string): void => {
+    const url = normalizePlanAuthUrl(rawUrl, planId)
     if (seenUrls.has(url)) return
     seenUrls.add(url)
     callbacks.onNotice({
@@ -1438,16 +1901,16 @@ async function runAcpSignIn(
         ? 'Open Google Sign-In to authorize Gemini with your Google AI plan:'
         : 'Open this sign-in link in your browser:',
       url,
+      ...code === undefined ? {} : { code },
     })
     callbacks.openExternal?.(url)
   }
 
-  const browserCapture = createBrowserCapture(emitNoticeUrl)
+  const browserCapture = createBrowserCapture((url) => { emitNoticeUrl(url) })
   const childEnv: NodeJS.ProcessEnv = {
     ...process.env,
     ...extraEnv,
     ...browserCapture.env,
-    ...planId === 'antigravity' ? { WSL_DISTRO_NAME: 'OpenBot' } : {},
   }
 
   const child = spawn(binaryPath, [...argv], {
@@ -1482,14 +1945,8 @@ async function runAcpSignIn(
     child.stderr.setEncoding('utf8')
     child.stderr.on('data', (chunk: string) => {
       const parsed = parseCliAuthNotice(chunk)
-      if (parsed.url !== undefined && !seenUrls.has(parsed.url)) {
-        seenUrls.add(parsed.url)
-        callbacks.onNotice({
-          message: 'Open this sign-in link in your browser:',
-          url: parsed.url,
-          ...parsed.code === undefined ? {} : { code: parsed.code },
-        })
-        callbacks.openExternal?.(parsed.url)
+      if (parsed.url !== undefined) {
+        emitNoticeUrl(parsed.url, parsed.code)
       }
     })
 
@@ -1500,14 +1957,8 @@ async function runAcpSignIn(
         msg = JSON.parse(line)
       } catch {
         const parsed = parseCliAuthNotice(line)
-        if (parsed.url !== undefined && !seenUrls.has(parsed.url)) {
-          seenUrls.add(parsed.url)
-          callbacks.onNotice({
-            message: 'Open this sign-in link in your browser:',
-            url: parsed.url,
-            ...parsed.code === undefined ? {} : { code: parsed.code },
-          })
-          callbacks.openExternal?.(parsed.url)
+        if (parsed.url !== undefined) {
+          emitNoticeUrl(parsed.url, parsed.code)
         }
         return
       }
@@ -1522,13 +1973,32 @@ async function runAcpSignIn(
       }
 
       if (id === 1 && result !== undefined) {
-        send({ id: 2, method: 'authenticate', params: { methodId } })
+        send({
+          id: 2,
+          method: 'authenticate',
+          params: {
+            methodId,
+            ...methodId === 'browser-auth-delegated' ? { _meta: { action: 'start' } } : {},
+          },
+        })
         return
       }
 
-      if (id === 2) {
+      if (id === 2 && methodId === 'browser-auth-delegated') {
+        const meta = prop(result, '_meta')
+        const attempt = prop(meta, methodId)
+        const signInUrl = prop(attempt, 'signInUrl')
+        const attemptId = prop(attempt, 'attemptId')
+        if (typeof signInUrl === 'string' && signInUrl.startsWith('https://') && typeof attemptId === 'string') {
+          emitNoticeUrl(signInUrl)
+          send({ id: 4, method: 'authenticate', params: { methodId, _meta: { action: 'complete', attemptId } } })
+          return
+        }
+      }
+
+      if (id === 2 || id === 4) {
         const email = readSavedPlanEmail(planId, childEnv)
-        void discoverAcpPlanModels(planId, binaryPath, 10_000).then((discovered) => {
+        void discoverPlanModelsFor(planId, binaryPath, 10_000).then((discovered) => {
           finishOk({
             ...email === undefined ? {} : { email },
             ...discovered.length > 0 ? { discoveredModels: discovered } : {},
@@ -1547,7 +2017,11 @@ async function runAcpSignIn(
       method: 'initialize',
       params: {
         protocolVersion: 1,
-        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+        clientCapabilities: {
+          fs: { readTextFile: false, writeTextFile: false },
+          terminal: false,
+          ...methodId === 'browser-auth-delegated' ? { _meta: { [methodId]: true } } : {},
+        },
         clientInfo: { name: 'aethroxis', title: 'Aethroxis', version: '0.2.0' },
       },
     })
@@ -1558,33 +2032,45 @@ async function runCliSignIn(
   planId: AiPlanId,
   binaryPath: string,
   callbacks: PlanConnectCallbacks,
+  specOverride?: {
+    readonly args: readonly string[]
+    readonly env?: Readonly<Record<string, string>>
+    readonly closeInput?: boolean
+  },
 ): Promise<PlanConnectOutcome> {
-  const argsByPlan: Partial<Record<AiPlanId, { readonly args: readonly string[]; readonly env?: Readonly<Record<string, string>> }>> = {
+  const argsByPlan: Partial<Record<AiPlanId, {
+    readonly args: readonly string[]
+    readonly env?: Readonly<Record<string, string>>
+    readonly closeInput?: boolean
+  }>> = {
     codex: { args: ['login', '--device-auth'] },
     claude: { args: ['auth', 'login', '--claudeai'], env: { DISABLE_AUTOUPDATER: '1' } },
     grok: { args: ['--no-auto-update', 'login', '--device-auth'], env: { GROK_OAUTH2_REFERRER: 'aethroxis' } },
-    copilot: { args: ['login', '--device-code'], env: { COPILOT_AUTO_UPDATE: 'false' } },
+    cursor: { args: ['login'], env: { NO_OPEN_BROWSER: '1' } },
+    cline: { args: ['auth', '-p', 'cline'], env: { CLINE_NO_AUTO_UPDATE: '1' } },
+    copilot: { args: ['login', '--device-code'], env: { COPILOT_AUTO_UPDATE: 'false' }, closeInput: true },
     kimi: { args: ['login'], env: { KIMI_CLI_NO_AUTO_UPDATE: '1' } },
     muse: { args: ['login'], env: { MUSE_NO_AUTO_UPDATE: '1' } },
     pi: { args: ['login'] },
   }
-  const spec = argsByPlan[planId] ?? { args: ['login'] }
+  const spec = specOverride ?? argsByPlan[planId] ?? { args: ['login'] }
   const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
   const seenKeys = new Set<string>()
   let promptedForCode = false
 
   const emitUrlNotice = (url: string, code?: string): void => {
-    const key = `${url}|${code ?? ''}`
+    const normalizedUrl = normalizePlanAuthUrl(url, planId)
+    const key = `${normalizedUrl}|${code ?? ''}`
     if (seenKeys.has(key)) return
     seenKeys.add(key)
     callbacks.onNotice({
       message: code !== undefined
         ? 'Open the verification link and enter this one-time code:'
         : 'Open this sign-in link in your browser:',
-      url,
+      url: normalizedUrl,
       ...code === undefined ? {} : { code },
     })
-    callbacks.openExternal?.(url)
+    callbacks.openExternal?.(normalizedUrl)
   }
 
   const browserCapture = createBrowserCapture((url) => { emitUrlNotice(url) })
@@ -1596,9 +2082,11 @@ async function runCliSignIn(
     windowsHide: true,
   })
   child.stdin.on('error', () => undefined)
+  if (spec.closeInput) {
+    child.stdin.end()
+  }
 
   callbacks.onNotice({ message: `Starting ${planId} sign-in…` })
-  const errTail: string[] = []
 
   const inspectChunk = (chunk: string): void => {
     const clean = stripAnsi(chunk)
@@ -1617,7 +2105,11 @@ async function runCliSignIn(
         }
       }
     }
-    if (!promptedForCode && callbacks.onPrompt !== undefined && /\bpaste\b.*\bcode\b|\benter\b.*\bcode\b/iu.test(clean)) {
+    if (
+      !promptedForCode
+      && callbacks.onPrompt !== undefined
+      && /(?:paste|enter).*(?:code|token)|(?:authentication|authorization|verification)\s+code/iu.test(clean)
+    ) {
       promptedForCode = true
       void callbacks.onPrompt({
         kind: 'text',
@@ -1631,45 +2123,13 @@ async function runCliSignIn(
     }
   }
 
-  return new Promise<PlanConnectOutcome>((resolve, reject) => {
-    const cleanup = (): void => {
-      browserCapture.cleanup()
-      callbacks.signal.removeEventListener('abort', onAbort)
-    }
-    const onAbort = (): void => {
-      cleanup()
-      try {
-        child.kill()
-      } catch {
-        // Ignore exited child.
-      }
-      reject(new Error('Sign-in cancelled.'))
-    }
-    callbacks.signal.addEventListener('abort', onAbort, { once: true })
-
-    child.stdout.setEncoding('utf8')
-    child.stdout.on('data', inspectChunk)
-    child.stderr.setEncoding('utf8')
-    child.stderr.on('data', (chunk: string) => {
-      errTail.push(stripAnsi(chunk))
-      inspectChunk(chunk)
-    })
-
-    child.on('error', (error: Error) => {
-      cleanup()
-      reject(error)
-    })
-
-    child.on('close', (code: number | null) => {
-      cleanup()
-      if (callbacks.signal.aborted) return
-      if (code === 0) {
-        const email = readSavedPlanEmail(planId, childEnv)
-        resolve(email === undefined ? {} : { email })
-        return
-      }
-      const detail = errTail.join('').trim()
-      reject(new Error(detail.length > 0 ? detail.slice(-400) : `${planId} sign-in failed (exit code ${String(code)}).`))
-    })
+  return wireSignInChildLifecycle({
+    planId,
+    binaryPath,
+    child,
+    childEnv,
+    onOutputChunk: inspectChunk,
+    callbacks,
+    extraCleanup: () => { browserCapture.cleanup() },
   })
 }

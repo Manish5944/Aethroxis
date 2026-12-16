@@ -66,18 +66,17 @@ export interface PlanCatalogEntry {
  * before network catalog refresh completes.
  */
 export const OPENCODE_FREE_MODEL_FALLBACKS: readonly AiPlanFreeModel[] = [
-  { id: 'opencode/beam-free', name: 'Beam Free' },
-  { id: 'opencode/big-pickle', name: 'Big Pickle' },
-  { id: 'opencode/glm-5.3-flash-free', name: 'GLM 5.3 Flash Free' },
-  { id: 'opencode/deepseek-v4.1-flash-free', name: 'DeepSeek V4.1 Flash Free' },
-  { id: 'opencode/flint-40b-free', name: 'Flint 40B Free' },
-  { id: 'opencode/iceman-free', name: 'Iceman Free' },
-  { id: 'opencode/inkling-2-small-free', name: 'Inkling 2 Small Free' },
-  { id: 'opencode/longcat-2.5-free', name: 'LongCat 2.5 Free' },
-  { id: 'opencode/mimo-v2.6-flash-free', name: 'MiMo V2.6 Flash Free' },
-  { id: 'opencode/minimax-m3.1-flash-free', name: 'MiniMax M3.1 Flash Free' },
   { id: 'opencode/nemotron-3.5-lightning-free', name: 'Nemotron 3.5 Lightning Free' },
+  { id: 'opencode/deepseek-v4.1-flash-free', name: 'DeepSeek V4.1 Flash Free' },
+  { id: 'opencode/big-pickle', name: 'Big Pickle' },
+  { id: 'opencode/flint-v1.1-free', name: 'Flint v1.1 Free' },
+  { id: 'opencode/hy4-flash-free', name: 'HY4 Flash Free' },
+  { id: 'opencode/iceman-free', name: 'Iceman Free' },
+  { id: 'opencode/mimo-v2.6-flash-free', name: 'MiMo v2.6 Flash Free' },
+  { id: 'opencode/muse-ember-1.1-free', name: 'Muse Ember 1.1 Free' },
   { id: 'opencode/nemotron-3.5-super-vl-free', name: 'Nemotron 3.5 Super VL Free' },
+  { id: 'opencode/subq-savant-1.4-free', name: 'SubQ Savant 1.4 Free' },
+  { id: 'opencode/tidepool-alpha-free', name: 'Tidepool Alpha Free' },
 ] as const
 
 /**
@@ -95,10 +94,14 @@ export const PLAN_CATALOG: readonly PlanCatalogEntry[] = [
     llmProviderId: 'chatgpt-plan',
     cliCommand: 'codex',
     defaultModels: [
+      { id: 'gpt-6.3-astra', name: 'GPT-6.3 Astra' },
+      { id: 'gpt-6-luna', name: 'GPT-6 Luna' },
+      { id: 'gpt-5.6-sol', name: 'GPT-5.6 Sol' },
+      { id: 'gpt-5.6-terra', name: 'GPT-5.6 Terra' },
+      { id: 'gpt-5.6-luna', name: 'GPT-5.6 Luna' },
       { id: 'gpt-5.4', name: 'GPT-5.4' },
       { id: 'gpt-5.4-mini', name: 'GPT-5.4 Mini' },
       { id: 'gpt-5.3-codex', name: 'GPT-5.3 Codex' },
-      { id: 'gpt-5.3-codex-spark', name: 'GPT-5.3 Codex Spark' },
     ],
   },
   {
@@ -110,8 +113,13 @@ export const PLAN_CATALOG: readonly PlanCatalogEntry[] = [
     llmProviderId: 'claude-plan',
     cliCommand: 'claude',
     defaultModels: [
-      { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6' },
+      { id: 'claude-opus-5-5', name: 'Claude Opus 5.5' },
+      { id: 'claude-sonnet-5', name: 'Claude Sonnet 5' },
+      { id: 'claude-haiku-5-5', name: 'Claude Haiku 5.5' },
+      { id: 'claude-fable-5', name: 'Claude Fable 5' },
+      { id: 'claude-opus-5', name: 'Claude Opus 5' },
       { id: 'claude-opus-4-6', name: 'Claude Opus 4.6' },
+      { id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6' },
       { id: 'claude-haiku-4-5', name: 'Claude Haiku 4.5' },
     ],
   },
@@ -124,6 +132,7 @@ export const PLAN_CATALOG: readonly PlanCatalogEntry[] = [
     llmProviderId: 'gemini-plan',
     cliCommand: 'antigravity',
     defaultModels: [
+      { id: 'gemini-4-neon', name: 'Gemini 4 Neon' },
       { id: 'gemini-3.1-pro-high', name: 'Gemini 3.1 Pro' },
       { id: 'gemini-3-flash', name: 'Gemini 3 Flash' },
       { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro' },
@@ -140,6 +149,8 @@ export const PLAN_CATALOG: readonly PlanCatalogEntry[] = [
     cliCommand: 'grok',
     defaultModels: [
       { id: 'grok-4.7', name: 'Grok 4.7' },
+      { id: 'grok-4', name: 'Grok 4' },
+      { id: 'grok-code-fast-1', name: 'Grok Code Fast 1' },
       { id: 'grok-3', name: 'Grok 3' },
     ],
   },
@@ -165,7 +176,16 @@ export const PLAN_CATALOG: readonly PlanCatalogEntry[] = [
     llmProviderId: 'cline-plan',
     cliCommand: 'cline',
     defaultModels: [
-      { id: 'cline/default', name: 'Cline Default' },
+      { id: 'cline-pass/deepseek-v4-pro', name: 'DeepSeek V4 Pro (ClinePass)' },
+      { id: 'cline-pass/deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash (ClinePass)' },
+      { id: 'cline-pass/glm-5.3', name: 'GLM 5.3 (ClinePass)' },
+      { id: 'cline-pass/kimi-k3.1-pro', name: 'Kimi K3.1 Pro (ClinePass)' },
+      { id: 'cline-pass/qwen3.8-max', name: 'Qwen 3.8 Max (ClinePass)' },
+      { id: 'cline-free/minimax-m3.1-flash', name: 'Minimax M3.1 Flash (free)' },
+      { id: 'cline-free/nemotron-3.5-super-vl', name: 'Nemotron 3.5 Super VL (free)' },
+      { id: 'cline-free/mimo-v2.6-flash', name: 'Mimo V2.6 Flash (free)' },
+      { id: 'cline-free/muse-spark-1.3-contributor', name: 'Muse Spark 1.3 Contributor (free)' },
+      { id: 'cline-free/solar-mini4', name: 'Solar Mini 4 (free)' },
     ],
   },
   {
@@ -642,12 +662,13 @@ export function resolvePlanDownloadSpec(planId: AiPlanId, target: PlanTargetPlat
     case 'pi': {
       const version = '1.1.0'
       const ext = target === 'win32-x64' ? 'zip' : 'tar.gz'
+      const assetTarget = npmBinaryTargetSuffix(target)
       const artifact = PINNED_ARTIFACTS.pi[target]
       return {
         planId,
         target,
         version,
-        url: `https://github.com/earendil-works/pi/releases/download/v${version}/pi-${target}.${ext}`,
+        url: `https://github.com/earendil-works/pi/releases/download/v${version}/pi-${assetTarget}.${ext}`,
         format: target === 'win32-x64' ? 'zip' : 'tgz',
         stripLeading: target === 'win32-x64' ? undefined : 'pi',
         extractInto: 'bin',

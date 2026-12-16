@@ -1,5 +1,5 @@
 /** Host tests for `AiPlanController` and the `@opencode/cli` free-models runtime. */
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { crc32, gzipSync } from 'node:zlib'
@@ -16,10 +16,12 @@ import {
 } from '../src/opencode-runtime.ts'
 import { sha256Hex } from '../src/runtime-archive.ts'
 import {
+  OPENCODE_FREE_MODEL_FALLBACKS,
   PLAN_CATALOG,
   resolvePlanDownloadSpec,
   type PlanTargetPlatform,
 } from '../src/plan-catalog.ts'
+import { buildPlanAcpSpawn, readAntigravitySignedInEmail } from '../src/plan-adapters.ts'
 import { configurationFixture } from '../../../settings/settings/tests/configuration-fixture.ts'
 
 const tempDirs: string[] = []
@@ -222,14 +224,14 @@ describe('AiPlanController', () => {
     const state = controller.getState()
     expect(state.freeModels.version).toBe('2.4.5')
     expect(state.freeModels.models.some(m => m.id === 'opencode/big-pickle')).toBe(true)
-    expect(state.freeModels.models.some(m => m.id === 'opencode/beam-free')).toBe(true)
-    expect(state.freeModels.models.length).toBeGreaterThanOrEqual(12)
+    expect(state.freeModels.models.some(m => m.id === 'opencode/mimo-v2.6-flash-free')).toBe(true)
+    expect(state.freeModels.models.some(m => m.id === 'opencode/glm-5.3-flash-free')).toBe(false)
 
-    // Adapter is live on ctx.llm and lists merged free models
+    // Adapter is live on ctx.llm and lists live discovered free models without dead fallback clutter
     const providers = fixture.ctx.llm.listProviders()
     expect(providers.some(p => p.id === OPENCODE_FREE_PROVIDER_ID)).toBe(true)
     const models = await fixture.ctx.llm.listModels(OPENCODE_FREE_PROVIDER_ID)
-    expect(models.length).toBeGreaterThanOrEqual(12)
+    expect(models.length).toBe(2)
 
     // Streaming parses reasoning + tool calls cleanly
     const chunks: StreamChunk[] = []
@@ -263,7 +265,7 @@ describe('AiPlanController', () => {
     await ctx2.fiber.dispose()
 
     await controller.recheckPlanRuntime('opencode')
-    expect(controller.getState().freeModels.models.length).toBeGreaterThanOrEqual(12)
+    expect(controller.getState().freeModels.models.length).toBe(2)
 
     // Uninstalling tears down the adapter and cleans state
     const afterUninstall = await controller.uninstallFreeModels()
@@ -325,7 +327,7 @@ describe('AiPlanController', () => {
     expect(modelIds).toContain('opencode/claude-sonnet-4-6')
     expect(modelIds).toContain('opencode/gpt-5.4')
     expect(modelIds).toContain('opencode-go/glm-5')
-    expect(modelIds).toContain('opencode/beam-free')
+    expect(modelIds).not.toContain('opencode/beam-free')
 
     controller.downloadPlanRuntime('codex')
     await vi.waitFor(() => {
@@ -517,5 +519,39 @@ describe('AiPlanController', () => {
     expect(output, `Received chunks: ${JSON.stringify(chunks)}`).toContain('opencode/nemotron-3-super-free:')
     const deliveredLen = Number(output.split(':').at(-1))
     expect(deliveredLen).toBeGreaterThanOrEqual(85_000)
+  })
+
+  it('uses active fallback models only when discovery is empty, fixes Pi win32 zip URL, imports Antigravity token, and updates catalog defaults', () => {
+    expect(OPENCODE_FREE_MODEL_FALLBACKS.some(m => m.id === 'opencode/glm-5.3-flash-free')).toBe(false)
+    expect(OPENCODE_FREE_MODEL_FALLBACKS.some(m => m.id === 'opencode/nemotron-3.5-lightning-free')).toBe(true)
+
+    const piWin = resolvePlanDownloadSpec('pi', 'win32-x64')
+    expect(piWin.url).toContain('/pi-windows-x64.zip')
+
+    const clineSpawn = buildPlanAcpSpawn('cline')
+    expect(clineSpawn.argv).toEqual(['--acp'])
+    expect(clineSpawn.extraEnv['CLINE_SESSION_BACKEND_MODE']).toBe('local')
+
+    const geminiHome = makeTempDir('ai-plan-agy-token-')
+    const appDataDir = join(geminiHome, 'antigravity-acp')
+    mkdirSync(appDataDir, { recursive: true })
+    writeFileSync(join(appDataDir, 'acp_token.json'), JSON.stringify({ refresh_token: 'rt_123' }), 'utf8')
+    const agySpawn = buildPlanAcpSpawn('antigravity', { GEMINI_HOME: geminiHome })
+    expect(agySpawn.argv).toContain(`--gemini-dir=${geminiHome}`)
+    expect(existsSync(join(appDataDir, 'antigravity-oauth-token'))).toBe(true)
+    const importedToken = JSON.parse(readFileSync(join(appDataDir, 'antigravity-oauth-token'), 'utf8')) as {
+      token?: { refresh_token?: string }
+    }
+    expect(importedToken.token?.refresh_token).toBe('rt_123')
+    expect(readAntigravitySignedInEmail({ GEMINI_HOME: geminiHome })).toBeUndefined()
+
+    const codexEntry = PLAN_CATALOG.find(entry => entry.id === 'codex')!
+    const claudeEntry = PLAN_CATALOG.find(entry => entry.id === 'claude')!
+    const geminiEntry = PLAN_CATALOG.find(entry => entry.id === 'antigravity')!
+    const grokEntry = PLAN_CATALOG.find(entry => entry.id === 'grok')!
+    expect(codexEntry.defaultModels.some(m => m.id === 'gpt-6.3-astra')).toBe(true)
+    expect(claudeEntry.defaultModels.some(m => m.id === 'claude-opus-5-5')).toBe(true)
+    expect(geminiEntry.defaultModels.some(m => m.id === 'gemini-4-neon')).toBe(true)
+    expect(grokEntry.defaultModels.some(m => m.id === 'grok-4.7')).toBe(true)
   })
 })

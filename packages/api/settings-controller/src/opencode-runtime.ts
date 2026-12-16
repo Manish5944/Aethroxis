@@ -196,7 +196,9 @@ export function mergeOpenCodeModels(
   extraModels: readonly AiPlanFreeModel[] = [],
 ): AiPlanFreeModel[] {
   const byId = new Map<string, AiPlanFreeModel>()
-  for (const model of [...primaryModels, ...extraModels, ...OPENCODE_FREE_MODEL_FALLBACKS]) {
+  const combined = [...primaryModels, ...extraModels]
+  const source = combined.length > 0 ? combined : OPENCODE_FREE_MODEL_FALLBACKS
+  for (const model of source) {
     if (!byId.has(model.id)) {
       byId.set(model.id, model)
     }
@@ -779,11 +781,7 @@ export class OpenCodeFreeRuntime {
         this.registerOnLlm(llmCtx)
       }
     })
-    if (
-      this.status === 'installed'
-      && internals.runCommand === undefined
-      && this.models.every(model => RECOMMENDED_FREE_ORDER.has(model.id.toLowerCase()))
-    ) {
+    if (this.status === 'installed' && internals.runCommand === undefined) {
       void this.refreshModels(this.lifecycleAbort.signal).catch(() => {})
     }
   }

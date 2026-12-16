@@ -22,7 +22,7 @@ import { z } from 'zod'
 import { OpenCodeFreeRuntime, type OpenCodeRuntimeInternals } from './opencode-runtime.ts'
 import {
   authenticatePlanBinary,
-  discoverAcpPlanModels,
+  discoverPlanModelsFor,
   PlanCliAdapter,
   type PlanConnectCallbacks,
   type PlanConnectOutcome,
@@ -215,15 +215,7 @@ function mergePlanModels(
   discovered: readonly AiPlanFreeModel[],
   defaults: readonly AiPlanFreeModel[],
 ): readonly AiPlanFreeModel[] {
-  const merged = [...discovered]
-  const seen = new Set(discovered.map(model => model.id))
-  for (const fallback of defaults) {
-    if (!seen.has(fallback.id)) {
-      seen.add(fallback.id)
-      merged.push(fallback)
-    }
-  }
-  return merged
+  return discovered.length > 0 ? [...discovered] : [...defaults]
 }
 
 /**
@@ -270,7 +262,7 @@ export class AiPlanController extends TypertRemoteService {
     this.downloadBytesFn = internals.downloadPlanBytes ?? defaultDownloadBytes
     this.expectedPlanSha256Fn = internals.expectedPlanSha256
     this.discoverPlanModelsFn = internals.discoverPlanModels
-      ?? ((planId, binaryPath) => discoverAcpPlanModels(planId, binaryPath))
+      ?? ((planId, binaryPath) => discoverPlanModelsFor(planId, binaryPath))
     this.authenticatePlanFn = internals.authenticatePlan
       ?? ((planId, binaryPath, callbacks) => authenticatePlanBinary(planId, binaryPath, callbacks))
     this.executionHooks = internals.executionHooks
@@ -745,7 +737,7 @@ export class AiPlanController extends TypertRemoteService {
             return typeof Reflect.get(item, 'id') === 'string' && typeof Reflect.get(item, 'name') === 'string'
           })
           : []
-        slot.models = mergePlanModels(restoredModels, entry.defaultModels)
+        slot.models = slot.connected ? mergePlanModels(restoredModels, entry.defaultModels) : entry.defaultModels
         continue
       }
       if (!this.disableSystemDetection) {
