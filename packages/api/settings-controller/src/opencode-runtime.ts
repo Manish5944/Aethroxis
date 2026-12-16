@@ -39,7 +39,7 @@ import {
   parseToolCallSegments,
   streamAcpPrompt,
 } from './plan-adapters.ts'
-import { OPENCODE_FREE_MODEL_FALLBACKS } from './plan-catalog.ts'
+import { cliSpawnTarget, OPENCODE_FREE_MODEL_FALLBACKS } from './plan-catalog.ts'
 import { sha256Hex } from './runtime-archive.ts'
 import type { AiPlanFreeModel, AiPlanFreeRuntimeState, AiPlanFreeRuntimeStatus } from './types.ts'
 
@@ -400,9 +400,12 @@ async function defaultDownloadBytes(
 
 async function defaultRunCommand(binaryPath: string, args: readonly string[], signal: AbortSignal): Promise<string> {
   return new Promise<string>((resolve, reject) => {
-    const child = spawn(binaryPath, [...args], {
+    const target = cliSpawnTarget(binaryPath, args)
+    const child = spawn(target.command, target.args, {
       stdio: ['ignore', 'pipe', 'pipe'],
+      shell: false,
       windowsHide: true,
+      windowsVerbatimArguments: target.windowsVerbatimArguments,
     })
     const stdout: Buffer[] = []
     const stderr: Buffer[] = []

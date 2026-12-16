@@ -28,6 +28,7 @@ import type {
   ToolSchema,
 } from '@aethroxis/llm'
 import type { PlanCatalogEntry } from './plan-catalog.ts'
+import { cliSpawnTarget } from './plan-catalog.ts'
 import type {
   AiPlanConnectNotice,
   AiPlanConnectPrompt,
@@ -89,6 +90,26 @@ export interface ParsedCliAuthEvent {
  */
 export function parseCliAuthNotice(text: string): ParsedCliAuthEvent {
   const clean = stripAnsi(text)
+  for (const rawLine of clean.split(/\r?\n/u)) {
+    const trimmed = rawLine.trim()
+    if (!trimmed.startsWith('{')) continue
+    try {
+      const parsed: unknown = JSON.parse(trimmed)
+      if (prop(parsed, 'type') === 'verification_url') {
+        const data = prop(parsed, 'data')
+        const urlVal = prop(data, 'verification_url')
+        const codeVal = prop(data, 'user_code')
+        if (typeof urlVal === 'string' && urlVal.startsWith('https://')) {
+          return {
+            url: urlVal,
+            ...typeof codeVal === 'string' && codeVal.length > 0 ? { code: codeVal } : {},
+          }
+        }
+      }
+    } catch {
+      // Fall back to regex URL/code extraction for mixed plain lines.
+    }
+  }
   const urlMatch = /https:\/\/[^\s<>"'`)\]}\\]+/u.exec(clean)
   const url = urlMatch?.[0].replace(/[.,;:]+$/u, '')
   const codeMatch =
@@ -219,12 +240,13 @@ async function* spawnLineStream(
   stdinText?: string,
   signal?: AbortSignal,
 ): AsyncIterable<string> {
-  const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
-  const child = spawn(binaryPath, [...args], {
+  const target = cliSpawnTarget(binaryPath, args)
+  const child = spawn(target.command, target.args, {
     stdio: [stdinText === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'],
     env,
-    shell: useShell,
+    shell: false,
     windowsHide: true,
+    windowsVerbatimArguments: target.windowsVerbatimArguments,
   })
   if (stdinText !== undefined && child.stdin !== null) {
     child.stdin.write(stdinText)
@@ -539,6 +561,21 @@ function createModelDiscoverySettler(
  * @param timeoutMs - discovery timeout in milliseconds.
  * @returns discovered models list (empty on handshake failure or timeout).
  */
+function spawnPipedPlanProcess(
+  binaryPath: string,
+  argv: readonly string[],
+  env: NodeJS.ProcessEnv,
+) {
+  const target = cliSpawnTarget(binaryPath, argv)
+  return spawn(target.command, target.args, {
+    stdio: ['pipe', 'pipe', 'pipe'],
+    env,
+    shell: false,
+    windowsHide: true,
+    windowsVerbatimArguments: target.windowsVerbatimArguments,
+  })
+}
+
 export async function discoverAcpPlanModels(
   planId: AiPlanId,
   binaryPath: string,
@@ -546,13 +583,7 @@ export async function discoverAcpPlanModels(
 ): Promise<readonly AiPlanFreeModel[]> {
   if (!usesAcpProtocol(planId)) return []
   const { argv, extraEnv } = buildPlanAcpSpawn(planId)
-  const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
-  const child = spawn(binaryPath, [...argv], {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env, ...extraEnv },
-    shell: useShell,
-    windowsHide: true,
-  })
+  const child = spawnPipedPlanProcess(binaryPath, argv, { ...process.env, ...extraEnv })
   child.stdin.on('error', () => undefined)
   const send = createJsonRpcSender(child.stdin)
 
@@ -672,17 +703,15 @@ function parseCodexModelListResult(result: unknown): readonly AiPlanFreeModel[] 
  */
 export async function discoverCodexPlanModels(
   binaryPath: string,
-  timeoutMs = 10_000,
+  timeoutMs = 15_000,
 ): Promise<readonly AiPlanFreeModel[]> {
-  const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
-  const child = spawn(binaryPath, ['app-server', '--listen', 'stdio://'], {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env },
-    shell: useShell,
-    windowsHide: true,
-  })
+  const child = spawnPipedPlanProcess(binaryPath, ['app-server', '--listen', 'stdio://'], { ...process.env })
   child.stdin.on('error', () => undefined)
-  const send = createJsonRpcSender(child.stdin)
+  const send = (payload: Record<string, unknown>): void => {
+    if (!child.stdin.destroyed && !child.stdin.writableEnded) {
+      child.stdin.write(`${JSON.stringify(payload)}\n`)
+    }
+  }
 
   return new Promise<readonly AiPlanFreeModel[]>((resolve) => {
     const done = createModelDiscoverySettler(child, timeoutMs, [], resolve)
@@ -697,6 +726,7 @@ export async function discoverCodexPlanModels(
       const id = prop(msg, 'id')
       const result = prop(msg, 'result')
       if (id === 1 && result !== undefined) {
+        send({ method: 'initialized', params: {} })
         send({ id: 2, method: 'model/list', params: {} })
         return
       }
@@ -721,8 +751,129 @@ export async function discoverCodexPlanModels(
   })
 }
 
+function buildMuseEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const entries = Object.entries(env).filter(([key]) => key.toUpperCase() !== 'META_API_KEY')
+  return { ...Object.fromEntries(entries), MUSE_NO_AUTO_UPDATE: '1' }
+}
+
 /**
- * Discover live models for any downloadable AI plan binary (`codex`, `cline`, or ACP providers).
+ * Discover available Meta/Muse models via Muse's MSP (`muse serve --disable-shell --disable-write`).
+ * @param binaryPath - resolved Muse executable path.
+ * @param timeoutMs - discovery timeout in milliseconds.
+ * @returns discovered Muse models list (empty on failure or timeout).
+ */
+export async function discoverMusePlanModels(
+  binaryPath: string,
+  timeoutMs = 15_000,
+): Promise<readonly AiPlanFreeModel[]> {
+  const child = spawnPipedPlanProcess(binaryPath, ['serve', '--disable-shell', '--disable-write'], buildMuseEnv(process.env))
+  child.stdin.on('error', () => undefined)
+  const send = createJsonRpcSender(child.stdin)
+
+  return new Promise<readonly AiPlanFreeModel[]>((resolve) => {
+    const done = createModelDiscoverySettler(child, timeoutMs, [], resolve)
+    const rl = createInterface({ input: child.stdout })
+    rl.on('line', (line) => {
+      let msg: unknown
+      try {
+        msg = JSON.parse(line)
+      } catch {
+        return
+      }
+      const id = prop(msg, 'id')
+      const result = prop(msg, 'result')
+      if (id === 1 && result !== undefined) {
+        send({ id: 2, method: 'model/list', params: {} })
+        return
+      }
+      if (id === 2 && typeof result === 'object' && result !== null) {
+        const rawModels = prop(result, 'models')
+        const parsed: AiPlanFreeModel[] = []
+        if (Array.isArray(rawModels)) {
+          for (const entry of rawModels) {
+            const modelId = prop(entry, 'modelId')
+            if (typeof modelId !== 'string' || modelId.length === 0) continue
+            const displayLabel = prop(entry, 'displayLabel')
+            parsed.push({
+              id: modelId,
+              name: typeof displayLabel === 'string' && displayLabel.trim().length > 0 ? displayLabel.trim() : modelId,
+            })
+          }
+        }
+        done(parsed)
+        return
+      }
+      if (prop(msg, 'error') !== undefined) {
+        done([])
+      }
+    })
+    child.on('error', () => { done([]) })
+    child.on('exit', () => { done([]) })
+    send({
+      id: 1,
+      method: 'initialize',
+      params: { clientInfo: { name: 'aethroxis', version: '1' }, capabilities: { experimentalApi: true } },
+    })
+  })
+}
+
+/**
+ * Discover configured provider models from Pi CLI (`pi --mode rpc --no-session --no-tools`).
+ * @param binaryPath - resolved Pi binary path.
+ * @param timeoutMs - discovery timeout in milliseconds.
+ * @returns discovered Pi models (`provider/id`) list, or empty on failure.
+ */
+export async function discoverPiPlanModels(
+  binaryPath: string,
+  timeoutMs = 15_000,
+): Promise<readonly AiPlanFreeModel[]> {
+  const child = spawnPipedPlanProcess(binaryPath, ['--mode', 'rpc', '--no-session', '--no-tools'], { ...process.env })
+  child.stdin.on('error', () => undefined)
+
+  return new Promise<readonly AiPlanFreeModel[]>((resolve) => {
+    const done = createModelDiscoverySettler(child, timeoutMs, [], resolve)
+    const rl = createInterface({ input: child.stdout })
+    rl.on('line', (line) => {
+      let msg: unknown
+      try {
+        msg = JSON.parse(line)
+      } catch {
+        return
+      }
+      if (prop(msg, 'type') !== 'response' || prop(msg, 'command') !== 'get_available_models') return
+      const data = prop(msg, 'data')
+      const modelsRaw = prop(data, 'models') ?? prop(msg, 'models')
+      if (!Array.isArray(modelsRaw)) {
+        done([])
+        return
+      }
+      const models: AiPlanFreeModel[] = []
+      const seen = new Set<string>()
+      for (const item of modelsRaw) {
+        const provider = prop(item, 'provider')
+        const id = prop(item, 'id')
+        if (typeof provider !== 'string' || typeof id !== 'string' || id.length === 0) continue
+        const fullId = `${provider}/${id}`
+        if (seen.has(fullId)) continue
+        seen.add(fullId)
+        const name = prop(item, 'name')
+        models.push({
+          id: fullId,
+          name: typeof name === 'string' && name.trim().length > 0 ? name.trim() : fullId,
+        })
+      }
+      done(models)
+    })
+    child.on('error', () => { done([]) })
+    child.on('exit', () => { done([]) })
+    if (!child.stdin.destroyed && !child.stdin.writableEnded) {
+      child.stdin.write(`${JSON.stringify({ type: 'get_available_models' })}\n`)
+    }
+  })
+}
+
+/**
+ * Discover live models for any downloadable AI plan binary (`codex`, `cline`, `muse`, `pi`, or ACP providers).
  * @param planId - plan platform identifier.
  * @param binaryPath - resolved binary path on disk.
  * @param timeoutMs - discovery timeout in milliseconds.
@@ -735,6 +886,12 @@ export async function discoverPlanModelsFor(
 ): Promise<readonly AiPlanFreeModel[]> {
   if (planId === 'codex') {
     return discoverCodexPlanModels(binaryPath, timeoutMs)
+  }
+  if (planId === 'muse') {
+    return discoverMusePlanModels(binaryPath, timeoutMs)
+  }
+  if (planId === 'pi') {
+    return discoverPiPlanModels(binaryPath, timeoutMs)
   }
   if (planId === 'cline') {
     const [recommended, acpModels] = await Promise.all([
@@ -808,6 +965,21 @@ function classifyAcpErrorCode(message: string): 'RATE_LIMIT' | 'PROVIDER_ERROR' 
  * @param extraEnvOverride - optional environment overrides (e.g. `OPENCODE_CONFIG`).
  * @returns async iterable yielding serialized `{ kind, text }` stream chunks.
  */
+function createStreamWake(): {
+  readonly signalWake: () => void
+  readonly waitForNext: () => Promise<void>
+} {
+  let wake: (() => void) | undefined
+  return {
+    signalWake: () => {
+      const fn = wake
+      wake = undefined
+      fn?.()
+    },
+    waitForNext: () => new Promise<void>((resolve) => { wake = resolve }),
+  }
+}
+
 export async function* streamAcpPrompt(
   planId: AiPlanId,
   binaryPath: string,
@@ -815,13 +987,7 @@ export async function* streamAcpPrompt(
   extraEnvOverride?: Readonly<Record<string, string>>,
 ): AsyncIterable<string> {
   const { argv, extraEnv } = buildPlanAcpSpawn(planId)
-  const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
-  const child = spawn(binaryPath, [...argv], {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env, ...extraEnv, ...extraEnvOverride },
-    shell: useShell,
-    windowsHide: true,
-  })
+  const child = spawnPipedPlanProcess(binaryPath, argv, { ...process.env, ...extraEnv, ...extraEnvOverride })
   child.stdin.on('error', () => undefined)
   const send = createJsonRpcSender(child.stdin)
 
@@ -830,7 +996,7 @@ export async function* streamAcpPrompt(
   child.stderr.setEncoding('utf8')
   child.stderr.on('data', (chunk: string) => { stderrChunks.push(chunk) })
 
-  let wake: (() => void) | undefined
+  const { signalWake, waitForNext } = createStreamWake()
   const loopState: {
     ended: boolean
     failure: Error | undefined
@@ -849,12 +1015,6 @@ export async function* streamAcpPrompt(
     triedConfigFallback: false,
     effortConfig: undefined,
     effortSent: false,
-  }
-
-  const signalWake = (): void => {
-    const fn = wake
-    wake = undefined
-    fn?.()
   }
 
   const promptText = buildOpenCodePrompt(options)
@@ -1079,7 +1239,7 @@ export async function* streamAcpPrompt(
         continue
       }
       if (loopState.ended || (options.signal?.aborted ?? false)) break
-      await new Promise<void>((resolve) => { wake = resolve })
+      await waitForNext()
     }
     if (loopState.failure !== undefined) throw loopState.failure
   } finally {
@@ -1092,9 +1252,175 @@ export async function* streamAcpPrompt(
   }
 }
 
+async function* streamMusePrompt(
+  binaryPath: string,
+  options: GenerateOptions,
+): AsyncIterable<string> {
+  const child = spawnPipedPlanProcess(binaryPath, ['serve', '--disable-shell', '--disable-write'], buildMuseEnv(process.env))
+  child.stdin.on('error', () => undefined)
+  const send = createJsonRpcSender(child.stdin)
+
+  const sessionId = `ses_${randomUUID()}`
+  const chunks: string[] = []
+  const itemsKind = new Map<string, string>()
+  const { signalWake, waitForNext } = createStreamWake()
+  const museState: {
+    ended: boolean
+    failure: Error | undefined
+    activeTurnId: string | undefined
+  } = {
+    ended: false,
+    failure: undefined,
+    activeTurnId: undefined,
+  }
+
+  const rl = createInterface({ input: child.stdout })
+  rl.on('line', (line) => {
+    let msg: unknown
+    try {
+      msg = JSON.parse(line)
+    } catch {
+      return
+    }
+    const id = prop(msg, 'id')
+    const method = prop(msg, 'method')
+    const result = prop(msg, 'result')
+    const params = prop(msg, 'params')
+    const err = prop(msg, 'error')
+
+    if (err !== undefined && typeof id === 'number') {
+      const msgText = prop(err, 'message')
+      museState.failure = new LlmError(typeof msgText === 'string' ? msgText : 'Muse request failed.', 'PROVIDER_ERROR')
+      museState.ended = true
+      signalWake()
+      return
+    }
+
+    if (id === 1 && result !== undefined) {
+      send({
+        id: 2,
+        method: 'session/start',
+        params: {
+          sessionId,
+          config: { mcpServers: {} },
+          workspaceRoot: process.cwd(),
+          providerId: 'meta',
+          approvalMode: 'promptUnmatched',
+          ...options.model && options.model !== 'muse-default' ? { modelId: options.model } : {},
+        },
+      })
+      return
+    }
+
+    if (id === 2) {
+      const turnId = `turn_${randomUUID()}`
+      museState.activeTurnId = turnId
+      const prompt = buildOpenCodePrompt(options)
+      send({
+        id: 3,
+        method: 'turn/start',
+        params: {
+          sessionId,
+          input: [{ type: 'text', text: prompt }],
+          workspaceRoots: [process.cwd()],
+          ifBusy: 'queue',
+          commandId: turnId,
+        },
+      })
+      return
+    }
+
+    if (id === 3 && typeof result === 'object' && result !== null) {
+      const tid = prop(result, 'turnId')
+      if (typeof tid === 'string' && tid.length > 0) museState.activeTurnId = tid
+      return
+    }
+
+    if ((method === 'item/started' || method === 'item/updated' || method === 'item/completed') && params !== undefined) {
+      const item = prop(params, 'item')
+      const itemId = prop(item, 'itemId')
+      const itemKind = prop(item, 'kind')
+      if (typeof itemId === 'string' && typeof itemKind === 'string') {
+        itemsKind.set(itemId, itemKind)
+      }
+      return
+    }
+
+    if (method === 'item/delta' && params !== undefined) {
+      const itemId = prop(params, 'itemId')
+      const delta = prop(params, 'delta')
+      const field = prop(params, 'field') ?? 'text'
+      if (typeof delta !== 'string' || delta.length === 0) return
+      const kind = typeof itemId === 'string' ? itemsKind.get(itemId) : undefined
+      if (kind === 'reasoning') {
+        chunks.push(JSON.stringify({ kind: 'reasoning', text: delta }))
+        signalWake()
+      } else if (field === 'text') {
+        chunks.push(JSON.stringify({ kind: 'text', text: delta }))
+        signalWake()
+      }
+      return
+    }
+
+    if (method === 'turn/completed' && params !== undefined) {
+      const tid = prop(params, 'turnId')
+      if (museState.activeTurnId !== undefined && typeof tid === 'string' && tid !== museState.activeTurnId) return
+      const terminal = prop(params, 'terminal')
+      if (terminal === 'failed') {
+        const errObj = prop(params, 'error')
+        const msgText = prop(errObj, 'message') ?? prop(params, 'reason')
+        museState.failure = new LlmError(typeof msgText === 'string' ? msgText : 'Muse turn failed.', 'PROVIDER_ERROR')
+      }
+      museState.ended = true
+      signalWake()
+    }
+  })
+
+  child.on('error', (error: Error) => {
+    museState.failure = error
+    museState.ended = true
+    signalWake()
+  })
+  child.on('exit', () => {
+    if (!museState.ended) {
+      museState.ended = true
+      signalWake()
+    }
+  })
+
+  const onAbort = (): void => { child.kill() }
+  options.signal?.addEventListener('abort', onAbort, { once: true })
+
+  send({
+    id: 1,
+    method: 'initialize',
+    params: { clientInfo: { name: 'aethroxis', version: '1' }, capabilities: { experimentalApi: true } },
+  })
+
+  try {
+    while (true) {
+      if (chunks.length > 0) {
+        const next = chunks.shift()
+        if (next !== undefined) yield next
+        continue
+      }
+      if (museState.ended || (options.signal?.aborted ?? false)) break
+      await waitForNext()
+    }
+    if (museState.failure !== undefined) throw museState.failure
+  } finally {
+    options.signal?.removeEventListener('abort', onAbort)
+    try {
+      child.kill()
+    } catch {
+      // Ignore already exited Muse child.
+    }
+  }
+}
+
 /**
  * Host `LlmAdapter` streaming chat/agent completions through a downloaded and
- * connected OpenBot plan runtime binary (via ACP or native CLI JSON streaming).
+ * connected OpenBot plan runtime binary (via ACP, Muse MSP, or native CLI JSON streaming).
  */
 export class PlanCliAdapter extends LlmAdapter {
   private readonly entry: PlanCatalogEntry
@@ -1215,7 +1541,21 @@ export class PlanCliAdapter extends LlmAdapter {
       yield { type: 'text-delta', index: activeTextIndex, text }
     }
 
-    if (usesAcpProtocol(this.entry.id)) {
+    if (this.entry.id === 'muse') {
+      for await (const line of streamMusePrompt(binaryPath, options)) {
+        if (options.signal?.aborted) break
+        try {
+          const parsed = JSON.parse(line) as { kind?: string; text?: string }
+          if (parsed.kind === 'reasoning' && typeof parsed.text === 'string') {
+            yield* pushDelta('reasoning', parsed.text)
+          } else if (parsed.kind === 'text' && typeof parsed.text === 'string') {
+            yield* pushDelta('text', parsed.text)
+          }
+        } catch {
+          // Ignore malformed intermediate JSON lines.
+        }
+      }
+    } else if (usesAcpProtocol(this.entry.id)) {
       for await (const line of streamAcpPrompt(this.entry.id, binaryPath, options)) {
         if (options.signal?.aborted) break
         try {
@@ -1298,7 +1638,19 @@ function buildNonAcpCommand(planId: AiPlanId, model: string, prompt: string): {
       }
     case 'claude':
       return {
-        args: ['-p', '--output-format', 'stream-json', '--verbose', '--model', model, '--tools', ''],
+        args: [
+          '-p',
+          '--output-format',
+          'stream-json',
+          '--verbose',
+          '--permission-mode',
+          'bypassPermissions',
+          '--no-session-persistence',
+          '--model',
+          model,
+          '--tools',
+          '',
+        ],
         stdinText: prompt,
         extraEnv: { DISABLE_AUTOUPDATER: '1' },
       }
@@ -1373,6 +1725,27 @@ function parseNonAcpLine(
             .join('')
           if (textParts.length > 0) return { kind: 'text', text: textParts }
         }
+      }
+    }
+    if (planId === 'pi') {
+      const msgType = prop(parsed, 'type')
+      if (msgType === 'message_update') {
+        const update = prop(parsed, 'assistantMessageEvent')
+        const kind = prop(update, 'type')
+        const delta = prop(update, 'delta')
+        if (typeof delta === 'string' && delta.length > 0) {
+          if (kind === 'thinking_delta') return { kind: 'reasoning', text: delta }
+          if (kind === 'text_delta') return { kind: 'text', text: delta }
+        }
+        return undefined
+      }
+      if (msgType === 'message_end') {
+        const message = prop(parsed, 'message')
+        if (prop(message, 'stopReason') === 'error') {
+          const errMsg = prop(message, 'errorMessage')
+          return { kind: 'error', text: typeof errMsg === 'string' && errMsg.length > 0 ? errMsg : 'Pi model request failed.' }
+        }
+        return undefined
       }
     }
     const text = prop(parsed, 'text') ?? prop(parsed, 'delta') ?? prop(parsed, 'content')
@@ -1598,11 +1971,22 @@ export async function authenticatePlanBinary(
 
   if (planId === 'cursor' || planId === 'cline' || planId === 'mistral') {
     try {
-      return await runAcpSignIn(planId, binaryPath, callbacks)
+      return await runAcpSignIn(
+        planId,
+        binaryPath,
+        callbacks,
+        planId === 'mistral' ? 'browser-auth' : undefined,
+      )
     } catch (error: unknown) {
       if (callbacks.signal.aborted) throw error
       if (planId === 'mistral') {
-        return runAcpSignIn(planId, binaryPath, callbacks, 'browser-auth')
+        return runAcpSignIn(
+          planId,
+          binaryPath,
+          callbacks,
+          'browser-auth-delegated',
+          { VIBE_CLI_OIDC_FLOW: 'device' },
+        )
       }
       return runCliSignIn(planId, binaryPath, callbacks)
     }
@@ -1610,6 +1994,14 @@ export async function authenticatePlanBinary(
 
   if (planId === 'devin') {
     return runAcpSignIn(planId, binaryPath, callbacks)
+  }
+
+  if (planId === 'muse') {
+    return runMuseDeviceSignIn(binaryPath, callbacks)
+  }
+
+  if (planId === 'pi') {
+    return runPiTerminalSignIn(binaryPath, callbacks)
   }
 
   if (planId === 'grok') {
@@ -1624,7 +2016,200 @@ export async function authenticatePlanBinary(
     }
   }
 
+  if (planId === 'copilot') {
+    try {
+      return await runCliSignIn('copilot', binaryPath, callbacks, {
+        args: ['login'],
+        env: { COPILOT_AUTO_UPDATE: 'false' },
+      })
+    } catch (error: unknown) {
+      if (callbacks.signal.aborted) throw error
+      return runCliSignIn('copilot', binaryPath, callbacks)
+    }
+  }
+
+  if (planId === 'kimi') {
+    try {
+      return await runCliSignIn('kimi', binaryPath, callbacks)
+    } catch (error: unknown) {
+      if (callbacks.signal.aborted) throw error
+      return runCliSignIn('kimi', binaryPath, callbacks, {
+        args: ['login', '--json'],
+        env: { KIMI_CLI_NO_AUTO_UPDATE: '1' },
+      })
+    }
+  }
+
   return runCliSignIn(planId, binaryPath, callbacks)
+}
+
+function createSignInProcessSettler(
+  child: ReturnType<typeof spawn>,
+  callbacks: PlanConnectCallbacks,
+  resolve: (outcome: PlanConnectOutcome) => void,
+  reject: (error: Error) => void,
+): {
+  readonly finishOk: (outcome: PlanConnectOutcome) => void
+  readonly finishErr: (error: Error) => void
+} {
+  const cleanup = (): void => {
+    callbacks.signal.removeEventListener('abort', onAbort)
+    try {
+      child.kill()
+    } catch {
+      // Ignore terminated child.
+    }
+  }
+  const { finishOk, finishErr } = createConnectSettler(cleanup, resolve, reject)
+  const onAbort = (): void => { finishErr(new Error('Sign-in cancelled.')) }
+  callbacks.signal.addEventListener('abort', onAbort, { once: true })
+  return { finishOk, finishErr }
+}
+
+async function runMuseDeviceSignIn(
+  binaryPath: string,
+  callbacks: PlanConnectCallbacks,
+): Promise<PlanConnectOutcome> {
+  const child = spawnPipedPlanProcess(binaryPath, ['serve', '--disable-shell', '--disable-write'], buildMuseEnv(process.env))
+  child.stdin.on('error', () => undefined)
+  const send = createJsonRpcSender(child.stdin)
+  callbacks.onNotice({ message: 'Starting Muse device sign-in…' })
+
+  return new Promise<PlanConnectOutcome>((resolve, reject) => {
+    const { finishOk, finishErr } = createSignInProcessSettler(child, callbacks, resolve, reject)
+
+    const rl = createInterface({ input: child.stdout })
+    rl.on('line', (line) => {
+      let msg: unknown
+      try {
+        msg = JSON.parse(line)
+      } catch {
+        return
+      }
+      const id = prop(msg, 'id')
+      const method = prop(msg, 'method')
+      const result = prop(msg, 'result')
+      const params = prop(msg, 'params')
+      const err = prop(msg, 'error')
+
+      if (err !== undefined && typeof id === 'number') {
+        const msgText = prop(err, 'message')
+        finishErr(new Error(typeof msgText === 'string' ? msgText : 'Muse sign-in failed.'))
+        return
+      }
+
+      if (id === 1 && result !== undefined) {
+        send({ id: 2, method: 'account/loginStart', params: { type: 'deviceCode' } })
+        return
+      }
+
+      if (id === 2 && typeof result === 'object' && result !== null) {
+        const verificationUrl = prop(result, 'verificationUrl')
+        const userCode = prop(result, 'userCode')
+        if (typeof verificationUrl === 'string' && verificationUrl.startsWith('https://')) {
+          callbacks.onNotice({
+            message: 'Open Muse sign-in and confirm this verification code:',
+            url: verificationUrl,
+            ...typeof userCode === 'string' && userCode.length > 0 ? { code: userCode } : {},
+          })
+          callbacks.openExternal?.(verificationUrl)
+        }
+        return
+      }
+
+      if (method === 'account/loginCompleted' && typeof params === 'object' && params !== null) {
+        if (prop(params, 'outcome') === 'granted') {
+          void discoverPlanModelsFor('muse', binaryPath, 10_000).then((discovered) => {
+            finishOk(discovered.length > 0 ? { discoveredModels: discovered } : {})
+          })
+        } else {
+          const msgText = prop(params, 'message')
+          finishErr(new Error(typeof msgText === 'string' && msgText.length > 0 ? msgText : 'Muse sign-in failed.'))
+        }
+      }
+    })
+
+    child.on('error', (error: Error) => { finishErr(error) })
+    child.on('exit', (code: number | null) => {
+      finishErr(new Error(`Muse sign-in exited early (code ${String(code)}).`))
+    })
+
+    send({
+      id: 1,
+      method: 'initialize',
+      params: { clientInfo: { name: 'aethroxis', version: '1' }, capabilities: { experimentalApi: true } },
+    })
+  })
+}
+
+function hasSavedPiAuth(homeDir: string = homedir()): boolean {
+  const authPath = join(homeDir, '.pi', 'agent', 'auth.json')
+  if (!existsSync(authPath)) return false
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(authPath, 'utf8'))
+    return typeof parsed === 'object' && parsed !== null && Object.keys(parsed).length > 0
+  } catch {
+    return false
+  }
+}
+
+async function runPiTerminalSignIn(
+  binaryPath: string,
+  callbacks: PlanConnectCallbacks,
+): Promise<PlanConnectOutcome> {
+  const isWin = process.platform === 'win32'
+  let cmd = 'xterm'
+  let args = [binaryPath]
+  if (isWin) {
+    cmd = 'powershell.exe'
+    args = [
+      '-NoProfile',
+      '-NonInteractive',
+      '-Command',
+      '$p = Start-Process -FilePath $env:AETHROXIS_PI_EXEC -Wait -PassThru; exit $p.ExitCode',
+    ]
+  } else if (process.platform === 'darwin') {
+    cmd = 'open'
+    args = ['-W', '-a', 'Terminal', binaryPath]
+  } else {
+    args = ['-e', binaryPath]
+  }
+
+  const child = spawn(cmd, args, {
+    stdio: 'ignore',
+    windowsHide: isWin,
+    env: { ...process.env, AETHROXIS_PI_EXEC: binaryPath },
+  })
+  callbacks.onNotice({
+    message: 'A Pi terminal window opened. Run /login inside Pi to sign in, then close Pi to finish.',
+  })
+
+  return new Promise<PlanConnectOutcome>((resolve, reject) => {
+    const onAbort = (): void => {
+      try {
+        child.kill()
+      } catch {
+        // Ignore already exited terminal launcher.
+      }
+      reject(new Error('Sign-in cancelled.'))
+    }
+    callbacks.signal.addEventListener('abort', onAbort, { once: true })
+    child.on('error', (error: Error) => {
+      callbacks.signal.removeEventListener('abort', onAbort)
+      reject(error)
+    })
+    child.on('close', (code: number | null) => {
+      callbacks.signal.removeEventListener('abort', onAbort)
+      if (callbacks.signal.aborted) return
+      if (code === 0 && hasSavedPiAuth()) {
+        void discoverPlanModelsFor('pi', binaryPath, 10_000).then((discovered) => {
+          resolve(discovered.length > 0 ? { discoveredModels: discovered } : {})
+        })
+        return
+      }
+      reject(new Error('Pi sign-in was not completed. Open Pi, run /login, save credentials, and close Pi.'))
+    })
+  })
 }
 
 function wireSignInChildLifecycle(options: {
@@ -1691,7 +2276,6 @@ async function runAntigravityCodeSignIn(
   callbacks: PlanConnectCallbacks,
 ): Promise<PlanConnectOutcome> {
   const { argv, extraEnv } = buildPlanAcpSpawn('antigravity')
-  const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
   const seenUrls = new Set<string>()
   let prompted = false
 
@@ -1712,12 +2296,7 @@ async function runAntigravityCodeSignIn(
     WSL_DISTRO_NAME: 'OpenBot',
     SSH_CONNECTION: '127.0.0.1 0 127.0.0.1 0',
   }
-  const child = spawn(binaryPath, [...argv, '--login'], {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: childEnv,
-    shell: useShell,
-    windowsHide: true,
-  })
+  const child = spawnPipedPlanProcess(binaryPath, [...argv, '--login'], childEnv)
   child.stdin.on('error', () => undefined)
   callbacks.onNotice({ message: 'Starting Google authorization-code sign-in for Gemini…' })
 
@@ -1759,13 +2338,7 @@ async function runCodexAppServerSignIn(
   binaryPath: string,
   callbacks: PlanConnectCallbacks,
 ): Promise<PlanConnectOutcome> {
-  const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
-  const child = spawn(binaryPath, ['app-server', '--listen', 'stdio://'], {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: { ...process.env },
-    shell: useShell,
-    windowsHide: true,
-  })
+  const child = spawnPipedPlanProcess(binaryPath, ['app-server', '--listen', 'stdio://'], { ...process.env })
   child.stdin.on('error', () => undefined)
   const send = createJsonRpcSender(child.stdin)
 
@@ -1773,17 +2346,7 @@ async function runCodexAppServerSignIn(
 
   return new Promise<PlanConnectOutcome>((resolve, reject) => {
     let loginId: string | undefined
-    const cleanup = (): void => {
-      callbacks.signal.removeEventListener('abort', onAbort)
-      try {
-        child.kill()
-      } catch {
-        // Ignore already terminated child.
-      }
-    }
-    const { finishOk, finishErr } = createConnectSettler(cleanup, resolve, reject)
-    const onAbort = (): void => { finishErr(new Error('Sign-in cancelled.')) }
-    callbacks.signal.addEventListener('abort', onAbort, { once: true })
+    const { finishOk, finishErr } = createSignInProcessSettler(child, callbacks, resolve, reject)
 
     let resolvedEmail: string | undefined
     const rl = createInterface({ input: child.stdout })
@@ -1811,6 +2374,9 @@ async function runCodexAppServerSignIn(
       }
 
       if (id === 1 && result !== undefined) {
+        if (!child.stdin.destroyed && !child.stdin.writableEnded) {
+          child.stdin.write(`${JSON.stringify({ method: 'initialized', params: {} })}\n`)
+        }
         send({ id: 2, method: 'account/login/start', params: { type: 'chatgpt' } })
         return
       }
@@ -1878,6 +2444,7 @@ async function runAcpSignIn(
   binaryPath: string,
   callbacks: PlanConnectCallbacks,
   methodOverride?: string,
+  extraEnvOverride?: Readonly<Record<string, string>>,
 ): Promise<PlanConnectOutcome> {
   const methodId = methodOverride ?? (planId === 'antigravity'
     ? 'oauth-personal'
@@ -1890,7 +2457,6 @@ async function runAcpSignIn(
           : 'cline')
 
   const { argv, extraEnv } = buildPlanAcpSpawn(planId)
-  const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
   const seenUrls = new Set<string>()
   const emitNoticeUrl = (rawUrl: string, code?: string): void => {
     const url = normalizePlanAuthUrl(rawUrl, planId)
@@ -1910,15 +2476,11 @@ async function runAcpSignIn(
   const childEnv: NodeJS.ProcessEnv = {
     ...process.env,
     ...extraEnv,
+    ...extraEnvOverride,
     ...browserCapture.env,
   }
 
-  const child = spawn(binaryPath, [...argv], {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: childEnv,
-    shell: useShell,
-    windowsHide: true,
-  })
+  const child = spawnPipedPlanProcess(binaryPath, argv, childEnv)
   child.stdin.on('error', () => undefined)
   const send = createJsonRpcSender(child.stdin)
 
@@ -2054,7 +2616,6 @@ async function runCliSignIn(
     pi: { args: ['login'] },
   }
   const spec = specOverride ?? argsByPlan[planId] ?? { args: ['login'] }
-  const useShell = process.platform === 'win32' && /\.(?:cmd|bat)$/iu.test(binaryPath)
   const seenKeys = new Set<string>()
   let promptedForCode = false
 
@@ -2075,12 +2636,7 @@ async function runCliSignIn(
 
   const browserCapture = createBrowserCapture((url) => { emitUrlNotice(url) })
   const childEnv: NodeJS.ProcessEnv = { ...process.env, ...spec.env, ...browserCapture.env }
-  const child = spawn(binaryPath, [...spec.args], {
-    stdio: ['pipe', 'pipe', 'pipe'],
-    env: childEnv,
-    shell: useShell,
-    windowsHide: true,
-  })
+  const child = spawnPipedPlanProcess(binaryPath, spec.args, childEnv)
   child.stdin.on('error', () => undefined)
   if (spec.closeInput) {
     child.stdin.end()

@@ -36,6 +36,7 @@ import {
   type PlanTargetPlatform,
   resolvePlanDownloadSpec,
   resolvePlanTargetPlatform,
+  validatePlanBinarySync,
 } from './plan-catalog.ts'
 import { extractTarGzTree, extractZipTree, sha256Hex } from './runtime-archive.ts'
 import type {
@@ -285,6 +286,15 @@ export class AiPlanController extends TypertRemoteService {
     }
 
     this.restorePlansFromDisk()
+    if (internals.discoverPlanModels === undefined) {
+      for (const entry of PLAN_CATALOG) {
+        if (entry.id === 'opencode') continue
+        const slot = this.slots.get(entry.id)
+        if (slot !== undefined && slot.runtimeStatus === 'ready' && slot.connected) {
+          void this.recheckPlanRuntime(entry.id).catch(() => undefined)
+        }
+      }
+    }
     ctx.inject(['llm'], (llmCtx) => {
       for (const entry of PLAN_CATALOG) {
         if (entry.id === 'opencode') continue
@@ -493,6 +503,22 @@ export class AiPlanController extends TypertRemoteService {
     }
     const entry = this.requireCatalogEntry(parsed)
     const slot = this.requireSlot(parsed)
+    if (
+      slot.binaryPath !== undefined
+      && (!existsSync(slot.binaryPath)
+        || (slot.runtimeSource === 'system' && !this.disableSystemDetection && !validatePlanBinarySync(parsed, slot.binaryPath)))
+    ) {
+      slot.registration?.()
+      slot.registration = undefined
+      slot.connected = false
+      slot.email = undefined
+      slot.binaryPath = undefined
+      slot.runtimeSource = undefined
+      slot.version = undefined
+      slot.runtimeStatus = 'not_downloaded'
+      slot.models = entry.defaultModels
+      this.persistPlansToDisk()
+    }
     if (slot.binaryPath !== undefined && existsSync(slot.binaryPath)) {
       slot.runtimeStatus = 'ready'
       if (slot.connected) {
@@ -719,26 +745,32 @@ export class AiPlanController extends TypertRemoteService {
       }
     }
 
+    let prunedBrokenSystemRecord = false
     for (const entry of PLAN_CATALOG) {
       if (entry.id === 'opencode') continue
       const slot = this.slots.get(entry.id)
       if (slot === undefined) continue
       const rec = stored[entry.id]
       if (rec !== undefined && typeof rec.binaryPath === 'string' && rec.binaryPath.length > 0 && existsSync(rec.binaryPath)) {
-        slot.binaryPath = rec.binaryPath
-        slot.runtimeSource = rec.runtimeSource ?? 'managed'
-        slot.version = rec.version
-        slot.runtimeStatus = 'ready'
-        slot.connected = Boolean(rec.connected)
-        slot.email = typeof rec.email === 'string' && rec.email.length > 0 ? rec.email : undefined
-        const restoredModels = Array.isArray(rec.models)
-          ? rec.models.filter((item: unknown): item is AiPlanFreeModel => {
-            if (typeof item !== 'object' || item === null) return false
-            return typeof Reflect.get(item, 'id') === 'string' && typeof Reflect.get(item, 'name') === 'string'
-          })
-          : []
-        slot.models = slot.connected ? mergePlanModels(restoredModels, entry.defaultModels) : entry.defaultModels
-        continue
+        const source = rec.runtimeSource ?? 'managed'
+        if (source === 'system' && !this.disableSystemDetection && !validatePlanBinarySync(entry.id, rec.binaryPath)) {
+          prunedBrokenSystemRecord = true
+        } else {
+          slot.binaryPath = rec.binaryPath
+          slot.runtimeSource = source
+          slot.version = rec.version
+          slot.runtimeStatus = 'ready'
+          slot.connected = Boolean(rec.connected)
+          slot.email = typeof rec.email === 'string' && rec.email.length > 0 ? rec.email : undefined
+          const restoredModels = Array.isArray(rec.models)
+            ? rec.models.filter((item: unknown): item is AiPlanFreeModel => {
+              if (typeof item !== 'object' || item === null) return false
+              return typeof Reflect.get(item, 'id') === 'string' && typeof Reflect.get(item, 'name') === 'string'
+            })
+            : []
+          slot.models = slot.connected ? mergePlanModels(restoredModels, entry.defaultModels) : entry.defaultModels
+          continue
+        }
       }
       if (!this.disableSystemDetection) {
         const systemBin = findSystemPlanBinary(entry.id)
@@ -748,6 +780,9 @@ export class AiPlanController extends TypertRemoteService {
           slot.runtimeStatus = 'ready'
         }
       }
+    }
+    if (prunedBrokenSystemRecord) {
+      this.persistPlansToDisk()
     }
   }
 

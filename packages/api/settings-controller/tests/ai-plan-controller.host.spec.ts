@@ -16,12 +16,14 @@ import {
 } from '../src/opencode-runtime.ts'
 import { sha256Hex } from '../src/runtime-archive.ts'
 import {
+  cliSpawnTarget,
   OPENCODE_FREE_MODEL_FALLBACKS,
   PLAN_CATALOG,
   resolvePlanDownloadSpec,
+  validatePlanBinarySync,
   type PlanTargetPlatform,
 } from '../src/plan-catalog.ts'
-import { buildPlanAcpSpawn, readAntigravitySignedInEmail } from '../src/plan-adapters.ts'
+import { buildPlanAcpSpawn, parseCliAuthNotice, readAntigravitySignedInEmail } from '../src/plan-adapters.ts'
 import { configurationFixture } from '../../../settings/settings/tests/configuration-fixture.ts'
 
 const tempDirs: string[] = []
@@ -553,5 +555,61 @@ describe('AiPlanController', () => {
     expect(claudeEntry.defaultModels.some(m => m.id === 'claude-opus-5-5')).toBe(true)
     expect(geminiEntry.defaultModels.some(m => m.id === 'gemini-4-neon')).toBe(true)
     expect(grokEntry.defaultModels.some(m => m.id === 'grok-4.7')).toBe(true)
+
+    const notice = parseCliAuthNotice(
+      JSON.stringify({
+        type: 'verification_url',
+        data: { verification_url: 'https://auth.example.com/device', user_code: 'ABCD-1234' },
+      }),
+    )
+    expect(notice).toEqual({ url: 'https://auth.example.com/device', code: 'ABCD-1234' })
+
+    const shimDir = makeTempDir('ai-plan-broken-shim-')
+    const brokenClaudeCmd = join(shimDir, 'claude.cmd')
+    writeFileSync(
+      brokenClaudeCmd,
+      '@ECHO off\r\n"%~dp0\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe" %*\r\n',
+      'utf8',
+    )
+    const ideAgyCmd = join(shimDir, 'antigravity.cmd')
+    writeFileSync(
+      ideAgyCmd,
+      '@echo off\r\nset ELECTRON_RUN_AS_NODE=1\r\n"%~dp0..\\Antigravity.exe" "%~dp0..\\resources\\app\\out\\cli.js" %*\r\n',
+      'utf8',
+    )
+    expect(validatePlanBinarySync('claude', brokenClaudeCmd)).toBe(false)
+    expect(validatePlanBinarySync('antigravity', ideAgyCmd)).toBe(false)
+
+    const winTarget = cliSpawnTarget('C:\\Program Files\\Claude\\claude.cmd', ['auth', 'login'], 'win32')
+    expect(winTarget.windowsVerbatimArguments).toBe(true)
+    expect(winTarget.args[0]).toBe('/d')
+  })
+
+  it('prunes broken system .cmd shims persisted in state.json so Download becomes available', async () => {
+    const runtimeDir = makeTempDir('ai-plan-oc-prune-')
+    const plansDir = makeTempDir('ai-plan-prune-')
+    mkdirSync(plansDir, { recursive: true })
+    const brokenCmd = join(plansDir, 'claude.cmd')
+    writeFileSync(
+      brokenCmd,
+      '@ECHO off\r\n"%~dp0\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe" %*\r\n',
+      'utf8',
+    )
+    writeFileSync(
+      join(plansDir, 'state.json'),
+      JSON.stringify({
+        claude: { binaryPath: brokenCmd, runtimeSource: 'system', connected: false, models: [] },
+      }),
+      'utf8',
+    )
+
+    const fixture = await configurationFixture()
+    await fixture.ctx.plugin(LlmRuntime)
+    await fixture.ctx.plugin(SettingsController, {
+      aiPlan: { plansDir, disableSystemDetection: false, opencode: { runtimeDir } },
+    })
+
+    const claude = fixture.ctx.aiPlanController.getState().plans.find(p => p.id === 'claude')!
+    expect(claude.runtimeSource).toBeUndefined()
   })
 })

@@ -5,9 +5,10 @@
  * @module @aethroxis/api-settings-controller/src/plan-catalog.ts
  */
 
-import { existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, extname, join, resolve } from 'node:path'
 import type { AiPlanFreeModel, AiPlanGroup, AiPlanId } from './types.ts'
 
 /** Normalized target identifier matching OpenBot's `native-runtime.lock.json`. */
@@ -700,13 +701,125 @@ export function resolvePlanDownloadSpec(planId: AiPlanId, target: PlanTargetPlat
   }
 }
 
+function quoteBatchArgument(argument: string): string {
+  if (/^[\w\-.,/:=@+\\]+$/u.test(argument)) return argument
+  let quoted = '"'
+  let backslashes = 0
+  for (const character of argument) {
+    if (character === '\\') {
+      backslashes += 1
+    } else {
+      if (character === '"') quoted += `${'\\'.repeat(backslashes)}"`
+      backslashes = 0
+    }
+    quoted += character === '%' ? '%%cd:~,%' : character
+  }
+  return `${quoted}${'\\'.repeat(backslashes)}"`
+}
+
+/**
+ * Resolve process spawn command, args, and verbatim flag for any executable or Windows `.cmd`/`.bat` shim.
+ * Matches OpenBot's `cliSpawnTarget` so Node never triggers `DEP0190` (`shell: true`) or breaks spaces/`%`.
+ * @param executable - executable or Windows batch wrapper path.
+ * @param argv - argument list passed to the binary.
+ * @param platform - target OS platform (defaults to `process.platform`).
+ * @returns spawn target fields (`command`, `args`, `windowsVerbatimArguments`).
+ */
+export function cliSpawnTarget(
+  executable: string,
+  argv: readonly string[],
+  platform: NodeJS.Platform = process.platform,
+): {
+  readonly command: string
+  readonly args: string[]
+  readonly windowsVerbatimArguments: boolean
+} {
+  const ext = extname(executable).toLowerCase()
+  if (platform !== 'win32' || (ext !== '.cmd' && ext !== '.bat')) {
+    return { command: executable, args: [...argv], windowsVerbatimArguments: false }
+  }
+  const commandLine = [`"${executable.replaceAll('%', '%%')}"`, ...argv.map(quoteBatchArgument)].join(' ')
+  return {
+    command: process.env['ComSpec']?.trim() || 'cmd.exe',
+    args: ['/d', '/s', '/c', `"${commandLine}"`],
+    windowsVerbatimArguments: true,
+  }
+}
+
+function hasBrokenWindowsBatchTarget(planId: AiPlanId, batchPath: string): boolean {
+  try {
+    const script = readFileSync(batchPath, 'utf8')
+    if (planId === 'antigravity' && /ELECTRON_RUN_AS_NODE|resources[\\/]app[\\/]out[\\/]cli\.js/iu.test(script)) {
+      return true
+    }
+    const baseDir = dirname(batchPath)
+    const dp0Matches = script.matchAll(/"%(?:~)?dp0%?[\\/]+([^"\r\n]+?\.(?:exe|js))"/giu)
+    for (const match of dp0Matches) {
+      const rel = match[1]?.trim()
+      if (rel !== undefined && rel.length > 0 && !existsSync(resolve(baseDir, rel))) {
+        return true
+      }
+    }
+  } catch {
+    return true
+  }
+  return false
+}
+
+/**
+ * Verify that a candidate or persisted system CLI binary exists, resolves any `.cmd` shim target,
+ * and responds cleanly to `--version` (rejecting broken npm shims and Electron desktop IDEs).
+ * @param planId - plan identifier.
+ * @param binaryPath - executable or batch shim path on disk.
+ * @returns `true` when the binary is executable and matches the expected CLI runtime.
+ */
+export function validatePlanBinarySync(planId: AiPlanId, binaryPath: string): boolean {
+  if (!existsSync(binaryPath)) return false
+  try {
+    if (!statSync(binaryPath).isFile()) return false
+  } catch {
+    return false
+  }
+
+  const ext = extname(binaryPath).toLowerCase()
+  const isWinBatch = process.platform === 'win32' && (ext === '.cmd' || ext === '.bat')
+  if (isWinBatch) {
+    if (planId === 'muse') return false
+    if (hasBrokenWindowsBatchTarget(planId, binaryPath)) return false
+  }
+
+  const target = cliSpawnTarget(binaryPath, ['--version'])
+  const probe = spawnSync(target.command, target.args, {
+    encoding: 'utf8',
+    timeout: 4_000,
+    shell: false,
+    windowsHide: true,
+    windowsVerbatimArguments: target.windowsVerbatimArguments,
+    env: {
+      ...process.env,
+      AGY_CLI_DISABLE_AUTO_UPDATE: 'true',
+      COPILOT_AUTO_UPDATE: 'false',
+      KIMI_CLI_NO_AUTO_UPDATE: '1',
+      MUSE_NO_AUTO_UPDATE: '1',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  if (probe.error !== undefined || probe.status !== 0) {
+    return false
+  }
+  if (planId === 'antigravity') {
+    return /^\s*\d+\.\d+\.\d+\s*$/u.test(probe.stdout)
+  }
+  return true
+}
+
 /**
  * Probe standard system installation locations and `PATH` directories for a preinstalled CLI binary.
- * Mirrors OpenBot's `windowsFallbackPaths` + POSIX login search directories.
+ * Mirrors OpenBot's `windowsFallbackPaths` + POSIX login search directories, skipping broken shims.
  * @param planId - plan identifier.
  * @param env - process environment snapshot (defaults to `process.env`).
  * @param homeDir - user home directory override.
- * @returns resolved executable path if found on disk, otherwise `undefined`.
+ * @returns resolved executable path if found and validated on disk, otherwise `undefined`.
  */
 export function findSystemPlanBinary(
   planId: AiPlanId,
@@ -772,7 +885,7 @@ export function findSystemPlanBinary(
   }
 
   for (const candidate of candidates) {
-    if (existsSync(candidate)) return candidate
+    if (validatePlanBinarySync(planId, candidate)) return candidate
   }
   return undefined
 }
