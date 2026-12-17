@@ -407,6 +407,7 @@ describe('AiPlanController', () => {
     })
 
     const connectedState = controller.getState()
+    expect(connectedState.activeAttempt).toBeUndefined()
     const geminiPlan = connectedState.plans.find(p => p.id === 'antigravity')!
     expect(geminiPlan.connected).toBe(true)
     expect(geminiPlan.email).toBe('developer@gmail.com')

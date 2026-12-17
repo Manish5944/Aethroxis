@@ -390,12 +390,15 @@ export class AiPlanController extends TypertRemoteService {
 
     const defaultSelection = this.ctx.get('agentDefaultModel')?.currentSelection()
     const latest = this.latestAttemptId === undefined ? undefined : this.attempts.get(this.latestAttemptId)
+    const activeAttempt = latest !== undefined && (latest.status === 'authorizing' || latest.status === 'prompting')
+      ? this.projectAttempt(latest)
+      : undefined
 
     return {
       plans,
       freeModels,
       ...defaultSelection === undefined ? {} : { defaultModel: { provider: defaultSelection.provider, model: defaultSelection.model } },
-      ...latest === undefined ? {} : { activeAttempt: this.projectAttempt(latest) },
+      ...activeAttempt === undefined ? {} : { activeAttempt },
     }
   }
 

@@ -75,6 +75,7 @@ export class AiPlanStore {
   })
 
   private readonly ctx: AiPlanStoreContext
+  private readonly dismissedAttemptIds = new Set<string>()
   private pollTimer: ReturnType<typeof setInterval> | undefined
   private disposed = false
 
@@ -97,9 +98,16 @@ export class AiPlanStore {
         this.store.set({ ...this.store.getSnapshot(), status: 'error', error: response.error.message })
         return
       }
-      const nextAttempt = this.store.getSnapshot().attempt ?? response.value.activeAttempt
+      const snapshot = this.store.getSnapshot()
+      const serverActive = response.value.activeAttempt
+      const adoptedServerAttempt = serverActive !== undefined
+        && isAttemptActive(serverActive)
+        && !this.dismissedAttemptIds.has(serverActive.attemptId)
+        ? serverActive
+        : undefined
+      const nextAttempt = snapshot.attempt ?? adoptedServerAttempt
       this.store.set({
-        ...this.store.getSnapshot(),
+        ...snapshot,
         status: 'ready',
         data: response.value,
         attempt: nextAttempt,
@@ -121,11 +129,18 @@ export class AiPlanStore {
    * @param planId - plan platform identifier to inspect or configure.
    */
   openProvider(planId: AiPlanId): void {
+    const current = this.store.getSnapshot()
+    let nextAttempt = current.attempt
+    if (nextAttempt !== undefined && !isAttemptActive(nextAttempt) && nextAttempt.planId !== planId) {
+      this.dismissedAttemptIds.add(nextAttempt.attemptId)
+      nextAttempt = undefined
+    }
     this.store.set({
-      ...this.store.getSnapshot(),
+      ...current,
       view: 'detail',
       selectedPlanId: planId,
       modelQuery: '',
+      attempt: nextAttempt,
       error: undefined,
     })
   }
@@ -204,7 +219,13 @@ export class AiPlanStore {
    */
   async downloadPlan(planId: AiPlanId): Promise<void> {
     if (this.isDisposed()) return
-    this.store.set({ ...this.store.getSnapshot(), busyPlanId: planId, error: undefined })
+    const current = this.store.getSnapshot()
+    let nextAttempt = current.attempt
+    if (nextAttempt !== undefined && !isAttemptActive(nextAttempt)) {
+      this.dismissedAttemptIds.add(nextAttempt.attemptId)
+      nextAttempt = undefined
+    }
+    this.store.set({ ...current, busyPlanId: planId, attempt: nextAttempt, error: undefined })
     try {
       const response = await this.ctx.remote.aiPlan.downloadPlanRuntime(planId)
       if (this.isDisposed()) return
@@ -358,6 +379,7 @@ export class AiPlanStore {
   async cancelAttempt(): Promise<void> {
     const attempt = this.store.getSnapshot().attempt
     if (attempt === undefined || this.isDisposed()) return
+    this.dismissedAttemptIds.add(attempt.attemptId)
     try {
       const response = await this.ctx.remote.aiPlan.cancelConnectAttempt(attempt.attemptId)
       if (this.isDisposed()) return
@@ -376,7 +398,11 @@ export class AiPlanStore {
 
   /** Dismiss a settled (`authorized` / `failed` / `cancelled`) OAuth modal. */
   dismissAttempt(): void {
-    this.store.set({ ...this.store.getSnapshot(), attempt: undefined })
+    const current = this.store.getSnapshot()
+    if (current.attempt !== undefined) {
+      this.dismissedAttemptIds.add(current.attempt.attemptId)
+    }
+    this.store.set({ ...current, attempt: undefined })
     this.syncPolling()
   }
 

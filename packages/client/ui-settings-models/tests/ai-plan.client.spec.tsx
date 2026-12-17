@@ -405,6 +405,63 @@ describe('AiPlanSection OpenBot Providers UI', () => {
     })
     h.controller.dispose()
   })
+
+  it('does not re-open a previously connected provider modal when downloading another provider', async () => {
+    const h = createHarness()
+    // Simulate a server returning a settled activeAttempt on getState() after connection.
+    const origGetState = h.aiPlanRemote.getState.getMockImplementation()!
+    let grokAuthorized = false
+    h.aiPlanRemote.getState.mockImplementation(async () => {
+      const res = await origGetState()
+      if (!res.ok) return res
+      return {
+        ok: true,
+        value: {
+          ...res.value,
+          plans: res.value.plans.map(plan => plan.id === 'grok' ? { ...plan, runtimeStatus: 'ready', available: true } : plan),
+          ...grokAuthorized ? {
+            activeAttempt: {
+              attemptId: 'att-1',
+              planId: 'grok',
+              status: 'authorized',
+              notices: [{ message: 'Starting grok sign-in...' }],
+            },
+          } : {},
+        },
+      }
+    })
+
+    render(<AiPlanSection controller={h.controller} useSnapshot={h.useSnapshot} t={t} />)
+    await waitFor(() => {
+      expect(screen.getByText('Grok')).toBeTruthy()
+    })
+    fireEvent.click(document.querySelector('[data-plan-row="grok"]')!)
+    fireEvent.click(screen.getByRole('button', { name: en.aiPlanConnectCta }))
+    await waitFor(() => {
+      expect(screen.getByText('WXYZ-9876')).toBeTruthy()
+    })
+    grokAuthorized = true
+    fireEvent.change(screen.getByLabelText('Paste callback code'), { target: { value: 'ok' } })
+    fireEvent.click(screen.getByRole('button', { name: en.aiPlanModalSubmit }))
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: en.aiPlanModalDone })).toBeTruthy()
+    })
+    fireEvent.click(screen.getByRole('button', { name: en.aiPlanModalDone }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    // Go back, open ChatGPT, and click Download (triggers getState()/load() with stale activeAttempt).
+    fireEvent.click(screen.getByRole('button', { name: en.aiPlanBreadcrumbRoot }))
+    fireEvent.click(document.querySelector('[data-plan-row="codex"]')!)
+    fireEvent.click(screen.getByRole('button', { name: en.aiPlanDownload }))
+    await waitFor(() => {
+      expect(h.aiPlanRemote.downloadPlanRuntime).toHaveBeenCalledWith('codex')
+    })
+    await h.controller.load()
+
+    expect(screen.queryByText('Grok connected')).toBeNull()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    h.controller.dispose()
+  })
 })
 
 describe('AiPlanSection theme tokens', () => {
